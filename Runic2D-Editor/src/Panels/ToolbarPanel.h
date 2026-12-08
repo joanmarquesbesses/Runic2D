@@ -11,11 +11,12 @@ namespace Runic2D {
 	public:
 		ToolbarPanel();
 
-		void OnImGuiRender(SceneState state);
+		void OnImGuiRender(SceneState state, bool is3DMode);
 
 		// Callbacks per comunicar-se amb l'EditorLayer
 		void SetOnPlayCallback(const std::function<void()>& callback) { m_OnPlayCallback = callback; }
 		void SetOnStopCallback(const std::function<void()>& callback) { m_OnStopCallback = callback; }
+		void SetOnToggleCameraModeCallback(const std::function<void()>& callback) { m_OnToggleCameraModeCallback = callback; }
 
 	private:
 		Ref<Texture2D> m_IconPlay;
@@ -23,6 +24,7 @@ namespace Runic2D {
 
 		std::function<void()> m_OnPlayCallback;
 		std::function<void()> m_OnStopCallback;
+		std::function<void()> m_OnToggleCameraModeCallback;
 	};
 }
 

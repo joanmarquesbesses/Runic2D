@@ -7,6 +7,7 @@
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
 
 #include "Runic2D/Renderer/Renderer2D.h"
+#include "Runic2D/Renderer/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/ParticleSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
@@ -119,8 +120,12 @@ namespace Runic2D {
 				debugStr += "  Lighting: " + std::string(renderSystem->IsLightingEnabled() ? "ON" : "OFF") + "\n";
 				debugStr += "  Shadows:  " + std::string(renderSystem->IsShadowsEnabled() ? "ON" : "OFF") +
 					" (" + std::to_string(renderSystem->GetShadowBlurIterations()) + " blur)\n";
-				debugStr += "  Bloom:    " + std::string(renderSystem->IsBloomEnabled() ? "ON" : "OFF") +
-					" (" + std::to_string(renderSystem->GetBloomIterations()) + " iters)\n";
+			}
+			if (auto sceneRenderer = scene->GetSceneRenderer())
+			{
+				const auto& pp = sceneRenderer->GetPostProcessSettings();
+				debugStr += "  Bloom:    " + std::string(pp.BloomEnabled ? "ON" : "OFF") +
+					" (" + std::to_string(pp.BloomIterations) + " iters)\n";
 			}
 
 			debugStr += "\nScene Stats:\n";

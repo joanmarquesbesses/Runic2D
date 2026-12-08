@@ -62,10 +62,13 @@ namespace Runic2D {
         s_PingPongFBO[0] = nullptr;
         s_PingPongFBO[1] = nullptr;
         s_PostProcessShader = nullptr;
+        s_BlurShader = nullptr;
     }
 
     void PostProcessing::OnWindowResize(uint32_t width, uint32_t height)
     {
+        if (width == 0 || height == 0) return;
+
         s_PingPongFBO[0]->Resize(width, height);
         s_PingPongFBO[1]->Resize(width, height);
 
@@ -77,6 +80,8 @@ namespace Runic2D {
     {
         int originalFBO = RenderCommand::GetBoundFramebuffer();
 
+        RenderCommand::SetCullMode(CullMode::None);
+        RenderCommand::SetDepthTest(false);
         RenderCommand::SetBlendMode(BlendMode::Alpha);
 
         bool horizontal = true, first_iteration = true;
@@ -115,27 +120,42 @@ namespace Runic2D {
 
         RenderCommand::BindFramebuffer(originalFBO);
         RenderCommand::SetDepthMask(true);
+        RenderCommand::SetDepthTest(true);
 
-        auto& finalSpec = s_PingPongFBO[!horizontal]->GetSpecification();
         return s_PingPongTextures[!horizontal];
     }
 
-    void PostProcessing::Render(const Ref<Texture2D>& baseTexture, int bloomIterations, float bloomIntensity, float bloomThreshold)
+    void PostProcessing::Render(const Ref<Texture2D>& baseTexture, bool bloomEnabled, int bloomIterations, float bloomIntensity, float bloomThreshold)
     {
         int originalFBO = RenderCommand::GetBoundFramebuffer();
 
-        Ref<Texture2D> bloomTex = ApplyBlur(baseTexture, bloomIterations, bloomThreshold);
+        Ref<Texture2D> bloomTex = baseTexture;
+        float finalIntensity = 0.0f;
+
+        if (bloomEnabled && bloomIterations > 0 && bloomIntensity > 0.0f)
+        {
+            bloomTex = ApplyBlur(baseTexture, bloomIterations, bloomThreshold);
+            finalIntensity = bloomIntensity;
+        }
 
         RenderCommand::BindFramebuffer(originalFBO);
         RenderCommand::SetViewport(0, 0, baseTexture->GetWidth(), baseTexture->GetHeight());
 
+        RenderCommand::SetCullMode(CullMode::None);
+        RenderCommand::SetDepthTest(false);
+        RenderCommand::SetDepthMask(false);
+        RenderCommand::SetBlendMode(BlendMode::Alpha);
+
         s_PostProcessShader->Bind();
         s_PostProcessShader->SetInt("u_SceneTexture", 0);
         s_PostProcessShader->SetInt("u_BloomTexture", 1);
-        s_PostProcessShader->SetFloat("u_BloomIntensity", bloomIntensity);
+        s_PostProcessShader->SetFloat("u_BloomIntensity", finalIntensity);
 
         baseTexture->Bind(0);
         bloomTex->Bind(1);
         RenderCommand::DrawIndexed(s_FullscreenQuadVAO);
+
+        RenderCommand::SetDepthMask(true);
+        RenderCommand::SetDepthTest(true);
     }
 }

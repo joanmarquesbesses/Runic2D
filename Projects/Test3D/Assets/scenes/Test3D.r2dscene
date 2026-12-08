@@ -1,0 +1,130 @@
+Scene: Scene Name
+RenderSettings:
+  LightingEnabled: true
+  ShadowsEnabled: true
+  BloomEnabled: true
+  BloomIterations: 8
+  BloomIntensity: 2.054
+  BloomThreshold: 0.759
+  ShadowBlurIterations: 4
+Entities:
+  - EntityID: 7712204816402551271
+    TagComponent:
+      Tag: Cube
+    TransformComponent:
+      Translation: [4.2249513, 2.1320212, -3.7555192]
+      Rotation: [-0.13651004, -0.24786173, 0.4228688]
+      Scale: [2.1197565, 2.7864988, 1.24]
+    RelationshipComponent:
+      Parent: 0
+    ShadowCaster2DComponent:
+      Cast Shadows: true
+      CustomShape:
+        []
+    MeshComponent:
+      Type: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 3394894631868276567
+    TagComponent:
+      Tag: Plane
+    TransformComponent:
+      Translation: [-3.5865598, 0, -5.5345116]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    SpriteRendererComponent:
+      Color: [1, 0.0627451, 0.0627451, 1]
+      TilingFactor: 0
+      FlipX: false
+      FlipY: false
+      Emission: 7.1
+    ShadowCaster2DComponent:
+      Cast Shadows: true
+      CustomShape:
+        []
+  - EntityID: 6275959778687345964
+    TagComponent:
+      Tag: Ambient light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    AmbientLightComponent:
+      Color: [0.12497997, 0.12498, 0.2742616, 1]
+  - EntityID: 6929686588418639033
+    TagComponent:
+      Tag: 2dlight
+    TransformComponent:
+      Translation: [-1.2884547, 0.2786871, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight2DComponent:
+      Color: [1, 1, 1]
+      Intensity: 1
+      Radius: 50
+      Falloff: 1.32
+  - EntityID: 10121262959670106145
+    TagComponent:
+      Tag: world text
+    TransformComponent:
+      Translation: [1.452283, -0.7660314, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    TextComponent:
+      TextString: Hola
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+      Alignment: 1
+  - EntityID: 14382964740082644401
+    TagComponent:
+      Tag: UI text
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    TextComponent:
+      TextString: Hola
+      Color: [1, 1, 1, 1]
+      Kerning: 0
+      LineSpacing: 0
+      Alignment: 1
+    RectTransform:
+      Position: [0, 0]
+      Size: [100, 100]
+      AnchorMin: [0.5, 0.5]
+      AnchorMax: [0.5, 0.5]
+      Pivot: [0.5, 0.5]
+      Rotation: 0
+      Scale: [1, 1]
+      ZIndex: 0
+  - EntityID: 269426283633954898
+    TagComponent:
+      Tag: Camera
+    TransformComponent:
+      Translation: [1.7581578, 0, 6.135498]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    CameraComponent:
+      Camera:
+        ProjectionType: 1
+        PerspectiveFOV: 0.7853982
+        PerspectiveNear: 0.01
+        PerspectiveFar: 1000
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 263
+      Primary: true
+      FixedAspectRatio: false

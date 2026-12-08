@@ -1932,6 +1932,71 @@ namespace Runic2D {
 			true
 			}
 		);
+
+		Register({
+			"MeshComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
+			[](Entity e) { return e.HasComponent<MeshComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& component = e.GetComponent<MeshComponent>();
+				ImGui::Checkbox("Visible", &component.Visible);
+
+				const char* primitiveStrings[] = { "Cube" };
+				const char* currentPrimitive = primitiveStrings[(int)component.Type];
+				if (ImGui::BeginCombo("Primitive", currentPrimitive))
+				{
+					for (int i = 0; i < 1; i++)
+					{
+						bool isSelected = (currentPrimitive == primitiveStrings[i]);
+						if (ImGui::Selectable(primitiveStrings[i], isSelected))
+							component.Type = (MeshComponent::PrimitiveType)i;
+						if (isSelected) ImGui::SetItemDefaultFocus();
+					}
+					ImGui::EndCombo();
+				}
+
+				ImGui::ColorEdit4("Color", glm::value_ptr(component.Color));
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<MeshComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<MeshComponent>(src.GetComponent<MeshComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<MeshComponent>();
+				out << YAML::Key << "Type" << YAML::Value << (int)c.Type;
+				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << c.Color.a << YAML::EndSeq;
+				out << YAML::Key << "Visible" << YAML::Value << c.Visible;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<MeshComponent>();
+				if (node["Type"]) c.Type = (MeshComponent::PrimitiveType)node["Type"].as<int>();
+				if (node["Color"]) {
+					c.Color.r = node["Color"][0].as<float>();
+					c.Color.g = node["Color"][1].as<float>();
+					c.Color.b = node["Color"][2].as<float>();
+					c.Color.a = node["Color"][3].as<float>();
+				}
+				if (node["Visible"]) c.Visible = node["Visible"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<MeshComponent>();
+				out.WriteRaw(c.Type);
+				out.WriteRaw(c.Color);
+				out.WriteRaw(c.Visible);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				MeshComponent c;
+				in.ReadRaw(c.Type);
+				in.ReadRaw(c.Color);
+				in.ReadRaw(c.Visible);
+				e.AddOrReplaceComponent<MeshComponent>(c);
+			},
+			true
+			}
+		);
+
 	}
 }
 

@@ -2,6 +2,7 @@
 #include "Renderer.h"
 
 #include "Platform/OpenGL/OpenGLShader.h"
+#include "Renderer3D.h"
 #include "Renderer2D.h"
 #include "PostProcessing.h"
 
@@ -15,6 +16,7 @@ namespace Runic2D
 		R2D_PROFILE_FUNCTION();
 
 		RenderCommand::Init();
+		Renderer3D::Init();
 		Renderer2D::Init();
 		PostProcessing::Init();
 	}
@@ -43,6 +45,7 @@ namespace Runic2D
 	{
 		R2D_PROFILE_FUNCTION();
 		
+		Renderer3D::Shutdown();
 		Renderer2D::Shutdown();
 		PostProcessing::Shutdown();
 		delete s_SceneData;

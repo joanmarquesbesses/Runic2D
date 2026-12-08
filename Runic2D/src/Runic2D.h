@@ -48,8 +48,10 @@
 
 // Renderer
 #include "Runic2D/Renderer/Renderer.h"
-#include "Runic2D/Renderer/Renderer2D.h"
 #include "Runic2D/Renderer/RenderCommand.h"
+#include "Runic2D/Renderer/SceneRenderer.h"
+#include "Runic2D/Renderer/Renderer2D.h"
+#include "Runic2D/Renderer/Renderer3D.h"
 
 #include "Runic2D/Renderer/Buffer.h"
 #include "Runic2D/Renderer/VertexArray.h"

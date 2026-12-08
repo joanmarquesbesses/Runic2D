@@ -1,0 +1,5 @@
+Project:
+  Name: Test3D
+  StartScene: scenes/Test3D.r2dscene
+  AssetDirectory: Assets
+  ScriptModulePath: 

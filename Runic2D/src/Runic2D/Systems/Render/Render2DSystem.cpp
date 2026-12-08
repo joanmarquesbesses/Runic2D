@@ -11,6 +11,7 @@
 #include "Runic2D/Renderer/Renderer2D.h"
 #include "Runic2D/Renderer/RenderCommand.h"
 #include "Runic2D/Renderer/PostProcessing.h"
+#include "Runic2D/Renderer/SceneRenderer.h"
 #include "Runic2D/Renderer/TiledMapAsset.h"
 
 #include "Runic2D/Assets/ResourceManager.h"
@@ -26,30 +27,18 @@ namespace Runic2D {
 		fbSpec.Height = 720;
 		m_LightmapFBO = FrameBuffer::Create(fbSpec);
 
-		// HDR
-		FrameBufferSpecification hdrSpec;
-		hdrSpec.Attachments = { FramebufferTextureFormat::RGBA16F, FramebufferTextureFormat::RED_INTEGER, FramebufferTextureFormat::Depth };
-		hdrSpec.Width = 1280;
-		hdrSpec.Height = 720;
-		m_MainHDR_FBO = FrameBuffer::Create(hdrSpec);
-
 		m_LightmapTexture = Texture2D::Create(m_LightmapFBO->GetColorAttachmentRendererID(), 1280, 720);
-		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), 1280, 720);
 	}
 
 	void Render2DSystem::ResizeLightmap(uint32_t width, uint32_t height)
 	{
+		if (width == 0 || height == 0) return;
 		if (m_ViewportWidth == width && m_ViewportHeight == height) return;
 		m_ViewportWidth = width;
 		m_ViewportHeight = height;
 
 		m_LightmapFBO->Resize(width, height);
-		m_MainHDR_FBO->Resize(width, height);
-
 		m_LightmapTexture = Texture2D::Create(m_LightmapFBO->GetColorAttachmentRendererID(), width, height);
-		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), width, height);
-
-		PostProcessing::OnWindowResize(width, height);
 	}
 
 	void Render2DSystem::RenderCamera::Begin() const
@@ -82,33 +71,28 @@ namespace Runic2D {
 
 	void Render2DSystem::OnRender(Scene* scene)
 	{
-		R2D_PROFILE_SCOPE("Render System: OnRender");
-		int editorFBO = RenderCommand::GetBoundFramebuffer();
+		R2D_PROFILE_SCOPE("Render2D System: OnRender");
 		RenderCamera camera = GetActiveCamera(scene);
 		if (!camera.Valid)
-		{
-			m_MainHDR_FBO->Unbind();
-			RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
-			RenderCommand::Clear();
 			return;
-		}
-		
-		m_MainHDR_FBO->Bind();
-		RenderCommand::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.0f });
-		RenderCommand::Clear();
-		m_MainHDR_FBO->ClearAttachment(1, -1);
+
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::SetDepthTest(true);
+		RenderCommand::SetDepthFunc(DepthFunc::Less);
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
+		RenderCommand::EnableEntityIDWriting(true);
+
 		// PASS 1: Geometria de l'Escena (Sprites, Cercle, Tilemap)
 		RenderSceneGeometry(scene, camera);
 		// PASS 2: Mapa de Llums i Ombres i PASS 3: Multiplicar llum sobre l'escena
 		if (m_LightingEnabled)
 		{
 			RenderLightmap(scene, camera);
-			ApplyLightmapToScene();
+			ApplyLightmapToScene(scene);
 		}
 		// PASS 4: Textos
 		RenderText(scene, camera);
-		// PASS 5: Post-Processat (Bloom) i enviament al framebuffer final
-		RenderPostProcessing(editorFBO);
 	}
 
 	void Render2DSystem::RenderSceneGeometry(Scene* scene, const RenderCamera& camera)
@@ -334,7 +318,7 @@ namespace Runic2D {
 		Renderer2D::EndScene();
 	}
 
-	void Render2DSystem::ApplyLightmapToScene()
+	void Render2DSystem::ApplyLightmapToScene(Scene* scene)
 	{
 		m_LightmapFBO->Unbind();
 
@@ -345,11 +329,13 @@ namespace Runic2D {
 			blurredLightmap = PostProcessing::ApplyBlur(m_LightmapTexture, m_ShadowBlurIterations);
 		}
 
-		m_MainHDR_FBO->Bind();
+		if (auto sceneRenderer = scene->GetSceneRenderer())
+			sceneRenderer->BindMainHDRFramebuffer();
 
-		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
+		RenderCommand::SetCullMode(CullMode::None);
 		RenderCommand::SetBlendMode(BlendMode::Multiply);
-		RenderCommand::ClearDepth();
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetDepthMask(false);
 		RenderCommand::EnableEntityIDWriting(false);
 
 		Renderer2D::BeginScene(glm::mat4(1.0f));
@@ -360,6 +346,9 @@ namespace Runic2D {
 		Renderer2D::EndScene();
 
 		RenderCommand::EnableEntityIDWriting(true);
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetDepthTest(true);
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
 	}
 
 	void Render2DSystem::RenderText(Scene* scene, const RenderCamera& camera)
@@ -378,32 +367,6 @@ namespace Runic2D {
 			});
 
 		Renderer2D::EndScene();
-	}
-
-	void Render2DSystem::RenderPostProcessing(int destinationFBO)
-	{
-		m_MainHDR_FBO->Unbind();
-
-		RenderCommand::BindFramebuffer(destinationFBO);
-		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
-		RenderCommand::Clear();
-		RenderCommand::SetDepthMask(false);
-
-		if (m_BloomEnabled && m_BloomIterations > 0)
-		{
-			PostProcessing::Render(m_MainHDRTexture, m_BloomIterations, m_BloomIntensity, m_BloomThreshold);
-		}
-		else
-		{
-			Renderer2D::BeginScene(glm::mat4(1.0f));
-			glm::mat4 quadTransform = glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 2.0f, 1.0f));
-			Renderer2D::DrawQuad(quadTransform, m_MainHDRTexture);
-			Renderer2D::EndScene();
-		}
-
-		RenderCommand::SetDepthMask(true);
-
-		m_MainHDR_FBO->CopyEntityIDsTo(destinationFBO, m_ViewportWidth, m_ViewportHeight);
 	}
 }
 

@@ -1,11 +1,15 @@
 #include "R2Dpch.h"
 #include "Scene.h"
 
+#include "Runic2D/Renderer/SceneRenderer.h"
+#include "Runic2D/Renderer/RenderCommand.h"
+
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Scripting/ScriptingSystem.h"
 #include "Runic2D/Systems/Physics/PhysicsSystem.h"
 #include "Runic2D/Systems/Core/TransformSystem.h"
 #include "Runic2D/Systems/UI/UISystem.h"
+#include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/ParticleSystem.h"
 #include "Runic2D/Systems/Motion/Animation2DSystem.h"
@@ -35,6 +39,8 @@ namespace Runic2D {
 	{
 		m_Registry.on_construct<CameraComponent>().connect<&Scene::OnCameraComponentConstruct>(this);
 
+		m_SceneRenderer = CreateRef<SceneRenderer>();
+
 		// Scripting
 		AddSystem(CreateRef<ScriptingSystem>(), { SystemPhase::Logic });
 		// AI (Pathfinding)
@@ -51,6 +57,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<TransformSystem>(), { SystemPhase::PostUpdate });
 		// Audio System
 		AddSystem(CreateRef<AudioSystem>(), { SystemPhase::PostUpdate });
+		// 3D renderer
+		AddSystem(CreateRef<Render3DSystem>(), { SystemPhase::Render });
 		// 2D Render
 		AddSystem(CreateRef<Render2DSystem>(), { SystemPhase::Render });
 		// Particles
@@ -104,12 +112,15 @@ namespace Runic2D {
 		newScene->m_ViewportWidth = other->m_ViewportWidth;
 		newScene->m_ViewportHeight = other->m_ViewportHeight;
 
+		if (newScene->GetSceneRenderer() && other->GetSceneRenderer()) {
+			newScene->GetSceneRenderer()->GetPostProcessSettings() = other->GetSceneRenderer()->GetPostProcessSettings();
+		}
+
 		auto newRenderSys = newScene->GetSystem<Render2DSystem>();
 		auto oldRenderSys = other->GetSystem<Render2DSystem>();
 		if (newRenderSys && oldRenderSys) {
-			newRenderSys->SetBloomIterations(oldRenderSys->GetBloomIterations());
-			newRenderSys->SetBloomIntensity(oldRenderSys->GetBloomIntensity());
-			newRenderSys->SetBloomThreshold(oldRenderSys->GetBloomThreshold());
+			newRenderSys->SetLightingEnabled(oldRenderSys->IsLightingEnabled());
+			newRenderSys->SetShadowsEnabled(oldRenderSys->IsShadowsEnabled());
 			newRenderSys->SetShadowBlurIterations(oldRenderSys->GetShadowBlurIterations());
 		}
 
@@ -155,6 +166,7 @@ namespace Runic2D {
 		CopyComponent<PolygonCollider2DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<PathfindingComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<TilemapComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<MeshComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -307,9 +319,40 @@ namespace Runic2D {
 	{
 		R2D_PROFILE_SCOPE("Scene: OnRender");
 
-		for (auto& renderSystem : m_RenderSystems) {
-			renderSystem->OnRender(this);
+		if (!GetPrimaryCameraEntity())
+		{
+			RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+			RenderCommand::Clear();
+
+			if (auto uiSystem = GetSystem<UISystem>())
+				uiSystem->OnRender(this);
+
+			if (auto debugSystem = GetSystem<DebugSystem>())
+				debugSystem->OnRender(this);
+
+			return;
 		}
+
+		if (m_SceneRenderer)
+			m_SceneRenderer->BeginScenePass();
+
+		if (auto render3DSystem = GetSystem<Render3DSystem>())
+			render3DSystem->OnRender(this);
+
+		if (auto render2DSystem = GetSystem<Render2DSystem>())
+			render2DSystem->OnRender(this);
+
+		if (auto particleSystem = GetSystem<ParticleSystem>())
+			particleSystem->OnRender(this);
+
+		if (m_SceneRenderer)
+			m_SceneRenderer->EndScenePass();
+
+		if (auto uiSystem = GetSystem<UISystem>())
+			uiSystem->OnRender(this);
+
+		if (auto debugSystem = GetSystem<DebugSystem>())
+			debugSystem->OnRender(this);
 	}
 
 	void Scene::OnUpdateEditor(Timestep ts, EditorCamera& camera)
@@ -323,13 +366,26 @@ namespace Runic2D {
 		if (animation2DSystem) {
 			animation2DSystem->OnUpdate(ts, this);
 		}
-		
+
+		if (m_SceneRenderer)
+			m_SceneRenderer->BeginScenePass();
+
+		auto render3DSystem = GetSystem<Render3DSystem>();
+		if (render3DSystem) {
+			render3DSystem->SetCustomCamera(camera.GetViewProjection());
+			render3DSystem->OnRender(this);
+			render3DSystem->ClearCustomCamera();
+		}
+
 		auto render2DSystem = GetSystem<Render2DSystem>();
 		if (render2DSystem) {
 			render2DSystem->SetCustomCamera(camera.GetViewProjection());
 			render2DSystem->OnRender(this);
 			render2DSystem->ClearCustomCamera();
 		}
+
+		if (m_SceneRenderer)
+			m_SceneRenderer->EndScenePass();
 
 		auto uiSystem = GetSystem<UISystem>();
 		if (uiSystem) {
@@ -387,6 +443,10 @@ namespace Runic2D {
 			if (!cameraComponent.FixedAspectRatio) {
 				cameraComponent.Camera.SetViewportSize(width, height);
 			}
+		}
+
+		if (m_SceneRenderer) {
+			m_SceneRenderer->OnViewportResize(width, height);
 		}
 
 		auto render2DSystem = GetSystem<Render2DSystem>();
@@ -515,6 +575,7 @@ namespace Runic2D {
 		CopyComponentIfExists<PolygonCollider2DComponent>(dst, src);
 		CopyComponentIfExists<PathfindingComponent>(dst, src);
 		CopyComponentIfExists<TilemapComponent>(dst, src);
+		CopyComponentIfExists<MeshComponent>(dst, src);
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()

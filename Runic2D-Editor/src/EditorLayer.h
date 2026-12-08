@@ -50,6 +50,11 @@ namespace Runic2D {
 
 		void OnProjectLoaded(); 
 		void UpdateWindowTitle();
+
+		void SetCamera3DMode(bool enable3D);
+		void ToggleCameraMode();
+		bool IsCamera3DMode() const;
+
 	private:
 		Ref<FrameBuffer> m_FrameBuffer;
 	

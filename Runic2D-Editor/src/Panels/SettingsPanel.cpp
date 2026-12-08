@@ -7,7 +7,10 @@
 #include "Runic2D/Core/Threading/JobSystem.h"
 #include "Runic2D/Core/Threading/BackgroundTaskSystem.h"
 
+#include "Runic2D/Renderer/SceneRenderer.h"
+#include "Runic2D/Renderer/Renderer3D.h"
 #include "Runic2D/Renderer/Renderer2D.h"
+
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
@@ -113,6 +116,13 @@ namespace Runic2D {
 			ImGui::Text("FPS: %.1f", Application::Get().GetAverageFPS());
 
 			ImGui::Separator();
+			auto stats3D = Renderer3D::GetStats();
+			ImGui::Text("3D Draw Calls: %d", stats3D.DrawCalls);
+			ImGui::Text("3D Meshes: %d", stats3D.MeshCount);
+			ImGui::Text("3D Vertices: %d", stats3D.VertexCount);
+			ImGui::Text("3D Indices: %d", stats3D.IndexCount);
+
+			ImGui::Separator();
 			ImGui::Text("Flush Reasons:");
 			static const char* reasons[] = { "Scene End", "Vertex/Index Limit", "Texture Limit", "Primitive Change", "UI ZIndex Change", "Shader Change" };
 			for (int i = 0; i < (int)Renderer2D::FlushReason::Count; i++)
@@ -182,7 +192,6 @@ namespace Runic2D {
 		{
 			auto renderSystem = activeScene->GetSystem<Render2DSystem>();
 			if (renderSystem) {
-				// CHECKBOXES D'ACTIVAR / DESACTIVAR
 				bool lighting = renderSystem->IsLightingEnabled();
 				if (ImGui::Checkbox("Enable Lighting", &lighting))
 					renderSystem->SetLightingEnabled(lighting);
@@ -204,29 +213,22 @@ namespace Runic2D {
 
 					ImGui::Unindent();
 				}
+			}
 
-				ImGui::Separator();
+			ImGui::Separator();
 
-				bool bloom = renderSystem->IsBloomEnabled();
-				if (ImGui::Checkbox("Enable Bloom", &bloom))
-					renderSystem->SetBloomEnabled(bloom);
+			auto sceneRenderer = activeScene->GetSceneRenderer();
+			if (sceneRenderer)
+			{
+				auto& pp = sceneRenderer->GetPostProcessSettings();
+				ImGui::Checkbox("Enable Bloom", &pp.BloomEnabled);
 
-				if (bloom)
+				if (pp.BloomEnabled)
 				{
 					ImGui::Indent();
-
-					int bloomIters = renderSystem->GetBloomIterations();
-					if (ImGui::SliderInt("Bloom Iterations", &bloomIters, 1, 30))
-						renderSystem->SetBloomIterations(bloomIters);
-
-					float bloomIntensity = renderSystem->GetBloomIntensity();
-					if (ImGui::SliderFloat("Bloom Intensity", &bloomIntensity, 0.0f, 10.0f))
-						renderSystem->SetBloomIntensity(bloomIntensity);
-
-					float bloomThreshold = renderSystem->GetBloomThreshold();
-					if (ImGui::SliderFloat("Bloom Threshold", &bloomThreshold, 0.0f, 2.0f))
-						renderSystem->SetBloomThreshold(bloomThreshold);
-
+					ImGui::SliderInt("Bloom Iterations", &pp.BloomIterations, 1, 30);
+					ImGui::SliderFloat("Bloom Intensity", &pp.BloomIntensity, 0.0f, 10.0f);
+					ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
 					ImGui::Unindent();
 				}
 			}

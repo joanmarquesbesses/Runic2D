@@ -225,7 +225,9 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\Renderer\RenderCommand.h" />
     <ClInclude Include="src\Runic2D\Renderer\Renderer.h" />
     <ClInclude Include="src\Runic2D\Renderer\Renderer2D.h" />
+    <ClInclude Include="src\Runic2D\Renderer\Renderer3D.h" />
     <ClInclude Include="src\Runic2D\Renderer\RendererAPI.h" />
+    <ClInclude Include="src\Runic2D\Renderer\SceneRenderer.h" />
     <ClInclude Include="src\Runic2D\Renderer\Shader.h" />
     <ClInclude Include="src\Runic2D\Renderer\SubTexture2D.h" />
     <ClInclude Include="src\Runic2D\Renderer\Texture.h" />
@@ -263,6 +265,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\Systems\Render\DebugSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Render\ParticleSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Render\Render2DSystem.h" />
+    <ClInclude Include="src\Runic2D\Systems\Render\Render3DSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Scripting\ScriptingSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\System.h" />
     <ClInclude Include="src\Runic2D\Systems\UI\UISystem.h" />
@@ -734,7 +737,9 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Runic2D\Renderer\RenderCommand.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Renderer.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Renderer2D.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\Renderer3D.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\RendererAPI.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\SceneRenderer.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Shader.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\SubTexture2D.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Texture.cpp" />
@@ -761,6 +766,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Runic2D\Systems\Render\DebugSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Render\ParticleSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Render\Render2DSystem.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\Render\Render3DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Scripting\ScriptingSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\UI\UISystem.cpp" />
     <ClCompile Include="src\Runic2D\Utils\Random.cpp" />

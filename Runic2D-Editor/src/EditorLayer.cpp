@@ -30,12 +30,12 @@ namespace Runic2D
 		fbSpec.Height = 720;
 		m_FrameBuffer = FrameBuffer::Create(fbSpec);
 
-		m_EditorCamera = EditorCamera(30.0f, 1.778f, 0.1f, 1000.0f);
-		m_EditorCamera.SetProjectionType(EditorCamera::ProjectionType::Orthographic);
-		m_EditorCamera.SetRotationLocked(true);
+		m_EditorCamera = EditorCamera(45.0f, 1.778f, 0.1f, 1000.0f);
+		SetCamera3DMode(true);
 
 		m_ToolbarPanel.SetOnPlayCallback([this]() { OnScenePlay(); });
 		m_ToolbarPanel.SetOnStopCallback([this]() { OnSceneStop(); });
+		m_ToolbarPanel.SetOnToggleCameraModeCallback([this]() { ToggleCameraMode(); });
 
 		m_ViewportPanel.SetOnSceneOpenCallback([this](const std::string& path) {
 			OpenScene(path);
@@ -115,6 +115,8 @@ namespace Runic2D
 
 		if (m_SceneState == SceneState::Edit && m_ViewportPanel.IsFocused())
 			m_EditorCamera.OnUpdate(ts);
+		else
+			m_EditorCamera.ResetDrag();
 
 		m_FrameBuffer->Bind();
 		RenderCommand::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.f });
@@ -236,6 +238,15 @@ namespace Runic2D
 				ImGui::EndMenu();
 			}
 
+			if (ImGui::BeginMenu("View"))
+			{
+				bool is3D = IsCamera3DMode();
+				if (ImGui::MenuItem("3D Camera Mode", "F2", is3D))
+					ToggleCameraMode();
+
+				ImGui::EndMenu();
+			}
+
 			ImGui::EndMenuBar();
 		}
 
@@ -246,7 +257,7 @@ namespace Runic2D
 		m_ContentBrowserPanel.OnImGuiRender();
 		m_SettingsPanel.OnImGuiRender(SceneManager::GetActiveScene(), m_EditorCamera, m_ContentBrowserPanel,
 			m_GizmoType, m_GizmoMode, m_ShowPhysicsColliders, m_ShowFlockingGrid);
-		m_ToolbarPanel.OnImGuiRender(m_SceneState);
+		m_ToolbarPanel.OnImGuiRender(m_SceneState, IsCamera3DMode());
 
 		Entity selectedEntity = m_SceneHierarchyPanel.GetSelectedEntity();
 		m_ViewportPanel.SetPlayMode(m_SceneState == SceneState::Play);
@@ -256,6 +267,7 @@ namespace Runic2D
 		ImGui::End(); // DockSpace
 
 		Renderer2D::ResetStats();
+		Renderer3D::ResetStats();
 	}
 
 	void EditorLayer::OnEvent(Event& e)
@@ -294,6 +306,9 @@ namespace Runic2D
 		case KeyCode::D:
 			if (ctrl) { OnDuplicateEntity(); return true; }
 			break;
+		
+			// Camera 2D / 3D
+		case KeyCode::F2: ToggleCameraMode(); return true;
 
 			// Gizmos
 		case KeyCode::Q: m_GizmoType = -1;                   break;
@@ -658,6 +673,30 @@ namespace Runic2D
 		if (Project::GetActive())
 			title += " â€” " + Project::GetConfig().Name;
 		Application::Get().GetWindow().SetTitle(title); // si tens aquest mÃ¨tode
+	}
+
+	void EditorLayer::SetCamera3DMode(bool enable3D)
+	{
+		if (enable3D)
+		{
+			m_EditorCamera.SetProjectionType(EditorCamera::ProjectionType::Perspective);
+			m_EditorCamera.SetRotationLocked(false);
+		}
+		else
+		{
+			m_EditorCamera.SetProjectionType(EditorCamera::ProjectionType::Orthographic);
+			m_EditorCamera.SetRotationLocked(true);
+		}
+	}
+
+	void EditorLayer::ToggleCameraMode()
+	{
+		SetCamera3DMode(!IsCamera3DMode());
+	}
+
+	bool EditorLayer::IsCamera3DMode() const
+	{
+		return m_EditorCamera.GetProjectionType() == EditorCamera::ProjectionType::Perspective;
 	}
 }
 

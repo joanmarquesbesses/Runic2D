@@ -35,6 +35,12 @@ namespace Runic2D
 
 		virtual void SetDepthMask(bool mask) override;
 
+		virtual void SetCullMode(CullMode mode) override;
+
+		virtual void SetDepthFunc(DepthFunc func) override;
+
+		virtual void SetDepthTest(bool enable) override;
+
 		virtual void ClearStencil() override;
 
 		virtual void BeginStencilWrite() override;

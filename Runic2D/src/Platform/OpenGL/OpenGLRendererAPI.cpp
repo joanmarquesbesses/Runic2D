@@ -109,6 +109,49 @@ namespace Runic2D {
 		glDepthMask(mask ? GL_TRUE : GL_FALSE);
 	}
 
+	void OpenGLRendererAPI::SetCullMode(CullMode mode)
+	{
+		switch (mode)
+		{
+		case CullMode::None:
+			glDisable(GL_CULL_FACE);
+			break;
+		case CullMode::Front:
+			glEnable(GL_CULL_FACE);
+			glCullFace(GL_FRONT);
+			break;
+		case CullMode::Back:
+			glEnable(GL_CULL_FACE);
+			glCullFace(GL_BACK);
+			break;
+		case CullMode::FrontAndBack:
+			glEnable(GL_CULL_FACE);
+			glCullFace(GL_FRONT_AND_BACK);
+			break;
+		}
+	}
+
+	void OpenGLRendererAPI::SetDepthFunc(DepthFunc func)
+	{
+		switch (func)
+		{
+		case DepthFunc::Less:      glDepthFunc(GL_LESS); break;
+		case DepthFunc::LessEqual: glDepthFunc(GL_LEQUAL); break;
+		case DepthFunc::Equal:     glDepthFunc(GL_EQUAL); break;
+		case DepthFunc::Greater:   glDepthFunc(GL_GREATER); break;
+		case DepthFunc::Always:    glDepthFunc(GL_ALWAYS); break;
+		case DepthFunc::Never:     glDepthFunc(GL_NEVER); break;
+		}
+	}
+
+	void OpenGLRendererAPI::SetDepthTest(bool enable)
+	{
+		if (enable)
+			glEnable(GL_DEPTH_TEST);
+		else
+			glDisable(GL_DEPTH_TEST);
+	}
+
 	void OpenGLRendererAPI::ClearStencil()
 	{
 		glStencilMask(0xFF);

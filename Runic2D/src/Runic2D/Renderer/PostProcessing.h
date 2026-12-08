@@ -17,7 +17,8 @@ namespace Runic2D {
 
         static Ref<Texture2D> ApplyBlur(const Ref<Texture2D>& texture, int iterations = 10, float threshold = 0.0f);
 
-        static void Render(const Ref<Texture2D>& baseTexture, int bloomIterations = 10, float bloomIntensity = 2.5f, float bloomThreshold = 1.0f);
+        static void Render(const Ref<Texture2D>& baseTexture, bool bloomEnabled = true, int bloomIterations = 10, float bloomIntensity = 2.5f, 
+            float bloomThreshold = 1.0f);
 
     private:
         static Ref<FrameBuffer> s_PingPongFBO[2];

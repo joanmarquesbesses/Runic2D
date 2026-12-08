@@ -14,6 +14,7 @@
 #include "Runic2D/Assets/ResourceManager.h"
 #include "Runic2D/Scripting/ScriptEngine.h"
 
+#include "Runic2D/Renderer/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 
 #include <fstream>
@@ -257,14 +258,16 @@ namespace Runic2D {
 		out << YAML::Key << "Scene" << YAML::Value << "Scene Name";
 		
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
-		if (renderSys) {
+		auto sceneRenderer = m_Scene->GetSceneRenderer();
+		if (renderSys && sceneRenderer) {
+			const auto& pp = sceneRenderer->GetPostProcessSettings();
 			out << YAML::Key << "RenderSettings" << YAML::BeginMap;
 			out << YAML::Key << "LightingEnabled" << YAML::Value << renderSys->IsLightingEnabled();
 			out << YAML::Key << "ShadowsEnabled" << YAML::Value << renderSys->IsShadowsEnabled();
-			out << YAML::Key << "BloomEnabled" << YAML::Value << renderSys->IsBloomEnabled();
-			out << YAML::Key << "BloomIterations" << YAML::Value << renderSys->GetBloomIterations();
-			out << YAML::Key << "BloomIntensity" << YAML::Value << renderSys->GetBloomIntensity();
-			out << YAML::Key << "BloomThreshold" << YAML::Value << renderSys->GetBloomThreshold();
+			out << YAML::Key << "BloomEnabled" << YAML::Value << pp.BloomEnabled;
+			out << YAML::Key << "BloomIterations" << YAML::Value << pp.BloomIterations;
+			out << YAML::Key << "BloomIntensity" << YAML::Value << pp.BloomIntensity;
+			out << YAML::Key << "BloomThreshold" << YAML::Value << pp.BloomThreshold;
 			out << YAML::Key << "ShadowBlurIterations" << YAML::Value << renderSys->GetShadowBlurIterations();
 			out << YAML::EndMap;
 		}
@@ -297,16 +300,18 @@ namespace Runic2D {
 		out.WriteString("R2DB");
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
-		bool hasRenderSettings = renderSys != nullptr;
+		auto sceneRenderer = m_Scene->GetSceneRenderer();
+		bool hasRenderSettings = (renderSys != nullptr && sceneRenderer != nullptr);
 		out.WriteRaw(hasRenderSettings);
 		if (hasRenderSettings) {
+			const auto& pp = sceneRenderer->GetPostProcessSettings();
 			out.WriteRaw(renderSys->IsLightingEnabled());
 			out.WriteRaw(renderSys->IsShadowsEnabled());
-			out.WriteRaw(renderSys->IsBloomEnabled());
+			out.WriteRaw(pp.BloomEnabled);
 
-			out.WriteRaw(renderSys->GetBloomIterations());
-			out.WriteRaw(renderSys->GetBloomIntensity());
-			out.WriteRaw(renderSys->GetBloomThreshold());
+			out.WriteRaw(pp.BloomIterations);
+			out.WriteRaw(pp.BloomIntensity);
+			out.WriteRaw(pp.BloomThreshold);
 			out.WriteRaw(renderSys->GetShadowBlurIterations());
 		}
 
@@ -517,11 +522,15 @@ namespace Runic2D {
 			if (renderSys) {
 				if (renderSettings["LightingEnabled"]) renderSys->SetLightingEnabled(renderSettings["LightingEnabled"].as<bool>());
 				if (renderSettings["ShadowsEnabled"]) renderSys->SetShadowsEnabled(renderSettings["ShadowsEnabled"].as<bool>());
-				if (renderSettings["BloomEnabled"]) renderSys->SetBloomEnabled(renderSettings["BloomEnabled"].as<bool>());
-				if (renderSettings["BloomIterations"]) renderSys->SetBloomIterations(renderSettings["BloomIterations"].as<int>());
-				if (renderSettings["BloomIntensity"]) renderSys->SetBloomIntensity(renderSettings["BloomIntensity"].as<float>());
-				if (renderSettings["BloomThreshold"]) renderSys->SetBloomThreshold(renderSettings["BloomThreshold"].as<float>());
 				if (renderSettings["ShadowBlurIterations"]) renderSys->SetShadowBlurIterations(renderSettings["ShadowBlurIterations"].as<int>());
+			}
+			auto sceneRenderer = m_Scene->GetSceneRenderer();
+			if (sceneRenderer) {
+				auto& pp = sceneRenderer->GetPostProcessSettings();
+				if (renderSettings["BloomEnabled"]) pp.BloomEnabled = renderSettings["BloomEnabled"].as<bool>();
+				if (renderSettings["BloomIterations"]) pp.BloomIterations = renderSettings["BloomIterations"].as<int>();
+				if (renderSettings["BloomIntensity"]) pp.BloomIntensity = renderSettings["BloomIntensity"].as<float>();
+				if (renderSettings["BloomThreshold"]) pp.BloomThreshold = renderSettings["BloomThreshold"].as<float>();
 			}
 		}
 
@@ -680,12 +689,15 @@ namespace Runic2D {
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
 				renderSys->SetShadowsEnabled(shadows);
-				renderSys->SetBloomEnabled(bloom);
-
-				renderSys->SetBloomIterations(bIters);
-				renderSys->SetBloomIntensity(bIntens);
-				renderSys->SetBloomThreshold(bThresh);
 				renderSys->SetShadowBlurIterations(sIters);
+			}
+			auto sceneRenderer = m_Scene->GetSceneRenderer();
+			if (sceneRenderer) {
+				auto& pp = sceneRenderer->GetPostProcessSettings();
+				pp.BloomEnabled = bloom;
+				pp.BloomIterations = bIters;
+				pp.BloomIntensity = bIntens;
+				pp.BloomThreshold = bThresh;
 			}
 		}
 

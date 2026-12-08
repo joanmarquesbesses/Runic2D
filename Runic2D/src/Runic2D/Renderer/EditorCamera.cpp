@@ -79,9 +79,20 @@ namespace Runic2D {
 
 	void EditorCamera::OnUpdate(Timestep ts)
 	{
-		if (Input::IsKeyPressed(KeyCode::LeftAlt))
+		bool altPressed = Input::IsKeyPressed(KeyCode::LeftAlt);
+		bool anyMousePressed = Input::IsMouseButtonPressed(MouseButton::Middle)
+			|| Input::IsMouseButtonPressed(MouseButton::Left)
+			|| Input::IsMouseButtonPressed(MouseButton::Right);
+
+		if (altPressed && anyMousePressed)
 		{
 			const glm::vec2& mouse{ Input::GetMouseX(), Input::GetMouseY() };
+			if (!m_IsDragging)
+			{
+				m_InitialMousePosition = mouse;
+				m_IsDragging = true;
+			}
+
 			glm::vec2 delta = (mouse - m_InitialMousePosition) * 0.003f;
 			m_InitialMousePosition = mouse;
 
@@ -93,6 +104,10 @@ namespace Runic2D {
 			}
 			else if (Input::IsMouseButtonPressed(MouseButton::Right))
 				MouseZoom(delta.y);
+		}
+		else
+		{
+			m_IsDragging = false;
 		}
 
 		UpdateView();

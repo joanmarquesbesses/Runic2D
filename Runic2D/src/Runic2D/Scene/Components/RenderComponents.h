@@ -129,4 +129,22 @@ namespace Runic2D {
 		TilemapComponent(AssetHandle handle) : MapHandle(handle) {}
 	};
 
+
+	// 3D
+
+	struct RUNIC_API MeshComponent
+	{
+		enum class PrimitiveType { Cube = 0 };
+
+		PrimitiveType Type = PrimitiveType::Cube;
+		glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 1.0f };
+		bool Visible = true;
+
+		MeshComponent() = default;
+		MeshComponent(const MeshComponent&) = default;
+		MeshComponent(const glm::vec4& color)
+			: Color(color) {
+		}
+	};
+
 }

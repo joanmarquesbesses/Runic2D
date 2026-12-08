@@ -12,7 +12,7 @@ namespace Runic2D {
 		m_IconStop = ResourceManager::Get<Texture2D>("../Runic2D-Editor/Resources/Icons/ToolPanel/stop.png");
 	}
 
-	void ToolbarPanel::OnImGuiRender(SceneState state)
+	void ToolbarPanel::OnImGuiRender(SceneState state, bool is3DMode)
 	{
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 2));
 		ImGui::PushStyleVar(ImGuiStyleVar_ItemInnerSpacing, ImVec2(0, 0));
@@ -64,6 +64,20 @@ namespace Runic2D {
 			drawList->AddCircleFilled(center, size * 0.5f, ImGui::GetColorU32(buttonHovered));
 
 		drawList->AddImage((ImTextureID)(uint64_t)icon->GetRendererID(), pMin, pMax, ImVec2(0, 0), ImVec2(1, 1), ImGui::GetColorU32(ImVec4(1, 1, 1, 1)));
+
+		// Botó toggle 2D / 3D
+		ImGui::SameLine(0.0f, 16.0f);
+		if (is3DMode)
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.20f, 0.45f, 0.75f, 1.0f));
+		else
+			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.28f, 0.28f, 0.32f, 1.0f));
+
+		if (ImGui::Button(is3DMode ? "3D" : "2D", ImVec2(40.0f, size)))
+		{
+			if (m_OnToggleCameraModeCallback)
+				m_OnToggleCameraModeCallback();
+		}
+		ImGui::PopStyleColor();
 
 		ImGui::End();
 		ImGui::PopStyleVar(2);

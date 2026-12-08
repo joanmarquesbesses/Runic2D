@@ -77,6 +77,21 @@ namespace Runic2D {
 			s_RendererAPI->SetDepthMask(mask);
 		}
 
+		inline static void SetCullMode(CullMode mode)
+		{
+			s_RendererAPI->SetCullMode(mode);
+		}
+
+		inline static void SetDepthFunc(DepthFunc func)
+		{
+			s_RendererAPI->SetDepthFunc(func);
+		}
+
+		inline static void SetDepthTest(bool enable)
+		{
+			s_RendererAPI->SetDepthTest(enable);
+		}
+
 		inline static void ClearStencil() 
 		{ 
 			s_RendererAPI->ClearStencil(); 

@@ -1,4 +1,12 @@
-﻿Scene: Scene Name
+Scene: Scene Name
+RenderSettings:
+  LightingEnabled: true
+  ShadowsEnabled: true
+  BloomEnabled: true
+  BloomIterations: 5
+  BloomIntensity: 2.5
+  BloomThreshold: 1
+  ShadowBlurIterations: 0
 Entities:
   - EntityID: 17659946315792279860
     TagComponent:
@@ -34,6 +42,9 @@ Entities:
     SpriteRendererComponent:
       Color: [1, 1, 1, 1]
       TilingFactor: 1
+      FlipX: false
+      FlipY: false
+      Emission: 1
     NativeScriptComponent:
       ClassName: Player
     Rigidbody2DComponent:
@@ -50,6 +61,8 @@ Entities:
       IsSensor: false
       EnableContactEvents: true
       EnableSensorEvents: false
+      CategoryBits: 1
+      MaskBits: 4294967295
     CircleCollider2DComponent:
       Offset: [0, 0]
       Radius: 0.3
@@ -60,12 +73,15 @@ Entities:
       IsSensor: true
       EnableContactEvents: false
       EnableSensorEvents: true
+      CategoryBits: 1
+      MaskBits: 4294967295
     AnimationComponent:
       Playing: false
       Loop: true
       Profiles:
         - Name: Idle
           TexturePath: Projects/Survivor\Assets\textures/wizard/Idle.png
+          EmissiveTexturePath: ""
           TileSize: [231, 190]
           StartFrame: 0
           FrameCount: 6
@@ -74,6 +90,7 @@ Entities:
           Loop: true
         - Name: Run
           TexturePath: Projects/Survivor\Assets\textures/wizard/Run.png
+          EmissiveTexturePath: ""
           TileSize: [231, 190]
           StartFrame: 0
           FrameCount: 8
@@ -82,6 +99,7 @@ Entities:
           Loop: true
         - Name: Attack
           TexturePath: Projects/Survivor\Assets\textures/wizard/Attack.png
+          EmissiveTexturePath: ""
           TileSize: [231, 190]
           StartFrame: 0
           FrameCount: 8
@@ -90,6 +108,7 @@ Entities:
           Loop: false
         - Name: Hit
           TexturePath: Projects/Survivor\Assets\textures/wizard/Hit.png
+          EmissiveTexturePath: ""
           TileSize: [231, 190]
           StartFrame: 0
           FrameCount: 4
@@ -98,6 +117,7 @@ Entities:
           Loop: false
         - Name: Death
           TexturePath: Projects/Survivor\Assets\textures/wizard/Death.png
+          EmissiveTexturePath: ""
           TileSize: [230, 190]
           StartFrame: 0
           FrameCount: 7
@@ -131,3 +151,62 @@ Entities:
       Parent: 0
     NativeScriptComponent:
       ClassName: SurvivorLevelManager
+  - EntityID: 128977243022820735
+    TagComponent:
+      Tag: Ambient Light
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    AmbientLightComponent:
+      Color: [0.4562659, 0.45626596, 0.7257384, 1]
+  - EntityID: 5622189927071367965
+    TagComponent:
+      Tag: Point Light
+    TransformComponent:
+      Translation: [-0.050770637, 5.960464e-09, 0]
+      Rotation: [0, -0, 0]
+      Scale: [0.19999999, 0.19999999, 1]
+    RelationshipComponent:
+      Parent: 1157622868981590110
+    PointLight2DComponent:
+      Color: [0.98734176, 0.98734176, 0.98734176]
+      Intensity: 1
+      Radius: 12.24
+      Falloff: 0.36
+  - EntityID: 896055184330457460
+    TagComponent:
+      Tag: Plane
+    TransformComponent:
+      Translation: [4.533092, 1.477788, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    SpriteRendererComponent:
+      Color: [1, 1, 1, 1]
+      TilingFactor: 1
+      FlipX: false
+      FlipY: false
+      Emission: 1
+    ShadowCaster2DComponent:
+      Cast Shadows: true
+      CustomShape:
+        []
+  - EntityID: 5237900509821776727
+    TagComponent:
+      Tag: Emessive plane
+    TransformComponent:
+      Translation: [1.586582, 2.8286483, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    SpriteRendererComponent:
+      Color: [1, 0.004219413, 0.004219413, 1]
+      TilingFactor: 1
+      FlipX: false
+      FlipY: false
+      Emission: 2.4

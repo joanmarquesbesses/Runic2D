@@ -13,6 +13,24 @@ namespace Runic2D {
 		Multiply
 	};
 
+	enum class CullMode
+	{
+		None = 0,
+		Front,
+		Back,
+		FrontAndBack
+	};
+
+	enum class DepthFunc
+	{
+		Less = 0,
+		LessEqual,
+		Equal,
+		Greater,
+		Always,
+		Never
+	};
+
 	class RUNIC_API RendererAPI
 	{
 	public:
@@ -46,6 +64,9 @@ namespace Runic2D {
 		virtual void EnableEntityIDWriting(bool enable) = 0;
 
 		virtual void SetDepthMask(bool mask) = 0;
+		virtual void SetCullMode(CullMode mode) = 0;
+		virtual void SetDepthFunc(DepthFunc func) = 0;
+		virtual void SetDepthTest(bool enable) = 0;
 
 		virtual void ClearStencil() = 0;
 		virtual void BeginStencilWrite() = 0;

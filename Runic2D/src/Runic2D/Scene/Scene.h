@@ -15,6 +15,7 @@ namespace Runic2D {
 	class Entity;
 
 	struct TransformComponent;
+	class SceneRenderer;
 
 	enum class SystemPhase {
 		Logic,			// Primer (Scripts, Moviment Enemics, IA...)
@@ -100,17 +101,12 @@ namespace Runic2D {
 			return {}; 
 		}
 
-		b2WorldId& GetPhysicsWorldID() {
-			return m_PhysicsWorld;
-		}
+		b2WorldId& GetPhysicsWorldID() { return m_PhysicsWorld;	}
 
-		entt::registry& GetEntityRegistry() {
-			return m_Registry;
-		}
+		entt::registry& GetEntityRegistry() { return m_Registry; }
+		const entt::registry& GetEntityRegistry() const { return m_Registry; }
 
-		const entt::registry& GetEntityRegistry() const {
-			return m_Registry;
-		}
+		const Ref<SceneRenderer>& GetSceneRenderer() const { return m_SceneRenderer; }
 
 	public:
 		template<typename T>
@@ -150,6 +146,8 @@ namespace Runic2D {
 		glm::vec2 m_ViewportBoundsMax = { 0.0f, 0.0f };
 
 		b2WorldId m_PhysicsWorld = b2_nullWorldId;
+
+		Ref<SceneRenderer> m_SceneRenderer;
 
 		std::unordered_map<std::type_index, Ref<System>> m_SystemsMap;
 		std::vector<Ref<System>> m_LogicSystems;
