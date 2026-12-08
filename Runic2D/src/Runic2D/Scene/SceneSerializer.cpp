@@ -269,6 +269,10 @@ namespace Runic2D {
 			out << YAML::Key << "BloomIntensity" << YAML::Value << pp.BloomIntensity;
 			out << YAML::Key << "BloomThreshold" << YAML::Value << pp.BloomThreshold;
 			out << YAML::Key << "ShadowBlurIterations" << YAML::Value << renderSys->GetShadowBlurIterations();
+
+			const auto& env = sceneRenderer->GetEnvironmentSettings();
+			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
+			out << YAML::Key << "Ambient3DIntensity" << YAML::Value << env.AmbientIntensity;
 			out << YAML::EndMap;
 		}
 
@@ -297,7 +301,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera 
-		out.WriteString("R2DB");
+		out.WriteString("R2DB2");
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 		auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -313,6 +317,10 @@ namespace Runic2D {
 			out.WriteRaw(pp.BloomIntensity);
 			out.WriteRaw(pp.BloomThreshold);
 			out.WriteRaw(renderSys->GetShadowBlurIterations());
+
+			const auto& env = sceneRenderer->GetEnvironmentSettings();
+			out.WriteRaw(env.AmbientColor);
+			out.WriteRaw(env.AmbientIntensity);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -531,6 +539,10 @@ namespace Runic2D {
 				if (renderSettings["BloomIterations"]) pp.BloomIterations = renderSettings["BloomIterations"].as<int>();
 				if (renderSettings["BloomIntensity"]) pp.BloomIntensity = renderSettings["BloomIntensity"].as<float>();
 				if (renderSettings["BloomThreshold"]) pp.BloomThreshold = renderSettings["BloomThreshold"].as<float>();
+
+				auto& env = sceneRenderer->GetEnvironmentSettings();
+				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
+				if (renderSettings["Ambient3DIntensity"]) env.AmbientIntensity = renderSettings["Ambient3DIntensity"].as<float>();
 			}
 		}
 
@@ -665,7 +677,7 @@ namespace Runic2D {
 		// 4. Verifiquem Header (Magic Number)
 		std::string header;
 		in.ReadString(header);
-		if (header != "R2DB")
+		if (header != "R2DB" && header != "R2DB2")
 		{
 			R2D_CORE_ERROR("Arxiu invàlid o corrupte!");
 			return false;
@@ -685,12 +697,20 @@ namespace Runic2D {
 			in.ReadRaw(bThresh);
 			in.ReadRaw(sIters);
 
+			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
+			float ambient3DIntensity = 1.0f;
+			if (header == "R2DB2") {
+				in.ReadRaw(ambient3DColor);
+				in.ReadRaw(ambient3DIntensity);
+			}
+
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
 				renderSys->SetShadowsEnabled(shadows);
 				renderSys->SetShadowBlurIterations(sIters);
 			}
+
 			auto sceneRenderer = m_Scene->GetSceneRenderer();
 			if (sceneRenderer) {
 				auto& pp = sceneRenderer->GetPostProcessSettings();
@@ -698,7 +718,11 @@ namespace Runic2D {
 				pp.BloomIterations = bIters;
 				pp.BloomIntensity = bIntens;
 				pp.BloomThreshold = bThresh;
-			}
+
+				auto& env = sceneRenderer->GetEnvironmentSettings();
+				env.AmbientColor = ambient3DColor;
+				env.AmbientIntensity = ambient3DIntensity;
+			}	
 		}
 
 		// 5. Creem les entitats

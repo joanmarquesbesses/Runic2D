@@ -17,6 +17,7 @@
 
 #include <imgui/imgui.h>
 #include "ImGuizmo.h"
+#include <glm/gtc/type_ptr.hpp>
 
 namespace Runic2D {
 
@@ -231,6 +232,12 @@ namespace Runic2D {
 					ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
 					ImGui::Unindent();
 				}
+
+				ImGui::Separator();
+				ImGui::Text("3D Environment");
+				auto& env = sceneRenderer->GetEnvironmentSettings();
+				ImGui::ColorEdit3("3D Ambient Color", glm::value_ptr(env.AmbientColor));
+				ImGui::SliderFloat("3D Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
 			}
 		}
 

@@ -7,6 +7,8 @@ RenderSettings:
   BloomIntensity: 2.054
   BloomThreshold: 0.759
   ShadowBlurIterations: 4
+  Ambient3DColor: [0.15, 0.17, 0.22]
+  Ambient3DIntensity: 1
 Entities:
   - EntityID: 7712204816402551271
     TagComponent:
@@ -23,6 +25,7 @@ Entities:
         []
     MeshComponent:
       Type: 0
+      MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
   - EntityID: 3394894631868276567
@@ -75,7 +78,7 @@ Entities:
     TransformComponent:
       Translation: [1.452283, -0.7660314, 0]
       Rotation: [0, 0, 0]
-      Scale: [1, 1, 1]
+      Scale: [1.9881002, 1.9881002, 1.9881002]
     RelationshipComponent:
       Parent: 0
     TextComponent:

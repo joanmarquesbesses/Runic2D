@@ -1934,9 +1934,9 @@ namespace Runic2D {
 		);
 
 		Register({
-	"MeshComponent", "Renderer",
-	[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
-	[](Entity e) { return e.HasComponent<MeshComponent>(); },
+			"MeshComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
+			[](Entity e) { return e.HasComponent<MeshComponent>(); },
 #ifndef R2D_DIST
 			[](Entity e) {
 				auto& component = e.GetComponent<MeshComponent>();
@@ -2097,6 +2097,109 @@ namespace Runic2D {
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Visible);
 				e.AddOrReplaceComponent<MeshComponent>(c);
+			},
+			true
+			}
+		);
+
+		Register({
+			"DirectionalLightComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<DirectionalLightComponent>()) e.AddComponent<DirectionalLightComponent>(); },
+			[](Entity e) { return e.HasComponent<DirectionalLightComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<DirectionalLightComponent>();
+				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
+				ImGui::DragFloat("Intensity", &c.Intensity, 0.1f, 0.0f, 50.0f);
+				glm::vec3 dir = -glm::normalize(glm::vec3(e.GetWorldTransform()[2]));
+				ImGui::TextDisabled("Direction: (%.2f, %.2f, %.2f)", dir.x, dir.y, dir.z);
+				ImGui::Checkbox("Cast Shadows", &c.CastShadows);
+				if (c.CastShadows)
+					ImGui::DragFloat("Shadow Distance", &c.ShadowDistance, 0.5f, 5.0f, 200.0f);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<DirectionalLightComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<DirectionalLightComponent>(src.GetComponent<DirectionalLightComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<DirectionalLightComponent>();
+				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
+				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
+				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
+				out << YAML::Key << "ShadowDistance" << YAML::Value << c.ShadowDistance;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<DirectionalLightComponent>();
+				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
+				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
+				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
+				if (node["ShadowDistance"]) c.ShadowDistance = node["ShadowDistance"].as<float>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<DirectionalLightComponent>();
+				out.WriteRaw(c.Color);
+				out.WriteRaw(c.Intensity);
+				out.WriteRaw(c.CastShadows);
+				out.WriteRaw(c.ShadowDistance);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				DirectionalLightComponent c;
+				in.ReadRaw(c.Color);
+				in.ReadRaw(c.Intensity);
+				in.ReadRaw(c.CastShadows);
+				in.ReadRaw(c.ShadowDistance);
+				e.AddOrReplaceComponent<DirectionalLightComponent>(c);
+			},
+			true
+			}
+		);
+
+		Register({
+			"PointLight3DComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<PointLight3DComponent>()) e.AddComponent<PointLight3DComponent>(); },
+			[](Entity e) { return e.HasComponent<PointLight3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<PointLight3DComponent>();
+				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
+				ImGui::DragFloat("Intensity", &c.Intensity, 0.1f, 0.0f, 100.0f);
+				ImGui::DragFloat("Radius", &c.Radius, 0.2f, 0.1f, 200.0f);
+				ImGui::DragFloat("Falloff", &c.Falloff, 0.05f, 0.1f, 5.0f);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<PointLight3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<PointLight3DComponent>(src.GetComponent<PointLight3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<PointLight3DComponent>();
+				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
+				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
+				out << YAML::Key << "Radius" << YAML::Value << c.Radius;
+				out << YAML::Key << "Falloff" << YAML::Value << c.Falloff;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<PointLight3DComponent>();
+				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
+				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
+				if (node["Radius"]) c.Radius = node["Radius"].as<float>();
+				if (node["Falloff"]) c.Falloff = node["Falloff"].as<float>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<PointLight3DComponent>();
+				out.WriteRaw(c.Color);
+				out.WriteRaw(c.Intensity);
+				out.WriteRaw(c.Radius);
+				out.WriteRaw(c.Falloff);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				PointLight3DComponent c;
+				in.ReadRaw(c.Color);
+				in.ReadRaw(c.Intensity);
+				in.ReadRaw(c.Radius);
+				in.ReadRaw(c.Falloff);
+				e.AddOrReplaceComponent<PointLight3DComponent>(c);
 			},
 			true
 			}

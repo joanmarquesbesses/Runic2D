@@ -20,6 +20,7 @@ namespace Runic2D
 
 		// Depth/stencil
 		DEPTH24STENCIL8,
+		DEPTH32F,
 
 		// Defaults
 		Depth = DEPTH24STENCIL8
@@ -71,6 +72,8 @@ namespace Runic2D
 		virtual void ClearAttachment(uint32_t attachmentIndex, int value) = 0;
 
 		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const = 0;
+
+		virtual void BindDepthTexture(uint32_t slot = 0) const = 0;
 
 		virtual const FrameBufferSpecification& GetSpecification() const = 0;
 

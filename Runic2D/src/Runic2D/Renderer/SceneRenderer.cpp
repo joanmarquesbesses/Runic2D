@@ -14,6 +14,12 @@ namespace Runic2D {
 		hdrSpec.Height = m_ViewportHeight;
 		m_MainHDR_FBO = FrameBuffer::Create(hdrSpec);
 
+		FrameBufferSpecification shadowSpec;
+		shadowSpec.Attachments = { FramebufferTextureFormat::DEPTH32F };
+		shadowSpec.Width = 2048;
+		shadowSpec.Height = 2048;
+		m_ShadowMapFBO = FrameBuffer::Create(shadowSpec);
+
 		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), m_ViewportWidth, m_ViewportHeight);
 	}
 
@@ -68,6 +74,27 @@ namespace Runic2D {
 		);
 
 		m_MainHDR_FBO->CopyEntityIDsTo(m_DestinationFBO, m_ViewportWidth, m_ViewportHeight);
+	}
+
+	void SceneRenderer::BeginShadowPass()
+	{
+		m_ShadowPreviousFBO = RenderCommand::GetBoundFramebuffer();
+		m_ShadowMapFBO->Bind();
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::ClearDepth();
+	}
+
+	void SceneRenderer::EndShadowPass()
+	{
+		m_ShadowMapFBO->Unbind();
+		RenderCommand::BindFramebuffer(m_ShadowPreviousFBO);
+		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
+	}
+
+	void SceneRenderer::BindShadowMap(uint32_t slot) const
+	{
+		if (m_ShadowMapFBO)
+			m_ShadowMapFBO->BindDepthTexture(slot);
 	}
 
 }

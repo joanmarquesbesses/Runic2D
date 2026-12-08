@@ -19,6 +19,8 @@ namespace Runic2D
 		virtual void ClearAttachment(uint32_t attachmentIndex, int value) override;
 
 		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const override { R2D_CORE_ASSERT(index < m_ColorAttachments.size()); return m_ColorAttachments[index]; }
+
+		virtual void BindDepthTexture(uint32_t slot = 0) const override;
 		
 		virtual const FrameBufferSpecification& GetSpecification() const override { return m_Specification; }
 

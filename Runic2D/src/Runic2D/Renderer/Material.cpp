@@ -24,12 +24,21 @@ namespace Runic2D {
 		else if (defaultWhiteTexture)
 			defaultWhiteTexture->Bind(2);
 
+		bool hasMetallicRoughnessMap = (MetallicRoughnessMap != nullptr);
+		if (hasMetallicRoughnessMap)
+			MetallicRoughnessMap->Bind(3);
+		else if (defaultWhiteTexture)
+			defaultWhiteTexture->Bind(3);
+
 		shader->SetFloat4("u_AlbedoColor", AlbedoColor * tintColor);
+		shader->SetFloat("u_Metallic", Metallic);
+		shader->SetFloat("u_Roughness", Roughness);
 		shader->SetFloat3("u_EmissiveColor", EmissiveColor);
 		shader->SetFloat("u_EmissiveIntensity", EmissiveIntensity);
 		shader->SetFloat("u_AlphaCutoff", AlphaCutoff);
 		shader->SetInt("u_HasNormalMap", hasNormalMap ? 1 : 0);
 		shader->SetInt("u_HasEmissiveMap", hasEmissiveMap ? 1 : 0);
+		shader->SetInt("u_HasMetallicRoughnessMap", hasMetallicRoughnessMap ? 1 : 0);
 	}
 
 }

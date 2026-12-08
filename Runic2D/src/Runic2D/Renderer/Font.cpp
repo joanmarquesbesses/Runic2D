@@ -27,6 +27,8 @@ namespace Runic2D {
 		spec.Width = width;
 		spec.Height = height;
 		spec.Format = ImageFormat::RGBA8;
+		spec.Filter = TextureFilter::Linear;
+		spec.Wrap = TextureWrap::ClampToEdge;
 		spec.GenerateMips = false;
 
 		Ref<Texture2D> texture = Texture2D::Create(spec);

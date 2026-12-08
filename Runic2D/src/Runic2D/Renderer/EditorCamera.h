@@ -48,6 +48,7 @@ namespace Runic2D {
 		glm::vec3 GetRightDirection() const;
 		glm::vec3 GetForwardDirection() const;
 		const glm::vec3& GetPosition() const { return m_Position; }
+		const glm::vec3& GetFocalPoint() const { return m_FocalPoint; }
 		glm::quat GetOrientation() const;
 
 		float GetPitch() const { return m_Pitch; }

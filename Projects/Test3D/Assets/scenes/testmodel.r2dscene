@@ -7,14 +7,16 @@ RenderSettings:
   BloomIntensity: 1.071
   BloomThreshold: 1.009
   ShadowBlurIterations: 5
+  Ambient3DColor: [0.15, 0.17, 0.22]
+  Ambient3DIntensity: 1
 Entities:
   - EntityID: 5756803294507670908
     TagComponent:
       Tag: lady_dimitrescu_resident_evil_t-pose_3d_model
     TransformComponent:
-      Translation: [-0.20923829, 0, 0.010971498]
-      Rotation: [-3.1415925, 0.18110144, 3.1415925]
-      Scale: [2.195388, 2.195394, 2.195388]
+      Translation: [-0.5846888, -0.142407, -0.69789934]
+      Rotation: [1.4519173e-07, -1.1199868, -2.127823e-07]
+      Scale: [3.150816, 3.1508296, 3.150816]
     RelationshipComponent:
       Parent: 0
     ShadowCaster2DComponent:
@@ -24,5 +26,95 @@ Entities:
     MeshComponent:
       Type: 1
       MeshHandle: 16701687052758235385
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 11279725457556686921
+    TagComponent:
+      Tag: Camera
+    TransformComponent:
+      Translation: [0, 2.5970607, 12.9967575]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    CameraComponent:
+      Camera:
+        ProjectionType: 0
+        PerspectiveFOV: 0.7853982
+        PerspectiveNear: 0.01
+        PerspectiveFar: 1000
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
+  - EntityID: 2773982976124101791
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-5.9604645e-08, -0.7308548, 2.9213328]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 9591740994949459125
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-0.35647154, 2.798336, 2.4222894]
+      Rotation: [0, 0, -0.6509134]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.33010775, 0.010575237]
+      Intensity: 76.5
+      Radius: 71.1
+      Falloff: 1.1
+  - EntityID: 12423628553095357808
+    TagComponent:
+      Tag: dirlight
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [3.1412213, -1.2955261, 2.101625]
+      Scale: [0.99999905, 0.9999992, 0.99999714]
+    RelationshipComponent:
+      Parent: 0
+    DirectionalLightComponent:
+      Color: [1, 1, 1]
+      Intensity: 15.3
+      CastShadows: true
+      ShadowDistance: 5
+  - EntityID: 16799221410901440201
+    TagComponent:
+      Tag: Empty Entity
+    TransformComponent:
+      Translation: [1.1290148, -4.544429, 0.62223125]
+      Rotation: [0, 0, 0]
+      Scale: [11.4878, 0.55679196, 11.4878]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 2102667489694833796
+    TagComponent:
+      Tag: Empty Entity
+    TransformComponent:
+      Translation: [0, -1.9696258, 0.547745]
+      Rotation: [0, 0, 0]
+      Scale: [8.09, 0.43518502, 8.09]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true

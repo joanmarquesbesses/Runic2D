@@ -114,6 +114,7 @@ namespace Runic2D {
 
 		if (newScene->GetSceneRenderer() && other->GetSceneRenderer()) {
 			newScene->GetSceneRenderer()->GetPostProcessSettings() = other->GetSceneRenderer()->GetPostProcessSettings();
+			newScene->GetSceneRenderer()->GetEnvironmentSettings() = other->GetSceneRenderer()->GetEnvironmentSettings();
 		}
 
 		auto newRenderSys = newScene->GetSystem<Render2DSystem>();
@@ -167,6 +168,8 @@ namespace Runic2D {
 		CopyComponent<PathfindingComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<TilemapComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<MeshComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<DirectionalLightComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<PointLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -333,10 +336,14 @@ namespace Runic2D {
 			return;
 		}
 
+		auto render3DSystem = GetSystem<Render3DSystem>();
+		if (render3DSystem)
+			render3DSystem->OnRenderShadowPass(this);
+
 		if (m_SceneRenderer)
 			m_SceneRenderer->BeginScenePass();
 
-		if (auto render3DSystem = GetSystem<Render3DSystem>())
+		if (render3DSystem)
 			render3DSystem->OnRender(this);
 
 		if (auto render2DSystem = GetSystem<Render2DSystem>())
@@ -367,12 +374,16 @@ namespace Runic2D {
 			animation2DSystem->OnUpdate(ts, this);
 		}
 
+		auto render3DSystem = GetSystem<Render3DSystem>();
+		if (render3DSystem) {
+			render3DSystem->SetCustomCamera(camera.GetViewProjection(), camera.GetPosition(), camera.GetFocalPoint());
+			render3DSystem->OnRenderShadowPass(this);
+		}
+
 		if (m_SceneRenderer)
 			m_SceneRenderer->BeginScenePass();
 
-		auto render3DSystem = GetSystem<Render3DSystem>();
 		if (render3DSystem) {
-			render3DSystem->SetCustomCamera(camera.GetViewProjection());
 			render3DSystem->OnRender(this);
 			render3DSystem->ClearCustomCamera();
 		}
@@ -576,6 +587,8 @@ namespace Runic2D {
 		CopyComponentIfExists<PathfindingComponent>(dst, src);
 		CopyComponentIfExists<TilemapComponent>(dst, src);
 		CopyComponentIfExists<MeshComponent>(dst, src);
+		CopyComponentIfExists<DirectionalLightComponent>(dst, src);
+		CopyComponentIfExists<PointLight3DComponent>(dst, src);
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()
