@@ -157,9 +157,10 @@ namespace Runic2D {
 
             auto isAssetExtension = [](const std::string& ext) {
                 return ext == ".png" || ext == ".jpg" || ext == ".jpeg" ||
-                       ext == ".wav" || ext == ".mp3" || ext == ".ogg" ||
-                       ext == ".ttf" || ext == ".r2dscene" || ext == ".r2dprefab" ||
-                       ext == ".glsl";
+                    ext == ".wav" || ext == ".mp3" || ext == ".ogg" ||
+                    ext == ".ttf" || ext == ".r2dscene" || ext == ".r2dprefab" ||
+                    ext == ".glsl" ||
+                    ext == ".obj" || ext == ".gltf" || ext == ".glb";
             };
 
             for (auto& entry : std::filesystem::recursive_directory_iterator(dir))

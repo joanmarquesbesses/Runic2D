@@ -8,6 +8,10 @@
 #include "Runic2D/Project/Project.h"
 #include "Runic2D/Core/Input/InputManager.h"
 #include "Runic2D/Scene/SceneSerializer.h"
+#include "Runic2D/Scene/Components/RenderComponents.h"
+#include "Runic2D/Assets/AssetRegistry.h"
+#include "Runic2D/Assets/ResourceManager.h"
+#include "Runic2D/Renderer/Mesh.h"
 
 #include <imgui/imgui.h>
 #include "ImGuizmo.h"
@@ -62,6 +66,27 @@ namespace Runic2D {
 					if (instancedEntity)
 					{
 						selectedEntity = instancedEntity; // Seleccionem la nova instància
+					}
+				}
+				else
+				{
+					std::string ext = assetPath.extension().string();
+					std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+					if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
+					{
+						UUID uuid = AssetRegistry::GetUUID(assetPath);
+						if (uuid == 0)
+						{
+							uuid = UUID();
+							AssetRegistry::RegisterAsset(uuid, assetPath);
+						}
+
+						Entity newEntity = scene->CreateEntity(assetPath.stem().string());
+						auto& mc = newEntity.AddComponent<MeshComponent>();
+						mc.Type = MeshComponent::PrimitiveType::Model;
+						mc.MeshHandle = uuid;
+						mc.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+						selectedEntity = newEntity;
 					}
 				}
 			}

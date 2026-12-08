@@ -1,0 +1,28 @@
+Scene: Scene Name
+RenderSettings:
+  LightingEnabled: true
+  ShadowsEnabled: true
+  BloomEnabled: true
+  BloomIterations: 4
+  BloomIntensity: 1.071
+  BloomThreshold: 1.009
+  ShadowBlurIterations: 5
+Entities:
+  - EntityID: 5756803294507670908
+    TagComponent:
+      Tag: lady_dimitrescu_resident_evil_t-pose_3d_model
+    TransformComponent:
+      Translation: [-0.20923829, 0, 0.010971498]
+      Rotation: [-3.1415925, 0.18110144, 3.1415925]
+      Scale: [2.195388, 2.195394, 2.195388]
+    RelationshipComponent:
+      Parent: 0
+    ShadowCaster2DComponent:
+      Cast Shadows: true
+      CustomShape:
+        []
+    MeshComponent:
+      Type: 1
+      MeshHandle: 16701687052758235385
+      Color: [1, 1, 1, 1]
+      Visible: true

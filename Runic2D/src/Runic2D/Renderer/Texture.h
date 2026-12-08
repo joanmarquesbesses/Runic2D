@@ -17,11 +17,25 @@ namespace Runic2D
 		RGBA32F
 	};
 
+	enum class TextureFilter
+	{
+		Nearest = 0,
+		Linear
+	};
+
+	enum class TextureWrap
+	{
+		Repeat = 0,
+		ClampToEdge
+	};
+
 	struct TextureSpecification
 	{
 		uint32_t Width = 1;
 		uint32_t Height = 1;
 		ImageFormat Format = ImageFormat::RGBA8;
+		TextureFilter Filter = TextureFilter::Nearest;
+		TextureWrap Wrap = TextureWrap::Repeat;
 		bool GenerateMips = true;
 	};
 
@@ -50,7 +64,7 @@ namespace Runic2D
 	{
 	public:
 		static Ref<Texture2D> Create(const TextureSpecification& specification);
-		static Ref<Texture2D> Create(const std::string& path);
+		static Ref<Texture2D> Create(const std::string& path, TextureFilter filter = TextureFilter::Nearest, bool generateMips = false);
 		static Ref<Texture2D> Create(uint32_t rendererID, uint32_t width, uint32_t height);
 	};
 }

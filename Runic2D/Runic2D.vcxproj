@@ -80,7 +80,7 @@
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;BOX2D_DLL;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
       <Optimization>Disabled</Optimization>
       <MinimalRebuild>false</MinimalRebuild>
@@ -108,7 +108,7 @@ IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;BOX2D_DLL;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_RELEASE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -139,7 +139,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;BOX2D_DLL;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_DIST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -180,6 +180,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\AI\NavGrid.h" />
     <ClInclude Include="src\Runic2D\Assets\Asset.h" />
     <ClInclude Include="src\Runic2D\Assets\AssetRegistry.h" />
+    <ClInclude Include="src\Runic2D\Assets\ModelImporter.h" />
     <ClInclude Include="src\Runic2D\Assets\ResourceManager.h" />
     <ClInclude Include="src\Runic2D\Audio\AudioClip.h" />
     <ClInclude Include="src\Runic2D\Audio\AudioEngine.h" />
@@ -221,6 +222,8 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\Renderer\Font.h" />
     <ClInclude Include="src\Runic2D\Renderer\FrameBuffer.h" />
     <ClInclude Include="src\Runic2D\Renderer\GraphicsContext.h" />
+    <ClInclude Include="src\Runic2D\Renderer\Material.h" />
+    <ClInclude Include="src\Runic2D\Renderer\Mesh.h" />
     <ClInclude Include="src\Runic2D\Renderer\PostProcessing.h" />
     <ClInclude Include="src\Runic2D\Renderer\RenderCommand.h" />
     <ClInclude Include="src\Runic2D\Renderer\Renderer.h" />
@@ -712,6 +715,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Runic2D\AI\AStar.cpp" />
     <ClCompile Include="src\Runic2D\AI\NavGrid.cpp" />
     <ClCompile Include="src\Runic2D\Assets\AssetRegistry.cpp" />
+    <ClCompile Include="src\Runic2D\Assets\ModelImporter.cpp" />
     <ClCompile Include="src\Runic2D\Assets\ResourceManager.cpp" />
     <ClCompile Include="src\Runic2D\Audio\AudioClip.cpp" />
     <ClCompile Include="src\Runic2D\Audio\AudioEngine.cpp" />
@@ -733,6 +737,8 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Runic2D\Renderer\EditorCamera.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Font.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\FrameBuffer.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\Material.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\Mesh.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\PostProcessing.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\RenderCommand.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Renderer.cpp" />

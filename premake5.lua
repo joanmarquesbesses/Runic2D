@@ -42,6 +42,8 @@ IncludeDir["msdfgen"] = EngineRoot .. "/Runic2D/vendor/msdf-atlas-gen/msdfgen"
 IncludeDir["miniaudio"] = EngineRoot .. "/Runic2D/vendor/miniaudio"
 IncludeDir["lz4"] = EngineRoot .. "/Runic2D/vendor/lz4"
 IncludeDir["nlohmann"] = EngineRoot .. "/Runic2D/vendor/nlohmann"
+IncludeDir["cgltf"] = EngineRoot .. "/Runic2D/vendor/cgltf"
+IncludeDir["tinyobjloader"] = EngineRoot .. "/Runic2D/vendor/tinyobjloader"
 -- Include the vendor libraries
 
 group "Dependencies"
@@ -105,7 +107,9 @@ project "Runic2D"
 		EngineRoot .. "/Runic2D/vendor/msdf-atlas-gen",
 		"%{IncludeDir.miniaudio}",
 		"%{IncludeDir.lz4}",
-		"%{IncludeDir.nlohmann}"
+		"%{IncludeDir.nlohmann}",
+		"%{IncludeDir.cgltf}",
+		"%{IncludeDir.tinyobjloader}"
 	}
 
 	links

@@ -7,6 +7,7 @@
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Scene/Components/UIComponents.h"
 
+#include "Runic2D/Assets/ResourceManager.h"
 #include "Runic2D/Renderer/Renderer3D.h"
 #include "Runic2D/Renderer/RenderCommand.h"
 
@@ -41,6 +42,13 @@ namespace Runic2D {
 
 		Renderer3D::BeginScene(viewProj);
 
+		struct LoadingPlaceholder
+		{
+			glm::mat4 Transform;
+			int EntityID;
+		};
+		std::vector<LoadingPlaceholder> loadingPlaceholders;
+
 		auto& registry = scene->GetEntityRegistry();
 		auto view = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
 		view.each([&](auto entityID, auto& transform, auto& mesh)
@@ -50,14 +58,38 @@ namespace Runic2D {
 
 				Entity e{ entityID, scene };
 				glm::mat4 worldTransform = e.GetWorldTransform();
+				int id = (int)(uint32_t)entityID;
 
 				switch (mesh.Type)
 				{
 				case MeshComponent::PrimitiveType::Cube:
-					Renderer3D::DrawCube(worldTransform, mesh.Color, (int)(uint32_t)entityID);
+					Renderer3D::DrawCube(worldTransform, mesh.Color, id);
+					break;
+
+				case MeshComponent::PrimitiveType::Model:
+					if (!mesh.MeshAsset && mesh.MeshHandle != 0)
+						mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
+
+					if (mesh.MeshAsset)
+					{
+						if (mesh.MeshAsset->IsLoaded())
+							Renderer3D::DrawMesh(worldTransform, mesh.MeshAsset, mesh.Color, id);
+						else if (mesh.MeshAsset->IsLoading())
+							loadingPlaceholders.push_back({ worldTransform, id });
+					}
 					break;
 				}
 			});
+
+		if (!loadingPlaceholders.empty())
+		{
+			RenderCommand::SetDepthMask(false);
+			for (const auto& placeholder : loadingPlaceholders)
+			{
+				Renderer3D::DrawCube(placeholder.Transform, { 0.35f, 0.75f, 1.0f, 0.35f }, placeholder.EntityID);
+			}
+			RenderCommand::SetDepthMask(true);
+		}
 
 		Renderer3D::EndScene();
 

@@ -1934,29 +1934,120 @@ namespace Runic2D {
 		);
 
 		Register({
-			"MeshComponent", "Renderer",
-			[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
-			[](Entity e) { return e.HasComponent<MeshComponent>(); },
+	"MeshComponent", "Renderer",
+	[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
+	[](Entity e) { return e.HasComponent<MeshComponent>(); },
 #ifndef R2D_DIST
 			[](Entity e) {
 				auto& component = e.GetComponent<MeshComponent>();
 				ImGui::Checkbox("Visible", &component.Visible);
 
-				const char* primitiveStrings[] = { "Cube" };
-				const char* currentPrimitive = primitiveStrings[(int)component.Type];
-				if (ImGui::BeginCombo("Primitive", currentPrimitive))
+				const char* typeStrings[] = { "Cube", "Model" };
+				const char* currentType = typeStrings[(int)component.Type];
+				if (ImGui::BeginCombo("Type", currentType))
 				{
-					for (int i = 0; i < 1; i++)
+					for (int i = 0; i < 2; i++)
 					{
-						bool isSelected = (currentPrimitive == primitiveStrings[i]);
-						if (ImGui::Selectable(primitiveStrings[i], isSelected))
+						bool isSelected = (currentType == typeStrings[i]);
+						if (ImGui::Selectable(typeStrings[i], isSelected))
 							component.Type = (MeshComponent::PrimitiveType)i;
 						if (isSelected) ImGui::SetItemDefaultFocus();
 					}
 					ImGui::EndCombo();
 				}
 
-				ImGui::ColorEdit4("Color", glm::value_ptr(component.Color));
+				ImGui::ColorEdit4(component.Type == MeshComponent::PrimitiveType::Cube ? "Color" : "Tint Color", glm::value_ptr(component.Color));
+
+				if (component.Type == MeshComponent::PrimitiveType::Model)
+				{
+					ImGui::Spacing();
+					ImGui::Text("Mesh Asset");
+					ImGui::SameLine();
+
+					std::string buttonLabel = "Drop .gltf / .glb / .obj Here";
+					if (component.MeshHandle != 0)
+					{
+						auto assetPath = AssetRegistry::GetFilepath(component.MeshHandle);
+						buttonLabel = assetPath.empty() ? std::to_string((uint64_t)component.MeshHandle) : assetPath.filename().string();
+					}
+
+					ImGui::Button(buttonLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+
+					if (ImGui::BeginDragDropTarget())
+					{
+						if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+						{
+							const char* path = (const char*)payload->Data;
+							std::filesystem::path relativePath(path);
+							std::string ext = relativePath.extension().string();
+							std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+
+							if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
+							{
+								std::filesystem::path absolutePath = Project::GetAssetFileSystemPath(relativePath);
+								UUID uuid = AssetRegistry::GetUUID(absolutePath);
+								if (uuid == 0)
+								{
+									uuid = UUID();
+									AssetRegistry::RegisterAsset(uuid, absolutePath);
+								}
+								component.MeshHandle = uuid;
+								component.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+							}
+						}
+						ImGui::EndDragDropTarget();
+					}
+
+					if (component.MeshHandle != 0)
+					{
+						if (ImGui::Button("Clear Mesh"))
+						{
+							component.MeshHandle = 0;
+							component.MeshAsset = nullptr;
+						}
+
+						if (!component.MeshAsset)
+							component.MeshAsset = ResourceManager::Get<Mesh>(component.MeshHandle);
+
+						if (component.MeshAsset)
+						{
+							if (component.MeshAsset->IsLoading())
+								ImGui::TextDisabled("Status: Loading...");
+							else if (component.MeshAsset->HasFailed())
+								ImGui::TextColored(ImVec4(1.0f, 0.3f, 0.3f, 1.0f), "Status: Failed to load!");
+							else if (component.MeshAsset->IsLoaded())
+							{
+								ImGui::TextDisabled("Submeshes: %d | Materials: %d",
+									(int)component.MeshAsset->GetSubmeshes().size(),
+									(int)component.MeshAsset->GetMaterials().size());
+
+								if (ImGui::TreeNode("Materials"))
+								{
+									auto& materials = component.MeshAsset->GetMaterials();
+									for (size_t i = 0; i < materials.size(); ++i)
+									{
+										auto& mat = materials[i];
+										if (!mat) continue;
+
+										ImGui::PushID((int)i);
+										if (ImGui::TreeNode(mat->Name.c_str()))
+										{
+											ImGui::ColorEdit4("Albedo", glm::value_ptr(mat->AlbedoColor));
+											ImGui::SliderFloat("Metallic", &mat->Metallic, 0.0f, 1.0f);
+											ImGui::SliderFloat("Roughness", &mat->Roughness, 0.0f, 1.0f);
+											ImGui::ColorEdit3("Emissive", glm::value_ptr(mat->EmissiveColor));
+											ImGui::DragFloat("Emissive Intensity", &mat->EmissiveIntensity, 0.1f, 0.0f, 50.0f);
+											ImGui::Checkbox("Two Sided", &mat->TwoSided);
+											ImGui::TreePop();
+										}
+										ImGui::PopID();
+									}
+									ImGui::TreePop();
+								}
+							}
+						}
+					}
+				}
 			},
 #else
 			nullptr,
@@ -1966,12 +2057,20 @@ namespace Runic2D {
 			[](YAML::Emitter& out, Entity e) {
 				auto& c = e.GetComponent<MeshComponent>();
 				out << YAML::Key << "Type" << YAML::Value << (int)c.Type;
+				out << YAML::Key << "MeshHandle" << YAML::Value << (uint64_t)c.MeshHandle;
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << c.Color.a << YAML::EndSeq;
 				out << YAML::Key << "Visible" << YAML::Value << c.Visible;
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<MeshComponent>();
 				if (node["Type"]) c.Type = (MeshComponent::PrimitiveType)node["Type"].as<int>();
+				if (node["MeshHandle"])
+				{
+					uint64_t uuid = node["MeshHandle"].as<uint64_t>();
+					c.MeshHandle = uuid;
+					if (uuid != 0)
+						c.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+				}
 				if (node["Color"]) {
 					c.Color.r = node["Color"][0].as<float>();
 					c.Color.g = node["Color"][1].as<float>();
@@ -1983,12 +2082,18 @@ namespace Runic2D {
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<MeshComponent>();
 				out.WriteRaw(c.Type);
+				out.WriteRaw((uint64_t)c.MeshHandle);
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Visible);
 			},
 			[](BufferStreamReader& in, Entity e) {
 				MeshComponent c;
 				in.ReadRaw(c.Type);
+				uint64_t uuid = 0;
+				in.ReadRaw(uuid);
+				c.MeshHandle = uuid;
+				if (uuid != 0)
+					c.MeshAsset = ResourceManager::Get<Mesh>(uuid);
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Visible);
 				e.AddOrReplaceComponent<MeshComponent>(c);

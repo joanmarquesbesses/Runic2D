@@ -300,6 +300,9 @@
     <ClInclude Include="src\Runic2D\Renderer\GraphicsContext.h">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="src\Runic2D\Renderer\Material.h">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="src\Runic2D\Renderer\PostProcessing.h">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClInclude>
@@ -312,7 +315,13 @@
     <ClInclude Include="src\Runic2D\Renderer\Renderer2D.h">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClInclude>
+    <ClInclude Include="src\Runic2D\Renderer\Renderer3D.h">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClInclude>
     <ClInclude Include="src\Runic2D\Renderer\RendererAPI.h">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Runic2D\Renderer\SceneRenderer.h">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Renderer\Shader.h">
@@ -424,6 +433,9 @@
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Render\Render2DSystem.h">
+      <Filter>src\Runic2D\Systems\Render</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Runic2D\Systems\Render\Render3DSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Scripting\ScriptingSystem.h">
@@ -1707,9 +1719,8 @@
     <ClInclude Include="vendor\stb_image\stb_image.h">
       <Filter>vendor\stb_image</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\SceneRenderer.h" />
-    <ClInclude Include="src\Runic2D\Renderer\Renderer3D.h" />
-    <ClInclude Include="src\Runic2D\Systems\Render\Render3DSystem.h" />
+    <ClInclude Include="src\Runic2D\Renderer\Mesh.h" />
+    <ClInclude Include="src\Runic2D\Assets\ModelImporter.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">
@@ -1820,6 +1831,9 @@
     <ClCompile Include="src\Runic2D\Renderer\FrameBuffer.cpp">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="src\Runic2D\Renderer\Material.cpp">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="src\Runic2D\Renderer\PostProcessing.cpp">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClCompile>
@@ -1832,7 +1846,13 @@
     <ClCompile Include="src\Runic2D\Renderer\Renderer2D.cpp">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClCompile>
+    <ClCompile Include="src\Runic2D\Renderer\Renderer3D.cpp">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClCompile>
     <ClCompile Include="src\Runic2D\Renderer\RendererAPI.cpp">
+      <Filter>src\Runic2D\Renderer</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Renderer\SceneRenderer.cpp">
       <Filter>src\Runic2D\Renderer</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Renderer\Shader.cpp">
@@ -1913,6 +1933,9 @@
     <ClCompile Include="src\Runic2D\Systems\Render\Render2DSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
+    <ClCompile Include="src\Runic2D\Systems\Render\Render3DSystem.cpp">
+      <Filter>src\Runic2D\Systems\Render</Filter>
+    </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Scripting\ScriptingSystem.cpp">
       <Filter>src\Runic2D\Systems\Scripting</Filter>
     </ClCompile>
@@ -1934,8 +1957,7 @@
     <ClCompile Include="vendor\stb_image\stb_image.cpp">
       <Filter>vendor\stb_image</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\SceneRenderer.cpp" />
-    <ClCompile Include="src\Runic2D\Renderer\Renderer3D.cpp" />
-    <ClCompile Include="src\Runic2D\Systems\Render\Render3DSystem.cpp" />
+    <ClCompile Include="src\Runic2D\Assets\ModelImporter.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\Mesh.cpp" />
   </ItemGroup>
 </Project>

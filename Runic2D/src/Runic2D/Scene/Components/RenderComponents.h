@@ -6,6 +6,7 @@
 #include "Runic2D/Renderer/Texture.h"
 #include "Runic2D/Renderer/SubTexture2D.h"
 #include "Runic2D/Renderer/Font.h"
+#include "Runic2D/Renderer/Mesh.h"
 
 #include <glm/glm.hpp>
 
@@ -131,12 +132,14 @@ namespace Runic2D {
 
 
 	// 3D
-
 	struct RUNIC_API MeshComponent
 	{
-		enum class PrimitiveType { Cube = 0 };
+		enum class PrimitiveType { Cube = 0, Model = 1 };
 
 		PrimitiveType Type = PrimitiveType::Cube;
+		AssetHandle MeshHandle = 0;
+		Ref<Mesh> MeshAsset = nullptr;
+
 		glm::vec4 Color{ 1.0f, 1.0f, 1.0f, 1.0f };
 		bool Visible = true;
 
