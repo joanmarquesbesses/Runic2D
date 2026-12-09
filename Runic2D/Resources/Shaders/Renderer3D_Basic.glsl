@@ -4,7 +4,7 @@
 layout(location = 0) in vec3 a_Position;
 layout(location = 1) in vec3 a_Normal;
 layout(location = 2) in vec2 a_TexCoord;
-layout(location = 3) in vec3 a_Tangent;
+layout(location = 3) in vec4 a_Tangent;
 
 layout(location = 4) in vec4 a_InstanceCol0;
 layout(location = 5) in vec4 a_InstanceCol1;
@@ -42,7 +42,7 @@ uniform int u_UseInstancing;
 
 out vec3 v_WorldPos;
 out vec3 v_Normal;
-out vec3 v_Tangent;
+out vec4 v_Tangent;
 out vec2 v_TexCoord;
 out vec4 v_LightSpacePos;
 out vec4 v_InstanceColor;
@@ -60,7 +60,8 @@ void main()
 
 	mat3 normalMatrix = transpose(inverse(mat3(model)));
 	v_Normal = normalize(normalMatrix * a_Normal);
-	v_Tangent = length(a_Tangent) > 0.001 ? normalize(normalMatrix * a_Tangent) : vec3(0.0);
+	vec3 worldTan = length(a_Tangent.xyz) > 0.001 ? normalize(normalMatrix * a_Tangent.xyz) : vec3(0.0);
+	v_Tangent = vec4(worldTan, a_Tangent.w);
 	v_TexCoord = a_TexCoord;
 
 	v_InstanceColor = (u_UseInstancing == 1) ? a_InstanceColor : vec4(1.0);
@@ -77,7 +78,7 @@ layout(location = 1) out int o_EntityID;
 
 in vec3 v_WorldPos;
 in vec3 v_Normal;
-in vec3 v_Tangent;
+in vec4 v_Tangent;
 in vec2 v_TexCoord;
 in vec4 v_LightSpacePos;
 in vec4 v_InstanceColor;
@@ -112,6 +113,9 @@ uniform sampler2D u_NormalMap;
 uniform sampler2D u_EmissiveMap;
 uniform sampler2D u_MetallicRoughnessMap;
 uniform sampler2D u_ShadowMap;
+uniform samplerCube u_IrradianceMap;
+uniform samplerCube u_PrefilterMap;
+uniform sampler2D u_BrdfLUT;
 
 uniform vec4 u_AlbedoColor;
 uniform float u_Metallic;
@@ -156,6 +160,11 @@ float GeometrySmith(vec3 N, vec3 V, vec3 L, float roughness)
 vec3 FresnelSchlick(float cosTheta, vec3 F0)
 {
 	return F0 + (1.0 - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
+}
+
+vec3 FresnelSchlickRoughness(float cosTheta, vec3 F0, float roughness)
+{
+	return F0 + (max(vec3(1.0 - roughness), F0) - F0) * pow(clamp(1.0 - cosTheta, 0.0, 1.0), 5.0);
 }
 
 vec3 CalculatePBR(vec3 L, vec3 radiance, vec3 N, vec3 V, vec3 albedo, float metallic, float roughness, vec3 F0)
@@ -219,15 +228,19 @@ void main()
 	roughness = clamp(roughness, 0.04, 1.0);
 	metallic = clamp(metallic, 0.0, 1.0);
 
-	vec3 N = normalize(v_Normal);
-	if (u_HasNormalMap == 1 && length(v_Tangent) > 0.001)
+		vec3 N = normalize(v_Normal);
+	if (u_HasNormalMap == 1 && length(v_Tangent.xyz) > 0.001)
 	{
-		vec3 T = normalize(v_Tangent);
-		T = normalize(T - dot(T, N) * N);
-		vec3 B = cross(N, T);
-		mat3 TBN = mat3(T, B, N);
-		vec3 tangentNormal = texture(u_NormalMap, v_TexCoord).xyz * 2.0 - 1.0;
-		N = normalize(TBN * tangentNormal);
+		vec3 T = normalize(v_Tangent.xyz);
+		vec3 orthoT = T - dot(T, N) * N;
+		if (length(orthoT) > 0.001)
+		{
+			T = normalize(orthoT);
+			vec3 B = cross(N, T) * v_Tangent.w;
+			mat3 TBN = mat3(T, B, N);
+			vec3 tangentNormal = texture(u_NormalMap, v_TexCoord).xyz * 2.0 - 1.0;
+			N = normalize(TBN * tangentNormal);
+		}
 	}
 
 	vec3 V = normalize(u_CameraPosition.xyz - v_WorldPos);
@@ -264,8 +277,26 @@ void main()
 		}
 	}
 
-	// 3. Ambient 3D
+	// 3. Ambient 3D / IBL
 	vec3 ambient = u_AmbientColorIntensity.rgb * u_AmbientColorIntensity.w * albedo * (1.0 - metallic * 0.5);
+	if (u_ShadowParams.z > 0.5)
+	{
+		float NdotV = max(dot(N, V), 0.0);
+		vec3 F = FresnelSchlickRoughness(NdotV, F0, roughness);
+		vec3 kS = F;
+		vec3 kD = (1.0 - kS) * (1.0 - metallic);
+
+		vec3 irradiance = texture(u_IrradianceMap, N).rgb;
+		vec3 diffuseIBL = irradiance * albedo;
+
+		vec3 R = reflect(-V, N);
+		const float MAX_REFLECTION_LOD = 4.0;
+		vec3 prefilteredColor = textureLod(u_PrefilterMap, R, roughness * MAX_REFLECTION_LOD).rgb;
+		vec2 envBRDF = texture(u_BrdfLUT, vec2(NdotV, roughness)).rg;
+		vec3 specularIBL = prefilteredColor * (F * envBRDF.x + envBRDF.y);
+
+		ambient = (kD * diffuseIBL + specularIBL) * u_ShadowParams.w;
+	}
 	vec3 color = ambient + Lo;
 
 	// Tone mapping Reinhard + correcció gamma per al PBR

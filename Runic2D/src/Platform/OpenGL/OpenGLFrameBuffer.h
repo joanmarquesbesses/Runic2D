@@ -21,6 +21,9 @@ namespace Runic2D
 		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const override { R2D_CORE_ASSERT(index < m_ColorAttachments.size()); return m_ColorAttachments[index]; }
 
 		virtual void BindDepthTexture(uint32_t slot = 0) const override;
+
+		virtual void AttachColorTexture2D(const Ref<Texture2D>& texture, uint32_t mipLevel = 0) override;
+		virtual void AttachColorTextureCubeFace(const Ref<TextureCube>& cubemap, uint32_t face, uint32_t mipLevel = 0) override;
 		
 		virtual const FrameBufferSpecification& GetSpecification() const override { return m_Specification; }
 

@@ -72,6 +72,14 @@ namespace Runic2D {
 		static void DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
 
 		static void DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env);
+		static void BakeIBLMaps(
+			const EnvironmentSettings& env,
+			const glm::vec3& dirLightDir,
+			const glm::vec3& dirLightColorIntensity,
+			bool hasDirLight,
+			const Ref<TextureCube>& outEnvCubemap,
+			const Ref<TextureCube>& outIrradianceMap,
+			const Ref<TextureCube>& outPrefilterMap);
 
 		static void DrawSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, const Ref<Material>& material, uint32_t vertexCount = 0);
 		static void DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided);
@@ -80,17 +88,21 @@ namespace Runic2D {
 		static const Ref<VertexBuffer>& GetInstanceVertexBuffer();
 		static const Ref<Texture2D>& GetWhiteTexture();
 		static const Ref<Material>& GetDefaultMaterial();
+		static const Ref<Texture2D>& GetBrdfLUT();
+		static const Ref<TextureCube>& GetFallbackCubemap();
 
 		struct Statistics
 		{
 			uint32_t DrawCalls = 0;
 			uint32_t MeshCount = 0;
 			uint32_t CulledCount = 0;
+			uint32_t ShadowCulledCount = 0;
 			uint32_t VertexCount = 0;
 			uint32_t IndexCount = 0;
 		};
 
 		static void AddCulledCount(uint32_t count);
+		static void AddShadowCulledCount(uint32_t count);
 
 		static void ResetStats();
 		static Statistics GetStats();

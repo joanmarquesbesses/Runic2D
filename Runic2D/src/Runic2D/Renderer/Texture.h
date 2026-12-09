@@ -14,6 +14,8 @@ namespace Runic2D
 		R8,
 		RGB8,
 		RGBA8,
+		RG16F,
+		RGBA16F,
 		RGBA32F
 	};
 
@@ -52,8 +54,8 @@ namespace Runic2D
 		virtual uint32_t GetWidth() const = 0;
 		virtual uint32_t GetHeight() const = 0;
 		virtual uint32_t GetRendererID() const = 0;
-
 		virtual void SetData(void* data, uint32_t size) = 0;
+		virtual void GenerateMips() const = 0;
 
 		virtual const std::string& GetPath() const = 0;
 
@@ -67,5 +69,11 @@ namespace Runic2D
 		static Ref<Texture2D> Create(const std::string& path, TextureFilter filter = TextureFilter::Nearest, bool generateMips = false);
 		static Ref<Texture2D> Create(uint32_t rendererID, uint32_t width, uint32_t height);
 		static Ref<Texture2D> CreateHDR(const std::string& path);
+	};
+
+	class RUNIC_API TextureCube : public Texture
+	{
+	public:
+		static Ref<TextureCube> Create(const TextureSpecification& specification);
 	};
 }

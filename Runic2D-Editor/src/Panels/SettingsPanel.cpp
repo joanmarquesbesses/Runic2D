@@ -127,6 +127,7 @@ namespace Runic2D {
 			ImGui::Text("3D Vertices: %d", stats3D.VertexCount);
 			ImGui::Text("3D Indices: %d", stats3D.IndexCount);
 			ImGui::Text("3D Culled: %d", stats3D.CulledCount);
+			ImGui::Text("3D Shadow Culled: %d", stats3D.ShadowCulledCount);
 
 			ImGui::Separator();
 			ImGui::Text("Flush Reasons:");
@@ -248,6 +249,9 @@ namespace Runic2D {
 				int currentSky = (int)env.SkyMode;
 				if (ImGui::Combo("Skybox Mode", &currentSky, skyModes, 3))
 					env.SkyMode = (SkyboxMode)currentSky;
+
+				if (env.SkyMode != SkyboxMode::None)
+					ImGui::SliderFloat("IBL Intensity", &env.IBLIntensity, 0.0f, 3.0f);
 
 				if (env.SkyMode == SkyboxMode::Procedural)
 				{

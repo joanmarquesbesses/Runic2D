@@ -15,9 +15,11 @@ namespace Runic2D {
 		{
 			switch (format)
 			{
-				case ImageFormat::R8:    return GL_RED;
-				case ImageFormat::RGB8:  return GL_RGB;
-				case ImageFormat::RGBA8: return GL_RGBA;
+				case ImageFormat::R8:      return GL_RED;
+				case ImageFormat::RGB8:    return GL_RGB;
+				case ImageFormat::RGBA8:   return GL_RGBA;
+				case ImageFormat::RG16F:   return GL_RG;
+				case ImageFormat::RGBA16F: return GL_RGBA;
 				case ImageFormat::RGBA32F: return GL_RGBA;
 			}
 
@@ -29,9 +31,11 @@ namespace Runic2D {
 		{
 			switch (format)
 			{
-				case ImageFormat::R8:    return GL_R8;
-				case ImageFormat::RGB8:  return GL_RGB8;
-				case ImageFormat::RGBA8: return GL_RGBA8;
+				case ImageFormat::R8:      return GL_R8;
+				case ImageFormat::RGB8:    return GL_RGB8;
+				case ImageFormat::RGBA8:   return GL_RGBA8;
+				case ImageFormat::RG16F:   return GL_RG16F;
+				case ImageFormat::RGBA16F: return GL_RGBA16F;
 				case ImageFormat::RGBA32F: return GL_RGBA32F;
 			}
 
@@ -61,6 +65,7 @@ namespace Runic2D {
 			glTextureParameteri(rendererID, GL_TEXTURE_MAG_FILTER, magFilter);
 			glTextureParameteri(rendererID, GL_TEXTURE_WRAP_S, wrapMode);
 			glTextureParameteri(rendererID, GL_TEXTURE_WRAP_T, wrapMode);
+			glTextureParameteri(rendererID, GL_TEXTURE_WRAP_R, wrapMode);
 		}
 
 	}
@@ -132,7 +137,11 @@ namespace Runic2D {
 			glTextureSubImage2D(m_RendererID, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &whiteTextureData);
 		}
 
-		BackgroundTaskSystem::Execute([this, path, filter, generateMips, isHDR]() {
+		std::shared_ptr<std::atomic<bool>> alive = m_Alive;
+		BackgroundTaskSystem::Execute([this, alive, path, filter, generateMips, isHDR]() {
+			if (!alive->load())
+				return;
+
 			int width = 0, height = 0, channels = 0;
 			stbi_set_flip_vertically_on_load(true);
 
@@ -141,7 +150,13 @@ namespace Runic2D {
 				float* data = stbi_loadf(path.c_str(), &width, &height, &channels, 4);
 				if (data)
 				{
-					Application::Get().SubmitToMainThread([this, data, width, height, filter]() {
+					Application::Get().SubmitToMainThread([this, alive, data, width, height, filter]() {
+						if (!alive->load())
+						{
+							stbi_image_free(data);
+							return;
+						}
+
 						m_Width = width;
 						m_Height = height;
 						m_InternalFormat = GL_RGBA16F;
@@ -169,7 +184,13 @@ namespace Runic2D {
 
 			stbi_uc* data = stbi_load(path.c_str(), &width, &height, &channels, 0);
 			if (data) {
-				Application::Get().SubmitToMainThread([this, data, width, height, channels, filter, generateMips]() {
+				Application::Get().SubmitToMainThread([this, alive, path, data, width, height, channels, filter, generateMips]() {
+					if (!alive->load())
+					{
+						stbi_image_free(data);
+						return;
+					}
+
 					m_Width = width;
 					m_Height = height;
 
@@ -186,7 +207,7 @@ namespace Runic2D {
 						m_DataFormat = GL_RED;
 					}
 					else {
-						R2D_CORE_WARN("Texture '{0}' té {1} canals no suportats directament", m_Path, channels);
+						R2D_CORE_WARN("Texture '{0}' té {1} canals no suportats directament", path, channels);
 						stbi_image_free(data);
 						return;
 					}
@@ -219,12 +240,13 @@ namespace Runic2D {
 			else {
 				R2D_CORE_WARN("Failed to async load texture: {0}", path);
 			}
-		});
+			});
 	}
 
 	OpenGLTexture2D::~OpenGLTexture2D()
 	{
 		R2D_PROFILE_FUNCTION();
+		*m_Alive = false;
 		if (!m_IsWrapper)
 		{
 			glDeleteTextures(1, &m_RendererID);
@@ -261,5 +283,55 @@ namespace Runic2D {
 
 		if (m_Specification.GenerateMips)
 			glGenerateTextureMipmap(m_RendererID);
+	}
+
+	void OpenGLTexture2D::GenerateMips() const
+	{
+		glGenerateTextureMipmap(m_RendererID);
+	}
+
+	OpenGLTextureCube::OpenGLTextureCube(const TextureSpecification& specification)
+		: m_Specification(specification), m_Width(m_Specification.Width), m_Height(m_Specification.Height)
+	{
+		R2D_PROFILE_FUNCTION();
+
+		m_InternalFormat = Utils::RunicImageFormatToGLInternalFormat(m_Specification.Format);
+		m_DataFormat = Utils::RunicImageFormatToGLDataFormat(m_Specification.Format);
+
+		GLsizei levels = m_Specification.GenerateMips
+			? (1 + (GLsizei)std::floor(std::log2(std::max(m_Width, m_Height))))
+			: 1;
+
+		glCreateTextures(GL_TEXTURE_CUBE_MAP, 1, &m_RendererID);
+		glTextureStorage2D(m_RendererID, levels, m_InternalFormat, m_Width, m_Height);
+
+		Utils::ApplyTextureParameters(m_RendererID, m_Specification.Filter, m_Specification.Wrap, m_Specification.GenerateMips);
+	}
+
+	OpenGLTextureCube::~OpenGLTextureCube()
+	{
+		R2D_PROFILE_FUNCTION();
+		glDeleteTextures(1, &m_RendererID);
+	}
+
+	void OpenGLTextureCube::Bind(uint32_t slot) const
+	{
+		glActiveTexture(GL_TEXTURE0 + slot);
+		glBindTexture(GL_TEXTURE_CUBE_MAP, m_RendererID);
+	}
+
+	void OpenGLTextureCube::Unbind() const
+	{
+		glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+	}
+
+	void OpenGLTextureCube::SetData(void* data, uint32_t size)
+	{
+		R2D_CORE_ASSERT(false, "TextureCube::SetData is not supported!");
+	}
+
+	void OpenGLTextureCube::GenerateMips() const
+	{
+		glGenerateTextureMipmap(m_RendererID);
 	}
 }

@@ -21,6 +21,50 @@
 
 namespace Runic2D {
 
+	static const AABB s_CubeBounds = { glm::vec3(-0.5f), glm::vec3(0.5f) };
+
+	template<typename TCandidate>
+	static uint32_t FilterCandidatesByFrustum(
+		const glm::mat4& viewProj,
+		bool cullingEnabled,
+		const std::vector<TCandidate>& candidates,
+		std::vector<uint8_t>& visibleFlags,
+		std::vector<TCandidate>& outVisible)
+	{
+		visibleFlags.assign(candidates.size(), 1);
+		if (cullingEnabled && !candidates.empty())
+		{
+			R2D_PROFILE_SCOPE("Render3D: Frustum Culling");
+			Frustum frustum = Frustum::FromViewProjection(viewProj);
+
+			auto stats = JobSystem::Dispatch((uint32_t)candidates.size(), 64, [&](uint32_t start, uint32_t end)
+				{
+					for (uint32_t i = start; i < end; ++i)
+					{
+						if (!frustum.IsBoxVisible(candidates[i].WorldTransform, candidates[i].LocalBounds))
+							visibleFlags[i] = 0;
+					}
+				}
+			);
+			if (stats.GroupsDispatched > 0)
+				JobSystem::Wait();
+		}
+
+		outVisible.clear();
+		if (outVisible.capacity() < candidates.size())
+			outVisible.reserve(candidates.size());
+
+		uint32_t culledCount = 0;
+		for (size_t i = 0; i < candidates.size(); ++i)
+		{
+			if (visibleFlags[i])
+				outVisible.push_back(candidates[i]);
+			else
+				culledCount++;
+		}
+		return culledCount;
+	}
+
 	void Render3DSystem::OnRender(Scene* scene)
 	{
 		R2D_PROFILE_SCOPE("Render3D System: OnRender");
@@ -96,7 +140,21 @@ namespace Runic2D {
 		lighting.ShadowParams = glm::vec4(m_HasActiveShadows ? 1.0f : 0.0f, m_ShadowBias, 0.0f, 0.0f);
 
 		if (auto sceneRenderer = scene->GetSceneRenderer())
+		{
+			sceneRenderer->UpdateIBL(
+				glm::vec3(lighting.DirLightDirection),
+				glm::vec3(lighting.DirLightColorIntensity) * lighting.DirLightColorIntensity.w,
+				foundDirLight
+			);
 			sceneRenderer->BindShadowMap(4);
+			sceneRenderer->BindIBL(5, 6, 7);
+
+			const auto& env = sceneRenderer->GetEnvironmentSettings();
+			lighting.ShadowParams.z = sceneRenderer->HasActiveIBL() ? 1.0f : 0.0f;
+			lighting.ShadowParams.w = env.IBLIntensity;
+		}
+
+		RenderCommand::SetCullMode(CullMode::Back);
 
 		RenderCommand::SetCullMode(CullMode::Back);
 		RenderCommand::SetDepthTest(true);
@@ -107,27 +165,9 @@ namespace Runic2D {
 
 		Renderer3D::BeginScene(viewProj, cameraPos, lighting);
 
-		struct RenderCandidate
-		{
-			Ref<VertexArray> VAO;
-			Ref<Material> Mat;
-			glm::mat4 WorldTransform;
-			glm::vec4 Color;
-			int EntityID;
-			uint32_t VertexCount;
-			AABB LocalBounds;
-		};
+		m_RenderCandidates.clear();
+		m_LoadingPlaceholders.clear();
 
-		struct LoadingPlaceholder
-		{
-			glm::mat4 Transform;
-			int EntityID;
-		};
-
-		std::vector<RenderCandidate> candidates;
-		std::vector<LoadingPlaceholder> loadingPlaceholders;
-
-		static const AABB s_CubeBounds = { glm::vec3(-0.5f), glm::vec3(0.5f) };
 		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
 		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
 
@@ -144,7 +184,7 @@ namespace Runic2D {
 				switch (mesh.Type)
 				{
 				case MeshComponent::PrimitiveType::Cube:
-					candidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds });
+					m_RenderCandidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds });
 					break;
 
 				case MeshComponent::PrimitiveType::Model:
@@ -160,7 +200,7 @@ namespace Runic2D {
 							for (const auto& sub : submeshes)
 							{
 								Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
-								candidates.push_back(
+								m_RenderCandidates.push_back(
 									{
 										sub.VAO,
 										mat,
@@ -175,7 +215,7 @@ namespace Runic2D {
 						}
 						else if (mesh.MeshAsset->IsLoading())
 						{
-							loadingPlaceholders.push_back({ worldTransform, id });
+							m_LoadingPlaceholders.push_back({ worldTransform, id });
 						}
 					}
 					break;
@@ -183,59 +223,36 @@ namespace Runic2D {
 			}
 		);
 
-		// Frustum Culling en paral·lel amb JobSystem::Dispatch
-		std::vector<uint8_t> visibleFlags(candidates.size(), 1);
-		if (m_FrustumCullingEnabled && !candidates.empty())
-		{
-			R2D_PROFILE_SCOPE("Render3D: Frustum Culling");
-			Frustum frustum = Frustum::FromViewProjection(viewProj);
-
-			auto stats = JobSystem::Dispatch((uint32_t)candidates.size(), 64, [&](uint32_t start, uint32_t end)
-				{
-					for (uint32_t i = start; i < end; ++i)
-					{
-						if (!frustum.IsBoxVisible(candidates[i].WorldTransform, candidates[i].LocalBounds))
-							visibleFlags[i] = 0;
-					}
-				}
-			);
-			if (stats.GroupsDispatched > 0)
-				JobSystem::Wait();
-		}
-
-		std::vector<RenderCandidate> visibleItems;
-		visibleItems.reserve(candidates.size());
-		uint32_t culledCount = 0;
-		for (size_t i = 0; i < candidates.size(); ++i)
-		{
-			if (visibleFlags[i])
-				visibleItems.push_back(candidates[i]);
-			else
-				culledCount++;
-		}
+		uint32_t culledCount = FilterCandidatesByFrustum(
+			viewProj,
+			m_FrustumCullingEnabled,
+			m_RenderCandidates,
+			m_VisibleFlags,
+			m_VisibleRenderItems
+		);
 		Renderer3D::AddCulledCount(culledCount);
 
 		if (!m_InstancingEnabled)
 		{
-			for (const auto& item : visibleItems)
+			for (const auto& item : m_VisibleRenderItems)
 				Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount);
 		}
-		else if (!visibleItems.empty())
+		else if (!m_VisibleRenderItems.empty())
 		{
 			// Agrupem per (VAO, Material) per maximitzar GPU Instancing
-			std::sort(visibleItems.begin(), visibleItems.end(), [](const RenderCandidate& a, const RenderCandidate& b)
+			std::sort(m_VisibleRenderItems.begin(), m_VisibleRenderItems.end(), [](const RenderCandidate& a, const RenderCandidate& b)
 				{
 					if (a.VAO.get() != b.VAO.get()) return a.VAO.get() < b.VAO.get();
 					return a.Mat.get() < b.Mat.get();
 				});
 
 			size_t i = 0;
-			while (i < visibleItems.size())
+			while (i < m_VisibleRenderItems.size())
 			{
 				size_t j = i + 1;
-				while (j < visibleItems.size()
-					&& visibleItems[j].VAO.get() == visibleItems[i].VAO.get()
-					&& visibleItems[j].Mat.get() == visibleItems[i].Mat.get())
+				while (j < m_VisibleRenderItems.size()
+					&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
+					&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get())
 				{
 					++j;
 				}
@@ -243,19 +260,20 @@ namespace Runic2D {
 				size_t runCount = j - i;
 				if (runCount == 1)
 				{
-					const auto& item = visibleItems[i];
+					const auto& item = m_VisibleRenderItems[i];
 					Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount);
 				}
 				else
 				{
-					std::vector<InstanceData> batch;
-					batch.reserve(runCount);
+					m_InstanceBatch.clear();
+					if (m_InstanceBatch.capacity() < runCount)
+						m_InstanceBatch.reserve(runCount);
 					for (size_t k = i; k < j; ++k)
 					{
-						const auto& item = visibleItems[k];
-						batch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID));
+						const auto& item = m_VisibleRenderItems[k];
+						m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID));
 					}
-					Renderer3D::DrawSubmeshInstanced(visibleItems[i].VAO, batch, visibleItems[i].Mat, visibleItems[i].VertexCount);
+					Renderer3D::DrawSubmeshInstanced(m_VisibleRenderItems[i].VAO, m_InstanceBatch, m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].VertexCount);
 				}
 				i = j;
 			}
@@ -274,10 +292,10 @@ namespace Runic2D {
 			}
 		}
 
-		if (!loadingPlaceholders.empty())
+		if (!m_LoadingPlaceholders.empty())
 		{
 			RenderCommand::SetDepthMask(false);
-			for (const auto& placeholder : loadingPlaceholders)
+			for (const auto& placeholder : m_LoadingPlaceholders)
 			{
 				Renderer3D::DrawCube(placeholder.Transform, { 0.35f, 0.75f, 1.0f, 0.35f }, placeholder.EntityID);
 			}
@@ -285,6 +303,11 @@ namespace Runic2D {
 		}
 
 		Renderer3D::EndScene();
+
+		// Alliberem les referències d'aquest frame conservant la capacitat dels buffers
+		m_RenderCandidates.clear();
+		m_VisibleRenderItems.clear();
+		m_LoadingPlaceholders.clear();
 
 		// Restaurem CullMode::None per no trencar textos ni sprites/ombres 2D
 		RenderCommand::SetCullMode(CullMode::None);
@@ -339,7 +362,7 @@ namespace Runic2D {
 			glm::mat4 camTx = camEntity.GetWorldTransform();
 			glm::vec3 camPos = glm::vec3(camTx[3]);
 			glm::vec3 camForward = -glm::normalize(glm::vec3(camTx[2]));
-			focusPoint = camPos + camForward * (shadowDistance * 0.4f);
+			focusPoint = camPos + camForward * (shadowDistance * 0.8f);
 		}
 
 		glm::vec3 up = (std::abs(glm::dot(lightDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
@@ -359,13 +382,7 @@ namespace Runic2D {
 
 		Renderer3D::BeginShadowPass(m_CachedLightSpaceMatrix);
 
-		struct ShadowCandidate
-		{
-			Ref<VertexArray> VAO;
-			glm::mat4 WorldTransform;
-			bool TwoSided;
-		};
-		std::vector<ShadowCandidate> shadowItems;
+		m_ShadowCandidates.clear();
 
 		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
 		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
@@ -382,7 +399,7 @@ namespace Runic2D {
 				switch (mesh.Type)
 				{
 				case MeshComponent::PrimitiveType::Cube:
-					shadowItems.push_back({ cubeVAO, worldTransform, false });
+					m_ShadowCandidates.push_back({ cubeVAO, worldTransform, false, s_CubeBounds });
 					break;
 
 				case MeshComponent::PrimitiveType::Model:
@@ -396,58 +413,73 @@ namespace Runic2D {
 						for (const auto& sub : submeshes)
 						{
 							Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
-							shadowItems.push_back({ sub.VAO, worldTransform * sub.LocalTransform, mat ? mat->TwoSided : false });
+							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * sub.LocalTransform, mat ? mat->TwoSided : false, sub.BoundingBox });
 						}
 					}
 					break;
 				}
 			});
 
+		uint32_t shadowCulled = FilterCandidatesByFrustum(
+			m_CachedLightSpaceMatrix,
+			m_FrustumCullingEnabled,
+			m_ShadowCandidates,
+			m_VisibleFlags,
+			m_VisibleShadowItems
+		);
+		Renderer3D::AddShadowCulledCount(shadowCulled);
+
 		if (!m_InstancingEnabled)
 		{
-			for (const auto& item : shadowItems)
+			for (const auto& item : m_VisibleShadowItems)
 			{
 				RenderCommand::SetCullMode(item.TwoSided ? CullMode::None : CullMode::Back);
 				if (item.VAO == cubeVAO)
 					Renderer3D::DrawShadowCube(item.WorldTransform);
 				else
 				{
-					// Fem servir batch d'1 o DrawShadowSubmeshInstanced
-					std::vector<InstanceData> single = { InstanceData::FromMatrix(item.WorldTransform, glm::vec4(1.0f), -1) };
-					Renderer3D::DrawShadowSubmeshInstanced(item.VAO, single, item.TwoSided);
+					m_InstanceBatch.clear();
+					m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, glm::vec4(1.0f), -1));
+					Renderer3D::DrawShadowSubmeshInstanced(item.VAO, m_InstanceBatch, item.TwoSided);
 				}
 			}
 		}
-		else if (!shadowItems.empty())
+		else if (!m_VisibleShadowItems.empty())
 		{
-			std::sort(shadowItems.begin(), shadowItems.end(), [](const ShadowCandidate& a, const ShadowCandidate& b)
+			std::sort(m_VisibleShadowItems.begin(), m_VisibleShadowItems.end(), [](const ShadowCandidate& a, const ShadowCandidate& b)
 				{
 					if (a.VAO.get() != b.VAO.get()) return a.VAO.get() < b.VAO.get();
 					return a.TwoSided < b.TwoSided;
 				});
 
 			size_t i = 0;
-			while (i < shadowItems.size())
+			while (i < m_VisibleShadowItems.size())
 			{
 				size_t j = i + 1;
-				while (j < shadowItems.size()
-					&& shadowItems[j].VAO.get() == shadowItems[i].VAO.get()
-					&& shadowItems[j].TwoSided == shadowItems[i].TwoSided)
+				while (j < m_VisibleShadowItems.size()
+					&& m_VisibleShadowItems[j].VAO.get() == m_VisibleShadowItems[i].VAO.get()
+					&& m_VisibleShadowItems[j].TwoSided == m_VisibleShadowItems[i].TwoSided)
 				{
 					++j;
 				}
 
-				std::vector<InstanceData> batch;
-				batch.reserve(j - i);
+				size_t runCount = j - i;
+				m_InstanceBatch.clear();
+				if (m_InstanceBatch.capacity() < runCount)
+					m_InstanceBatch.reserve(runCount);
 				for (size_t k = i; k < j; ++k)
-					batch.push_back(InstanceData::FromMatrix(shadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
+					m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
 
-				Renderer3D::DrawShadowSubmeshInstanced(shadowItems[i].VAO, batch, shadowItems[i].TwoSided);
+				Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided);
 				i = j;
 			}
 		}
 
 		Renderer3D::EndShadowPass();
+
+		m_ShadowCandidates.clear();
+		m_VisibleShadowItems.clear();
+
 		RenderCommand::SetCullMode(CullMode::None);
 		sceneRenderer->EndShadowPass();
 	}

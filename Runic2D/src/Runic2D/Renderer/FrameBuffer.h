@@ -4,6 +4,8 @@
 
 namespace Runic2D
 {
+	class Texture2D;
+	class TextureCube;
 
 	enum class FramebufferTextureFormat
 	{
@@ -74,6 +76,9 @@ namespace Runic2D
 		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const = 0;
 
 		virtual void BindDepthTexture(uint32_t slot = 0) const = 0;
+
+		virtual void AttachColorTexture2D(const Ref<Texture2D>& texture, uint32_t mipLevel = 0) = 0;
+		virtual void AttachColorTextureCubeFace(const Ref<TextureCube>& cubemap, uint32_t face, uint32_t mipLevel = 0) = 0;
 
 		virtual const FrameBufferSpecification& GetSpecification() const = 0;
 

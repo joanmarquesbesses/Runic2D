@@ -27,6 +27,7 @@ namespace Runic2D {
 	{
 		glm::vec3 AmbientColor = { 0.15f, 0.17f, 0.22f };
 		float AmbientIntensity = 1.0f;
+		float IBLIntensity = 1.0f;
 
 		SkyboxMode SkyMode = SkyboxMode::None;
 		glm::vec3 SkyZenithColor = { 0.12f, 0.34f, 0.72f };
@@ -64,6 +65,10 @@ namespace Runic2D {
 		EnvironmentSettings& GetEnvironmentSettings() { return m_EnvironmentSettings; }
 		const EnvironmentSettings& GetEnvironmentSettings() const { return m_EnvironmentSettings; }
 
+		void UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight);
+		void BindIBL(uint32_t irradianceSlot = 5, uint32_t prefilterSlot = 6, uint32_t brdfSlot = 7) const;
+		bool HasActiveIBL() const { return m_EnvironmentSettings.SkyMode != SkyboxMode::None && m_IrradianceMap && m_PrefilterMap; }
+
 	private:
 		uint32_t m_ViewportWidth = 1280;
 		uint32_t m_ViewportHeight = 720;
@@ -77,6 +82,27 @@ namespace Runic2D {
 
 		PostProcessSettings m_PostProcessSettings;
 		EnvironmentSettings m_EnvironmentSettings;
+
+		Ref<TextureCube> m_EnvCubemap;
+		Ref<TextureCube> m_IrradianceMap;
+		Ref<TextureCube> m_PrefilterMap;
+
+		struct CachedIBLState
+		{
+			bool Initialized = false;
+			SkyboxMode SkyMode = SkyboxMode::None;
+			glm::vec3 SkyZenithColor{ 0.0f };
+			glm::vec3 SkyHorizonColor{ 0.0f };
+			glm::vec3 SkyGroundColor{ 0.0f };
+			float SkyExposure = 1.0f;
+			uint32_t HDRRendererID = 0;
+			uint32_t HDRWidth = 0;
+			uint32_t HDRHeight = 0;
+			bool HasDirLight = false;
+			glm::vec3 DirLightDir{ 0.0f };
+			glm::vec3 DirLightColorIntensity{ 0.0f };
+		};
+		CachedIBLState m_IBLCache;
 	};
 
 }

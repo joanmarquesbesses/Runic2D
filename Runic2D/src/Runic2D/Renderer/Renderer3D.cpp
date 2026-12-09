@@ -1,12 +1,15 @@
 #include "R2Dpch.h"
 #include "Renderer3D.h"
 
+#include "FrameBuffer.h"
 #include "Shader.h"
 #include "UniformBuffer.h"
 #include "RenderCommand.h"
+#include "SceneRenderer.h"
+
 #include "Runic2D/Assets/ResourceManager.h"
 
-#include "SceneRenderer.h"
+#include <glm/gtc/matrix_transform.hpp>
 
 namespace Runic2D {
 
@@ -15,7 +18,7 @@ namespace Runic2D {
 		glm::vec3 Position;
 		glm::vec3 Normal;
 		glm::vec2 TexCoord;
-		glm::vec3 Tangent;
+		glm::vec4 Tangent;
 	};
 
 	struct Renderer3DData
@@ -26,6 +29,14 @@ namespace Runic2D {
 		Ref<Texture2D> WhiteTexture;
 		Ref<Material> DefaultMaterial;
 		Ref<Shader> SkyboxShader;
+		Ref<VertexArray> FullscreenQuadVAO;
+		Ref<Shader> IBLSkyToCubeShader;
+		Ref<Shader> IBLIrradianceShader;
+		Ref<Shader> IBLPrefilterShader;
+		Ref<Shader> IBLBrdfShader;
+		Ref<FrameBuffer> IBLCaptureFBO;
+		Ref<Texture2D> BrdfLUT;
+		Ref<TextureCube> FallbackCubemap;
 
 		struct CameraData
 		{
@@ -63,40 +74,40 @@ namespace Runic2D {
 		// Cub unitari [-0.5, 0.5] amb 24 vèrtexs (4 per cara), normals, UVs i tangents
 		CubeVertex cubeVertices[24] = {
 			// Front (+Z)
-			{ { -0.5f, -0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f, -0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f,  0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ { -0.5f,  0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } },
+			{ { -0.5f, -0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f, -0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f,  0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ { -0.5f,  0.5f,  0.5f }, {  0.0f,  0.0f,  1.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
 
 			// Back (-Z)
-			{ {  0.5f, -0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 0.0f, 0.0f }, { -1.0f,  0.0f,  0.0f } },
-			{ { -0.5f, -0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 1.0f, 0.0f }, { -1.0f,  0.0f,  0.0f } },
-			{ { -0.5f,  0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 1.0f, 1.0f }, { -1.0f,  0.0f,  0.0f } },
-			{ {  0.5f,  0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 0.0f, 1.0f }, { -1.0f,  0.0f,  0.0f } },
+			{ {  0.5f, -0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 0.0f, 0.0f }, { -1.0f,  0.0f,  0.0f, 1.0f } },
+			{ { -0.5f, -0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 1.0f, 0.0f }, { -1.0f,  0.0f,  0.0f, 1.0f } },
+			{ { -0.5f,  0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 1.0f, 1.0f }, { -1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f,  0.5f, -0.5f }, {  0.0f,  0.0f, -1.0f }, { 0.0f, 1.0f }, { -1.0f,  0.0f,  0.0f, 1.0f } },
 
 			// Right (+X)
-			{ {  0.5f, -0.5f,  0.5f }, {  1.0f,  0.0f,  0.0f }, { 0.0f, 0.0f }, {  0.0f,  0.0f, -1.0f } },
-			{ {  0.5f, -0.5f, -0.5f }, {  1.0f,  0.0f,  0.0f }, { 1.0f, 0.0f }, {  0.0f,  0.0f, -1.0f } },
-			{ {  0.5f,  0.5f, -0.5f }, {  1.0f,  0.0f,  0.0f }, { 1.0f, 1.0f }, {  0.0f,  0.0f, -1.0f } },
-			{ {  0.5f,  0.5f,  0.5f }, {  1.0f,  0.0f,  0.0f }, { 0.0f, 1.0f }, {  0.0f,  0.0f, -1.0f } },
+			{ {  0.5f, -0.5f,  0.5f }, {  1.0f,  0.0f,  0.0f }, { 0.0f, 0.0f }, {  0.0f,  0.0f, -1.0f, 1.0f } },
+			{ {  0.5f, -0.5f, -0.5f }, {  1.0f,  0.0f,  0.0f }, { 1.0f, 0.0f }, {  0.0f,  0.0f, -1.0f, 1.0f } },
+			{ {  0.5f,  0.5f, -0.5f }, {  1.0f,  0.0f,  0.0f }, { 1.0f, 1.0f }, {  0.0f,  0.0f, -1.0f, 1.0f } },
+			{ {  0.5f,  0.5f,  0.5f }, {  1.0f,  0.0f,  0.0f }, { 0.0f, 1.0f }, {  0.0f,  0.0f, -1.0f, 1.0f } },
 
 			// Left (-X)
-			{ { -0.5f, -0.5f, -0.5f }, { -1.0f,  0.0f,  0.0f }, { 0.0f, 0.0f }, {  0.0f,  0.0f,  1.0f } },
-			{ { -0.5f, -0.5f,  0.5f }, { -1.0f,  0.0f,  0.0f }, { 1.0f, 0.0f }, {  0.0f,  0.0f,  1.0f } },
-			{ { -0.5f,  0.5f,  0.5f }, { -1.0f,  0.0f,  0.0f }, { 1.0f, 1.0f }, {  0.0f,  0.0f,  1.0f } },
-			{ { -0.5f,  0.5f, -0.5f }, { -1.0f,  0.0f,  0.0f }, { 0.0f, 1.0f }, {  0.0f,  0.0f,  1.0f } },
+			{ { -0.5f, -0.5f, -0.5f }, { -1.0f,  0.0f,  0.0f }, { 0.0f, 0.0f }, {  0.0f,  0.0f,  1.0f, 1.0f } },
+			{ { -0.5f, -0.5f,  0.5f }, { -1.0f,  0.0f,  0.0f }, { 1.0f, 0.0f }, {  0.0f,  0.0f,  1.0f, 1.0f } },
+			{ { -0.5f,  0.5f,  0.5f }, { -1.0f,  0.0f,  0.0f }, { 1.0f, 1.0f }, {  0.0f,  0.0f,  1.0f, 1.0f } },
+			{ { -0.5f,  0.5f, -0.5f }, { -1.0f,  0.0f,  0.0f }, { 0.0f, 1.0f }, {  0.0f,  0.0f,  1.0f, 1.0f } },
 
 			// Top (+Y)
-			{ { -0.5f,  0.5f,  0.5f }, {  0.0f,  1.0f,  0.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f,  0.5f,  0.5f }, {  0.0f,  1.0f,  0.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f,  0.5f, -0.5f }, {  0.0f,  1.0f,  0.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ { -0.5f,  0.5f, -0.5f }, {  0.0f,  1.0f,  0.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } },
+			{ { -0.5f,  0.5f,  0.5f }, {  0.0f,  1.0f,  0.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f,  0.5f,  0.5f }, {  0.0f,  1.0f,  0.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f,  0.5f, -0.5f }, {  0.0f,  1.0f,  0.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ { -0.5f,  0.5f, -0.5f }, {  0.0f,  1.0f,  0.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
 
 			// Bottom (-Y)
-			{ { -0.5f, -0.5f, -0.5f }, {  0.0f, -1.0f,  0.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f, -0.5f, -0.5f }, {  0.0f, -1.0f,  0.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ {  0.5f, -0.5f,  0.5f }, {  0.0f, -1.0f,  0.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } },
-			{ { -0.5f, -0.5f,  0.5f }, {  0.0f, -1.0f,  0.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f } }
+			{ { -0.5f, -0.5f, -0.5f }, {  0.0f, -1.0f,  0.0f }, { 0.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f, -0.5f, -0.5f }, {  0.0f, -1.0f,  0.0f }, { 1.0f, 0.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ {  0.5f, -0.5f,  0.5f }, {  0.0f, -1.0f,  0.0f }, { 1.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } },
+			{ { -0.5f, -0.5f,  0.5f }, {  0.0f, -1.0f,  0.0f }, { 0.0f, 1.0f }, {  1.0f,  0.0f,  0.0f, 1.0f } }
 		};
 
 		uint32_t cubeIndices[36] = {
@@ -114,7 +125,7 @@ namespace Runic2D {
 			{ ShaderDataType::Float3, "a_Position" },
 			{ ShaderDataType::Float3, "a_Normal"   },
 			{ ShaderDataType::Float2, "a_TexCoord" },
-			{ ShaderDataType::Float3, "a_Tangent"  }
+			{ ShaderDataType::Float4, "a_Tangent"  }
 			});
 		s_Data.CubeVertexArray->AddVertexBuffer(cubeVB);
 
@@ -146,6 +157,95 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_MetallicRoughnessMap", 3);
 		s_Data.BasicShader->SetInt("u_ShadowMap", 4);
 
+		s_Data.BasicShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Basic.glsl");
+		s_Data.BasicShader->Bind();
+		s_Data.BasicShader->SetInt("u_AlbedoMap", 0);
+		s_Data.BasicShader->SetInt("u_NormalMap", 1);
+		s_Data.BasicShader->SetInt("u_EmissiveMap", 2);
+		s_Data.BasicShader->SetInt("u_MetallicRoughnessMap", 3);
+		s_Data.BasicShader->SetInt("u_ShadowMap", 4);
+		s_Data.BasicShader->SetInt("u_IrradianceMap", 5);
+		s_Data.BasicShader->SetInt("u_PrefilterMap", 6);
+		s_Data.BasicShader->SetInt("u_BrdfLUT", 7);
+
+		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
+
+		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
+		s_Data.SkyboxShader->Bind();
+		s_Data.SkyboxShader->SetInt("u_EquirectangularMap", 0);
+
+		// Quad per generar la BRDF LUT
+		s_Data.FullscreenQuadVAO = VertexArray::Create();
+		float quadVertices[] = {
+			-1.0f, -1.0f,  0.0f, 0.0f,
+			 1.0f, -1.0f,  1.0f, 0.0f,
+			 1.0f,  1.0f,  1.0f, 1.0f,
+			-1.0f,  1.0f,  0.0f, 1.0f
+		};
+		Ref<VertexBuffer> quadVB = VertexBuffer::Create(quadVertices, sizeof(quadVertices));
+		quadVB->SetLayout({
+			{ ShaderDataType::Float2, "a_Position" },
+			{ ShaderDataType::Float2, "a_TexCoord" }
+			});
+		s_Data.FullscreenQuadVAO->AddVertexBuffer(quadVB);
+		uint32_t quadIndices[] = { 0, 1, 2, 2, 3, 0 };
+		s_Data.FullscreenQuadVAO->SetIndexBuffer(IndexBuffer::Create(quadIndices, 6));
+
+		s_Data.IBLSkyToCubeShader = ResourceManager::Get<Shader>("Resources/Shaders/IBL_SkyToCubemap.glsl");
+		s_Data.IBLIrradianceShader = ResourceManager::Get<Shader>("Resources/Shaders/IBL_Irradiance.glsl");
+		s_Data.IBLPrefilterShader = ResourceManager::Get<Shader>("Resources/Shaders/IBL_Prefilter.glsl");
+		s_Data.IBLBrdfShader = ResourceManager::Get<Shader>("Resources/Shaders/IBL_BRDF.glsl");
+
+		FrameBufferSpecification captureSpec;
+		captureSpec.Width = 1;
+		captureSpec.Height = 1;
+		captureSpec.Attachments = { FramebufferTextureFormat::RGBA16F };
+		s_Data.IBLCaptureFBO = FrameBuffer::Create(captureSpec);
+
+		TextureSpecification cubeFallbackSpec;
+		cubeFallbackSpec.Width = 1;
+		cubeFallbackSpec.Height = 1;
+		cubeFallbackSpec.Format = ImageFormat::RGBA16F;
+		cubeFallbackSpec.Filter = TextureFilter::Linear;
+		cubeFallbackSpec.Wrap = TextureWrap::ClampToEdge;
+		cubeFallbackSpec.GenerateMips = false;
+		s_Data.FallbackCubemap = TextureCube::Create(cubeFallbackSpec);
+
+		TextureSpecification brdfSpec;
+		brdfSpec.Width = 512;
+		brdfSpec.Height = 512;
+		brdfSpec.Format = ImageFormat::RG16F;
+		brdfSpec.Filter = TextureFilter::Linear;
+		brdfSpec.Wrap = TextureWrap::ClampToEdge;
+		brdfSpec.GenerateMips = false;
+		s_Data.BrdfLUT = Texture2D::Create(brdfSpec);
+
+		int prevFBO = RenderCommand::GetBoundFramebuffer();
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetDepthMask(false);
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
+
+		// Netegem el FallbackCubemap a negre (0,0,0,1)
+		RenderCommand::SetViewport(0, 0, 1, 1);
+		RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+		for (uint32_t face = 0; face < 6; ++face)
+		{
+			s_Data.IBLCaptureFBO->AttachColorTextureCubeFace(s_Data.FallbackCubemap, face, 0);
+			RenderCommand::Clear();
+		}
+
+		// Generem la BRDF LUT (512x512) un sol cop
+		s_Data.IBLCaptureFBO->AttachColorTexture2D(s_Data.BrdfLUT, 0);
+		RenderCommand::SetViewport(0, 0, 512, 512);
+		RenderCommand::Clear();
+		s_Data.IBLBrdfShader->Bind();
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		RenderCommand::BindFramebuffer(prevFBO);
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetDepthTest(true);
+
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
@@ -169,6 +269,14 @@ namespace Runic2D {
 		s_Data.ShadowShader = nullptr;
 		s_Data.SkyboxShader = nullptr;
 		s_Data.InstanceVertexBuffer = nullptr;
+		s_Data.FullscreenQuadVAO = nullptr;
+		s_Data.IBLSkyToCubeShader = nullptr;
+		s_Data.IBLIrradianceShader = nullptr;
+		s_Data.IBLPrefilterShader = nullptr;
+		s_Data.IBLBrdfShader = nullptr;
+		s_Data.IBLCaptureFBO = nullptr;
+		s_Data.BrdfLUT = nullptr;
+		s_Data.FallbackCubemap = nullptr;
 	}
 
 	void Renderer3D::BeginScene(const Camera& camera, const glm::mat4& transform, const SceneLightingData& lighting)
@@ -412,6 +520,11 @@ namespace Runic2D {
 		s_Data.Stats.CulledCount += count;
 	}
 
+	void Renderer3D::AddShadowCulledCount(uint32_t count)
+	{
+		s_Data.Stats.ShadowCulledCount += count;
+	}
+
 	const Ref<Texture2D>& Renderer3D::GetWhiteTexture()
 	{
 		return s_Data.WhiteTexture;
@@ -420,6 +533,118 @@ namespace Runic2D {
 	const Ref<Material>& Renderer3D::GetDefaultMaterial()
 	{
 		return s_Data.DefaultMaterial;
+	}
+
+	void Renderer3D::BakeIBLMaps(
+		const EnvironmentSettings& env,
+		const glm::vec3& dirLightDir,
+		const glm::vec3& dirLightColorIntensity,
+		bool hasDirLight,
+		const Ref<TextureCube>& outEnvCubemap,
+		const Ref<TextureCube>& outIrradianceMap,
+		const Ref<TextureCube>& outPrefilterMap)
+	{
+		if (!s_Data.IBLCaptureFBO || !s_Data.CubeVertexArray || !outEnvCubemap || !outIrradianceMap || !outPrefilterMap)
+			return;
+
+		static const glm::mat4 captureProjection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 10.0f);
+		static const glm::mat4 captureViews[6] =
+		{
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(-1.0f,  0.0f,  0.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(0.0f,  1.0f,  0.0f), glm::vec3(0.0f,  0.0f,  1.0f)),
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(0.0f, -1.0f,  0.0f), glm::vec3(0.0f,  0.0f, -1.0f)),
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(0.0f,  0.0f,  1.0f), glm::vec3(0.0f, -1.0f,  0.0f)),
+			glm::lookAt(glm::vec3(0.0f), glm::vec3(0.0f,  0.0f, -1.0f), glm::vec3(0.0f, -1.0f,  0.0f))
+		};
+
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetDepthMask(false);
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
+		RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+
+		// 1. Cel (Procedural o HDR) -> Environment Cubemap
+		uint32_t envSize = outEnvCubemap->GetWidth();
+		s_Data.IBLSkyToCubeShader->Bind();
+		s_Data.IBLSkyToCubeShader->SetInt("u_SkyboxMode", (int)env.SkyMode);
+		s_Data.IBLSkyToCubeShader->SetFloat3("u_ZenithColor", env.SkyZenithColor);
+		s_Data.IBLSkyToCubeShader->SetFloat3("u_HorizonColor", env.SkyHorizonColor);
+		s_Data.IBLSkyToCubeShader->SetFloat3("u_GroundColor", env.SkyGroundColor);
+		s_Data.IBLSkyToCubeShader->SetFloat("u_Exposure", env.SkyExposure);
+		s_Data.IBLSkyToCubeShader->SetFloat4("u_DirLightDirActive", glm::vec4(dirLightDir, hasDirLight ? 1.0f : 0.0f));
+		s_Data.IBLSkyToCubeShader->SetFloat4("u_DirLightColorIntensity", glm::vec4(dirLightColorIntensity, 1.0f));
+		s_Data.IBLSkyToCubeShader->SetInt("u_EquirectangularMap", 0);
+
+		if (env.SkyMode == SkyboxMode::EquirectangularHDR)
+		{
+			if (env.SkyboxHDRTexture)
+				env.SkyboxHDRTexture->Bind(0);
+			else if (s_Data.WhiteTexture)
+				s_Data.WhiteTexture->Bind(0);
+		}
+
+		RenderCommand::SetViewport(0, 0, envSize, envSize);
+		for (uint32_t face = 0; face < 6; ++face)
+		{
+			s_Data.IBLCaptureFBO->AttachColorTextureCubeFace(outEnvCubemap, face, 0);
+			RenderCommand::Clear();
+			s_Data.IBLSkyToCubeShader->SetMat4("u_ViewProj", captureProjection * captureViews[face]);
+			RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
+		}
+		outEnvCubemap->GenerateMips();
+
+		// 2. Irradiance Cubemap (difusa)
+		uint32_t irrSize = outIrradianceMap->GetWidth();
+		s_Data.IBLIrradianceShader->Bind();
+		s_Data.IBLIrradianceShader->SetInt("u_EnvironmentMap", 0);
+		outEnvCubemap->Bind(0);
+
+		RenderCommand::SetViewport(0, 0, irrSize, irrSize);
+		for (uint32_t face = 0; face < 6; ++face)
+		{
+			s_Data.IBLCaptureFBO->AttachColorTextureCubeFace(outIrradianceMap, face, 0);
+			RenderCommand::Clear();
+			s_Data.IBLIrradianceShader->SetMat4("u_ViewProj", captureProjection * captureViews[face]);
+			RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
+		}
+
+		// 3. Prefilter Cubemap (especular segons roughness, 5 mips)
+		uint32_t preSize = outPrefilterMap->GetWidth();
+		s_Data.IBLPrefilterShader->Bind();
+		s_Data.IBLPrefilterShader->SetInt("u_EnvironmentMap", 0);
+		outEnvCubemap->Bind(0);
+
+		constexpr uint32_t maxMipLevels = 5;
+		for (uint32_t mip = 0; mip < maxMipLevels; ++mip)
+		{
+			uint32_t mipWidth = std::max(1u, preSize >> mip);
+			uint32_t mipHeight = std::max(1u, preSize >> mip);
+			float roughness = (float)mip / (float)(maxMipLevels - 1);
+			s_Data.IBLPrefilterShader->SetFloat("u_Roughness", roughness);
+
+			RenderCommand::SetViewport(0, 0, mipWidth, mipHeight);
+			for (uint32_t face = 0; face < 6; ++face)
+			{
+				s_Data.IBLCaptureFBO->AttachColorTextureCubeFace(outPrefilterMap, face, mip);
+				RenderCommand::Clear();
+				s_Data.IBLPrefilterShader->SetMat4("u_ViewProj", captureProjection * captureViews[face]);
+				RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
+			}
+		}
+
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetDepthTest(true);
+	}
+
+	const Ref<Texture2D>& Renderer3D::GetBrdfLUT()
+	{
+		return s_Data.BrdfLUT;
+	}
+
+	const Ref<TextureCube>& Renderer3D::GetFallbackCubemap()
+	{
+		return s_Data.FallbackCubemap;
 	}
 
 	void Renderer3D::ResetStats()

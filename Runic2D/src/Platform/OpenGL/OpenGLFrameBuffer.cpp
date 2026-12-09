@@ -1,5 +1,7 @@
 ﻿#include "R2Dpch.h"
+
 #include "OpenGLFrameBuffer.h"
+#include "Runic2D/Renderer/Texture.h"
 
 #include <glad/glad.h>
 
@@ -255,6 +257,28 @@ namespace Runic2D
 	{
 		glActiveTexture(GL_TEXTURE0 + slot);
 		glBindTexture(GL_TEXTURE_2D, m_DepthAttachment);
+	}
+
+	void OpenGLFrameBuffer::AttachColorTexture2D(const Ref<Texture2D>& texture, uint32_t mipLevel)
+	{
+		if (!texture)
+			return;
+
+		glBindFramebuffer(GL_FRAMEBUFFER, m_RendererID);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture->GetRendererID(), (GLint)mipLevel);
+		GLenum drawBuffer = GL_COLOR_ATTACHMENT0;
+		glDrawBuffers(1, &drawBuffer);
+	}
+
+	void OpenGLFrameBuffer::AttachColorTextureCubeFace(const Ref<TextureCube>& cubemap, uint32_t face, uint32_t mipLevel)
+	{
+		if (!cubemap)
+			return;
+
+		glBindFramebuffer(GL_FRAMEBUFFER, m_RendererID);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_CUBE_MAP_POSITIVE_X + face, cubemap->GetRendererID(), (GLint)mipLevel);
+		GLenum drawBuffer = GL_COLOR_ATTACHMENT0;
+		glDrawBuffers(1, &drawBuffer);
 	}
 }
 

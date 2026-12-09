@@ -279,6 +279,7 @@ namespace Runic2D {
 			out << YAML::Key << "SkyGroundColor" << YAML::Value << env.SkyGroundColor;
 			out << YAML::Key << "SkyExposure" << YAML::Value << env.SkyExposure;
 			out << YAML::Key << "SkyboxHDRHandle" << YAML::Value << (uint64_t)env.SkyboxHDRHandle;
+			out << YAML::Key << "IBLIntensity" << YAML::Value << env.IBLIntensity;
 
 			out << YAML::EndMap;
 		}
@@ -308,7 +309,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera 
-		out.WriteString("R2DB3");
+		out.WriteString("R2DB4");
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 		auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -334,6 +335,7 @@ namespace Runic2D {
 			out.WriteRaw(env.SkyGroundColor);
 			out.WriteRaw(env.SkyExposure);
 			out.WriteRaw((uint64_t)env.SkyboxHDRHandle);
+			out.WriteRaw(env.IBLIntensity);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -573,6 +575,7 @@ namespace Runic2D {
 							env.SkyboxHDRTexture = Texture2D::CreateHDR(resolved.string());
 					}
 				}
+				if (renderSettings["IBLIntensity"]) env.IBLIntensity = renderSettings["IBLIntensity"].as<float>();
 			}
 		}
 
@@ -707,7 +710,7 @@ namespace Runic2D {
 		// 4. Verifiquem Header (Magic Number)
 		std::string header;
 		in.ReadString(header);
-		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3")
+		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3" && header != "R2DB4")
 		{
 			R2D_CORE_ERROR("Arxiu invàlid o corrupte!");
 			return false;
@@ -729,7 +732,7 @@ namespace Runic2D {
 
 			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
 			float ambient3DIntensity = 1.0f;
-			if (header == "R2DB2" || header == "R2DB3") {
+			if (header == "R2DB2" || header == "R2DB3" || header == "R2DB4") {
 				in.ReadRaw(ambient3DColor);
 				in.ReadRaw(ambient3DIntensity);
 			}
@@ -741,7 +744,9 @@ namespace Runic2D {
 			float skyExposure = 1.0f;
 			uint64_t skyHDRHandle = 0;
 
-			if (header == "R2DB3") {
+			float iblIntensity = 1.0f;
+
+			if (header == "R2DB3" || header == "R2DB4") {
 				in.ReadRaw(skyMode);
 				in.ReadRaw(skyZenith);
 				in.ReadRaw(skyHorizon);
@@ -749,7 +754,9 @@ namespace Runic2D {
 				in.ReadRaw(skyExposure);
 				in.ReadRaw(skyHDRHandle);
 			}
-
+			if (header == "R2DB4") {
+				in.ReadRaw(iblIntensity);
+			}
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
@@ -774,6 +781,7 @@ namespace Runic2D {
 				env.SkyGroundColor = skyGround;
 				env.SkyExposure = skyExposure;
 				env.SkyboxHDRHandle = skyHDRHandle;
+				env.IBLIntensity = iblIntensity;
 				if (skyHDRHandle != 0)
 				{
 					auto path = AssetRegistry::GetFilepath(skyHDRHandle);

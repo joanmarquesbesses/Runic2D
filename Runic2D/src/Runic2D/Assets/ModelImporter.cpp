@@ -58,14 +58,18 @@ namespace Runic2D {
 
 		static void ComputeTangents(std::vector<MeshVertex>& vertices, const std::vector<uint32_t>& indices)
 		{
-			for (auto& v : vertices)
-				v.Tangent = glm::vec3(0.0f);
+			std::vector<glm::vec3> tanAccum(vertices.size(), glm::vec3(0.0f));
+			std::vector<glm::vec3> bitanAccum(vertices.size(), glm::vec3(0.0f));
 
 			for (size_t i = 0; i + 2 < indices.size(); i += 3)
 			{
-				MeshVertex& v0 = vertices[indices[i]];
-				MeshVertex& v1 = vertices[indices[i + 1]];
-				MeshVertex& v2 = vertices[indices[i + 2]];
+				uint32_t i0 = indices[i];
+				uint32_t i1 = indices[i + 1];
+				uint32_t i2 = indices[i + 2];
+
+				const MeshVertex& v0 = vertices[i0];
+				const MeshVertex& v1 = vertices[i1];
+				const MeshVertex& v2 = vertices[i2];
 
 				glm::vec3 edge1 = v1.Position - v0.Position;
 				glm::vec3 edge2 = v2.Position - v0.Position;
@@ -78,18 +82,28 @@ namespace Runic2D {
 
 				float f = 1.0f / denom;
 				glm::vec3 tangent = f * (deltaUV2.y * edge1 - deltaUV1.y * edge2);
+				glm::vec3 bitangent = f * (-deltaUV2.x * edge1 + deltaUV1.x * edge2);
 
-				v0.Tangent += tangent;
-				v1.Tangent += tangent;
-				v2.Tangent += tangent;
+				tanAccum[i0] += tangent;   bitanAccum[i0] += bitangent;
+				tanAccum[i1] += tangent;   bitanAccum[i1] += bitangent;
+				tanAccum[i2] += tangent;   bitanAccum[i2] += bitangent;
 			}
 
-			for (auto& v : vertices)
+			for (size_t i = 0; i < vertices.size(); ++i)
 			{
-				if (glm::length(v.Tangent) > 0.0001f)
-					v.Tangent = glm::normalize(v.Tangent);
+				const glm::vec3& n = vertices[i].Normal;
+				const glm::vec3& t = tanAccum[i];
+				glm::vec3 orthoT = t - n * glm::dot(n, t);
+				if (glm::length(orthoT) > 0.0001f)
+				{
+					orthoT = glm::normalize(orthoT);
+					float handedness = (glm::dot(glm::cross(n, orthoT), bitanAccum[i]) < 0.0f) ? -1.0f : 1.0f;
+					vertices[i].Tangent = glm::vec4(orthoT, handedness);
+				}
 				else
-					v.Tangent = glm::vec3(1.0f, 0.0f, 0.0f);
+				{
+					vertices[i].Tangent = glm::vec4(1.0f, 0.0f, 0.0f, 1.0f);
+				}
 			}
 		}
 
@@ -347,7 +361,7 @@ namespace Runic2D {
 						{
 							float t4[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
 							cgltf_accessor_read_float(tanAcc, v, t4, 4);
-							vert.Tangent = { t4[0], t4[1], t4[2] };
+							vert.Tangent = { t4[0], t4[1], t4[2], t4[3] };
 						}
 					}
 

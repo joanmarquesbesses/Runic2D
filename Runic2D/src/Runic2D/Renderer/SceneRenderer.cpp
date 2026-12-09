@@ -3,6 +3,7 @@
 
 #include "Runic2D/Renderer/RenderCommand.h"
 #include "Runic2D/Renderer/PostProcessing.h"
+#include "Runic2D/Renderer/Renderer3D.h"
 
 namespace Runic2D {
 
@@ -95,6 +96,123 @@ namespace Runic2D {
 	{
 		if (m_ShadowMapFBO)
 			m_ShadowMapFBO->BindDepthTexture(slot);
+	}
+
+	void SceneRenderer::UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight)
+	{
+		if (m_EnvironmentSettings.SkyMode == SkyboxMode::None)
+		{
+			m_IBLCache.Initialized = false;
+			m_IBLCache.SkyMode = SkyboxMode::None;
+			return;
+		}
+
+		uint32_t hdrID = m_EnvironmentSettings.SkyboxHDRTexture ? m_EnvironmentSettings.SkyboxHDRTexture->GetRendererID() : 0;
+		uint32_t hdrW = m_EnvironmentSettings.SkyboxHDRTexture ? m_EnvironmentSettings.SkyboxHDRTexture->GetWidth() : 0;
+		uint32_t hdrH = m_EnvironmentSettings.SkyboxHDRTexture ? m_EnvironmentSettings.SkyboxHDRTexture->GetHeight() : 0;
+
+		bool dirty = !m_IBLCache.Initialized
+			|| m_IBLCache.SkyMode != m_EnvironmentSettings.SkyMode
+			|| m_IBLCache.SkyExposure != m_EnvironmentSettings.SkyExposure;
+
+		if (m_EnvironmentSettings.SkyMode == SkyboxMode::Procedural)
+		{
+			dirty = dirty
+				|| m_IBLCache.SkyZenithColor != m_EnvironmentSettings.SkyZenithColor
+				|| m_IBLCache.SkyHorizonColor != m_EnvironmentSettings.SkyHorizonColor
+				|| m_IBLCache.SkyGroundColor != m_EnvironmentSettings.SkyGroundColor
+				|| m_IBLCache.HasDirLight != hasDirLight
+				|| m_IBLCache.DirLightDir != dirLightDir
+				|| m_IBLCache.DirLightColorIntensity != dirLightColorIntensity;
+		}
+		else if (m_EnvironmentSettings.SkyMode == SkyboxMode::EquirectangularHDR)
+		{
+			dirty = dirty
+				|| m_IBLCache.HDRRendererID != hdrID
+				|| m_IBLCache.HDRWidth != hdrW
+				|| m_IBLCache.HDRHeight != hdrH;
+		}
+
+		if (!dirty)
+			return;
+
+		if (!m_EnvCubemap)
+		{
+			TextureSpecification envSpec;
+			envSpec.Width = 512;
+			envSpec.Height = 512;
+			envSpec.Format = ImageFormat::RGBA16F;
+			envSpec.Filter = TextureFilter::Linear;
+			envSpec.Wrap = TextureWrap::ClampToEdge;
+			envSpec.GenerateMips = true;
+			m_EnvCubemap = TextureCube::Create(envSpec);
+
+			TextureSpecification irrSpec;
+			irrSpec.Width = 32;
+			irrSpec.Height = 32;
+			irrSpec.Format = ImageFormat::RGBA16F;
+			irrSpec.Filter = TextureFilter::Linear;
+			irrSpec.Wrap = TextureWrap::ClampToEdge;
+			irrSpec.GenerateMips = false;
+			m_IrradianceMap = TextureCube::Create(irrSpec);
+
+			TextureSpecification preSpec;
+			preSpec.Width = 128;
+			preSpec.Height = 128;
+			preSpec.Format = ImageFormat::RGBA16F;
+			preSpec.Filter = TextureFilter::Linear;
+			preSpec.Wrap = TextureWrap::ClampToEdge;
+			preSpec.GenerateMips = true;
+			m_PrefilterMap = TextureCube::Create(preSpec);
+		}
+
+		int prevFBO = RenderCommand::GetBoundFramebuffer();
+
+		Renderer3D::BakeIBLMaps(
+			m_EnvironmentSettings,
+			dirLightDir,
+			dirLightColorIntensity,
+			hasDirLight,
+			m_EnvCubemap,
+			m_IrradianceMap,
+			m_PrefilterMap
+		);
+
+		RenderCommand::BindFramebuffer(prevFBO);
+		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
+
+		m_IBLCache.Initialized = true;
+		m_IBLCache.SkyMode = m_EnvironmentSettings.SkyMode;
+		m_IBLCache.SkyZenithColor = m_EnvironmentSettings.SkyZenithColor;
+		m_IBLCache.SkyHorizonColor = m_EnvironmentSettings.SkyHorizonColor;
+		m_IBLCache.SkyGroundColor = m_EnvironmentSettings.SkyGroundColor;
+		m_IBLCache.SkyExposure = m_EnvironmentSettings.SkyExposure;
+		m_IBLCache.HDRRendererID = hdrID;
+		m_IBLCache.HDRWidth = hdrW;
+		m_IBLCache.HDRHeight = hdrH;
+		m_IBLCache.HasDirLight = hasDirLight;
+		m_IBLCache.DirLightDir = dirLightDir;
+		m_IBLCache.DirLightColorIntensity = dirLightColorIntensity;
+	}
+
+	void SceneRenderer::BindIBL(uint32_t irradianceSlot, uint32_t prefilterSlot, uint32_t brdfSlot) const
+	{
+		if (HasActiveIBL())
+		{
+			m_IrradianceMap->Bind(irradianceSlot);
+			m_PrefilterMap->Bind(prefilterSlot);
+		}
+		else
+		{
+			if (const auto& fallback = Renderer3D::GetFallbackCubemap())
+			{
+				fallback->Bind(irradianceSlot);
+				fallback->Bind(prefilterSlot);
+			}
+		}
+
+		if (const auto& brdf = Renderer3D::GetBrdfLUT())
+			brdf->Bind(brdfSlot);
 	}
 
 }
