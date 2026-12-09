@@ -66,5 +66,6 @@ namespace Runic2D
 		static Ref<Texture2D> Create(const TextureSpecification& specification);
 		static Ref<Texture2D> Create(const std::string& path, TextureFilter filter = TextureFilter::Nearest, bool generateMips = false);
 		static Ref<Texture2D> Create(uint32_t rendererID, uint32_t width, uint32_t height);
+		static Ref<Texture2D> CreateHDR(const std::string& path);
 	};
 }

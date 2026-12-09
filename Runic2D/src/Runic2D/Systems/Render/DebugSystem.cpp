@@ -5,6 +5,8 @@
 #include "Runic2D/Scene/Components/CoreComponents.h"
 #include "Runic2D/Scene/Components/ScriptingComponents.h"
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
+#include "Runic2D/Scene/Components/RenderComponents.h"
+#include "Runic2D/Scene/Components/UIComponents.h"
 
 #include "Runic2D/Renderer/Renderer2D.h"
 #include "Runic2D/Renderer/SceneRenderer.h"
@@ -256,6 +258,78 @@ namespace Runic2D {
 					}
 				}
 			}
+
+			Renderer2D::EndScene();
+		}
+
+		if (m_Show3DBounds)
+		{
+			if (m_UseCustomCamera) {
+				Renderer2D::BeginScene(m_CustomViewProj);
+			}
+			else {
+				Entity cam = scene->GetPrimaryCameraEntity();
+				if (cam) {
+					auto& camera = cam.GetComponent<CameraComponent>().Camera;
+					auto& tc = cam.GetComponent<TransformComponent>();
+					Renderer2D::BeginScene(camera, tc.GetTransform());
+				}
+			}
+
+			auto drawWireAABB = [](const glm::mat4& modelMatrix, const AABB& localBounds, const glm::vec4& color)
+				{
+					if (!localBounds.IsValid()) return;
+
+					glm::vec3 localCenter = (localBounds.Min + localBounds.Max) * 0.5f;
+					glm::vec3 localExtents = (localBounds.Max - localBounds.Min) * 0.5f;
+					glm::vec3 worldCenter = glm::vec3(modelMatrix * glm::vec4(localCenter, 1.0f));
+
+					glm::vec3 right = glm::abs(glm::vec3(modelMatrix[0])) * localExtents.x;
+					glm::vec3 up = glm::abs(glm::vec3(modelMatrix[1])) * localExtents.y;
+					glm::vec3 forward = glm::abs(glm::vec3(modelMatrix[2])) * localExtents.z;
+					glm::vec3 e = right + up + forward;
+
+					glm::vec3 mn = worldCenter - e;
+					glm::vec3 mx = worldCenter + e;
+
+					glm::vec3 c[8] = {
+						{ mn.x, mn.y, mn.z }, { mx.x, mn.y, mn.z },
+						{ mx.x, mx.y, mn.z }, { mn.x, mx.y, mn.z },
+						{ mn.x, mn.y, mx.z }, { mx.x, mn.y, mx.z },
+						{ mx.x, mx.y, mx.z }, { mn.x, mx.y, mx.z }
+					};
+
+					Renderer2D::DrawLine(c[0], c[1], color); Renderer2D::DrawLine(c[1], c[2], color);
+					Renderer2D::DrawLine(c[2], c[3], color); Renderer2D::DrawLine(c[3], c[0], color);
+
+					Renderer2D::DrawLine(c[4], c[5], color); Renderer2D::DrawLine(c[5], c[6], color);
+					Renderer2D::DrawLine(c[6], c[7], color); Renderer2D::DrawLine(c[7], c[4], color);
+
+					Renderer2D::DrawLine(c[0], c[4], color); Renderer2D::DrawLine(c[1], c[5], color);
+					Renderer2D::DrawLine(c[2], c[6], color); Renderer2D::DrawLine(c[3], c[7], color);
+				};
+
+			static const AABB s_CubeBounds = { glm::vec3(-0.5f), glm::vec3(0.5f) };
+			glm::vec4 boundsColor = { 0.2f, 0.9f, 1.0f, 1.0f };
+
+			auto& registry = scene->GetEntityRegistry();
+			auto meshView = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
+			meshView.each([&](auto entityID, auto& tc, auto& mesh)
+				{
+					if (!mesh.Visible) return;
+					Entity e{ entityID, scene };
+					glm::mat4 worldTx = e.GetWorldTransform();
+
+					if (mesh.Type == MeshComponent::PrimitiveType::Cube)
+					{
+						drawWireAABB(worldTx, s_CubeBounds, boundsColor);
+					}
+					else if (mesh.Type == MeshComponent::PrimitiveType::Model && mesh.MeshAsset && mesh.MeshAsset->IsLoaded())
+					{
+						for (const auto& sub : mesh.MeshAsset->GetSubmeshes())
+							drawWireAABB(worldTx * sub.LocalTransform, sub.BoundingBox, boundsColor);
+					}
+				});
 
 			Renderer2D::EndScene();
 		}

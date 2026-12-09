@@ -156,6 +156,7 @@ namespace Runic2D {
 		float Intensity = 2.0f;
 		bool CastShadows = true;
 		float ShadowDistance = 25.0f;
+		float ShadowBias = 0.005f;
 
 		DirectionalLightComponent() = default;
 		DirectionalLightComponent(const DirectionalLightComponent&) = default;

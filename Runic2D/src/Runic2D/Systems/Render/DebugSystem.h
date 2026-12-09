@@ -23,6 +23,7 @@ namespace Runic2D {
         bool s_ShowFlockingGrid = false;
         bool m_ShowCustomShadowCaster = false;
         bool m_ShowNavGrid = false;
+        bool m_Show3DBounds = false;
 
     public:
         virtual void OnRender(Scene* scene) override;
@@ -43,6 +44,9 @@ namespace Runic2D {
 
         void SetShowNavGrid(bool show) { m_ShowNavGrid = show; }
         bool GetShowNavGrid() const { return m_ShowNavGrid; }
+
+        void SetShow3DBounds(bool show) { m_Show3DBounds = show; }
+        bool GetShow3DBounds() const { return m_Show3DBounds; }
 
         void SetCustomCamera(const glm::mat4& vp) {
             m_CustomViewProj = vp;

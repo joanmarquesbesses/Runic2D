@@ -70,6 +70,7 @@ namespace Runic2D
 					element.Normalized ? GL_TRUE : GL_FALSE,
 					layout.GetStride(),
 					(const void*)element.Offset);
+				glVertexAttribDivisor(m_VertexBufferIndex, element.InstanceDivisor);
 				m_VertexBufferIndex++;
 				break;
 			}
@@ -85,13 +86,14 @@ namespace Runic2D
 					ShaderDataTypeToOpenGLBaseType(element.Type),
 					layout.GetStride(),
 					(const void*)element.Offset);
+				glVertexAttribDivisor(m_VertexBufferIndex, element.InstanceDivisor);
 				m_VertexBufferIndex++;
 				break;
 			}
 			case ShaderDataType::Mat3:
 			case ShaderDataType::Mat4:
 			{
-				uint8_t count = element.GetComponentCount();
+				uint8_t count = (element.Type == ShaderDataType::Mat3) ? 3 : 4;
 				for (uint8_t i = 0; i < count; i++)
 				{
 					glEnableVertexAttribArray(m_VertexBufferIndex);
@@ -101,7 +103,7 @@ namespace Runic2D
 						element.Normalized ? GL_TRUE : GL_FALSE,
 						layout.GetStride(),
 						(const void*)(element.Offset + sizeof(float) * count * i));
-					glVertexAttribDivisor(m_VertexBufferIndex, 1);
+					glVertexAttribDivisor(m_VertexBufferIndex, element.InstanceDivisor > 0 ? element.InstanceDivisor : 1);
 					m_VertexBufferIndex++;
 				}
 				break;

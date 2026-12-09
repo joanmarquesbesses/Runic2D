@@ -4,6 +4,7 @@
 #include "Runic2D/Assets/ModelImporter.h"
 #include "Runic2D/Renderer/Buffer.h"
 #include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Renderer3D.h"
 #include "Runic2D/Core/Threading/BackgroundTaskSystem.h"
 #include "Runic2D/Core/App/Application.h"
 
@@ -131,6 +132,8 @@ namespace Runic2D {
 								{ ShaderDataType::Float3, "a_Tangent"  }
 								});
 							sub.VAO->AddVertexBuffer(vb);
+							if (auto instanceVB = Renderer3D::GetInstanceVertexBuffer())
+								sub.VAO->AddVertexBuffer(instanceVB);
 
 							Ref<IndexBuffer> ib = IndexBuffer::Create(subData.Indices.data(), (uint32_t)subData.Indices.size());
 							sub.VAO->SetIndexBuffer(ib);

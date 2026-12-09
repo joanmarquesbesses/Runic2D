@@ -211,6 +211,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\Events\MouseEvent.h" />
     <ClInclude Include="src\Runic2D\ImGui\ImGuiLayer.h" />
     <ClInclude Include="src\Runic2D\Math\Easing.h" />
+    <ClInclude Include="src\Runic2D\Math\Frustum.h" />
     <ClInclude Include="src\Runic2D\Math\Math.h" />
     <ClInclude Include="src\Runic2D\Math\SpatialHash.h" />
     <ClInclude Include="src\Runic2D\Project\Project.h" />

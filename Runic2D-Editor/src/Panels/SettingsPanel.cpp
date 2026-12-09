@@ -13,7 +13,11 @@
 
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
+#include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
+
+#include "Runic2D/Project/Project.h"
+#include "Runic2D/Assets/AssetRegistry.h"
 
 #include <imgui/imgui.h>
 #include "ImGuizmo.h"
@@ -122,6 +126,7 @@ namespace Runic2D {
 			ImGui::Text("3D Meshes: %d", stats3D.MeshCount);
 			ImGui::Text("3D Vertices: %d", stats3D.VertexCount);
 			ImGui::Text("3D Indices: %d", stats3D.IndexCount);
+			ImGui::Text("3D Culled: %d", stats3D.CulledCount);
 
 			ImGui::Separator();
 			ImGui::Text("Flush Reasons:");
@@ -238,6 +243,80 @@ namespace Runic2D {
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				ImGui::ColorEdit3("3D Ambient Color", glm::value_ptr(env.AmbientColor));
 				ImGui::SliderFloat("3D Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
+
+				const char* skyModes[] = { "None", "Procedural", "Equirectangular HDR" };
+				int currentSky = (int)env.SkyMode;
+				if (ImGui::Combo("Skybox Mode", &currentSky, skyModes, 3))
+					env.SkyMode = (SkyboxMode)currentSky;
+
+				if (env.SkyMode == SkyboxMode::Procedural)
+				{
+					ImGui::ColorEdit3("Zenith Color", glm::value_ptr(env.SkyZenithColor));
+					ImGui::ColorEdit3("Horizon Color", glm::value_ptr(env.SkyHorizonColor));
+					ImGui::ColorEdit3("Ground Color", glm::value_ptr(env.SkyGroundColor));
+					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+				}
+				else if (env.SkyMode == SkyboxMode::EquirectangularHDR)
+				{
+					std::string hdrLabel = "Drop .hdr Here";
+					if (env.SkyboxHDRHandle != 0)
+					{
+						auto p = AssetRegistry::GetFilepath(env.SkyboxHDRHandle);
+						hdrLabel = p.empty() ? std::to_string((uint64_t)env.SkyboxHDRHandle) : p.filename().string();
+					}
+
+					ImGui::Button(hdrLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+					if (ImGui::BeginDragDropTarget())
+					{
+						if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+						{
+							const char* path = (const char*)payload->Data;
+							std::filesystem::path relPath(path);
+							std::string ext = relPath.extension().string();
+							std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+							if (ext == ".hdr")
+							{
+								std::filesystem::path absPath = Project::GetAssetFileSystemPath(relPath);
+								UUID uuid = AssetRegistry::GetUUID(absPath);
+								if (uuid == 0)
+								{
+									uuid = UUID();
+									AssetRegistry::RegisterAsset(uuid, absPath);
+								}
+								env.SkyboxHDRHandle = uuid;
+								env.SkyboxHDRTexture = Texture2D::CreateHDR(absPath.string());
+							}
+						}
+						ImGui::EndDragDropTarget();
+					}
+
+					if (env.SkyboxHDRHandle != 0 && ImGui::Button("Clear HDR"))
+					{
+						env.SkyboxHDRHandle = 0;
+						env.SkyboxHDRTexture = nullptr;
+					}
+
+					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+				}
+
+				ImGui::Separator();
+				if (auto render3DSys = activeScene->GetSystem<Render3DSystem>())
+				{
+					bool culling = render3DSys->IsFrustumCullingEnabled();
+					if (ImGui::Checkbox("Enable Frustum Culling", &culling))
+						render3DSys->SetFrustumCullingEnabled(culling);
+
+					bool instancing = render3DSys->IsInstancingEnabled();
+					if (ImGui::Checkbox("Enable GPU Instancing", &instancing))
+						render3DSys->SetInstancingEnabled(instancing);
+				}
+				if (auto debugSys = activeScene->GetSystem<DebugSystem>())
+				{
+					bool show3DBounds = debugSys->GetShow3DBounds();
+					if (ImGui::Checkbox("Show 3D AABB Bounds", &show3DBounds))
+						debugSys->SetShow3DBounds(show3DBounds);
+				}
+
 			}
 		}
 

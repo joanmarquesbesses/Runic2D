@@ -1721,6 +1721,7 @@
     </ClInclude>
     <ClInclude Include="src\Runic2D\Renderer\Mesh.h" />
     <ClInclude Include="src\Runic2D\Assets\ModelImporter.h" />
+    <ClInclude Include="src\Runic2D\Math\Frustum.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">

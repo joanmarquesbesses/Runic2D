@@ -9,14 +9,20 @@ RenderSettings:
   ShadowBlurIterations: 5
   Ambient3DColor: [0.15, 0.17, 0.22]
   Ambient3DIntensity: 1
+  SkyMode: 0
+  SkyZenithColor: [0.12, 0.34, 0.72]
+  SkyHorizonColor: [0.55, 0.72, 0.9]
+  SkyGroundColor: [0.18, 0.16, 0.14]
+  SkyExposure: 1
+  SkyboxHDRHandle: 0
 Entities:
   - EntityID: 5756803294507670908
     TagComponent:
       Tag: lady_dimitrescu_resident_evil_t-pose_3d_model
     TransformComponent:
-      Translation: [-0.5846888, -0.142407, -0.69789934]
-      Rotation: [1.4519173e-07, -1.1199868, -2.127823e-07]
-      Scale: [3.150816, 3.1508296, 3.150816]
+      Translation: [-0.5846888, -0.22269487, -0.69789934]
+      Rotation: [3.1415923, -1.4822044, -3.1415925]
+      Scale: [3.150813, 3.1508296, 3.150813]
     RelationshipComponent:
       Parent: 0
     ShadowCaster2DComponent:
@@ -52,11 +58,11 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-5.9604645e-08, -0.7308548, 2.9213328]
+      Translation: [6.041623, 3.481476, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
-      Parent: 0
+      Parent: 4218473721456569310
     MeshComponent:
       Type: 1
       MeshHandle: 2508447345513873779
@@ -73,7 +79,7 @@ Entities:
       Parent: 0
     PointLight3DComponent:
       Color: [0.4177215, 0.33010775, 0.010575237]
-      Intensity: 76.5
+      Intensity: 0
       Radius: 71.1
       Falloff: 1.1
   - EntityID: 12423628553095357808
@@ -81,8 +87,8 @@ Entities:
       Tag: dirlight
     TransformComponent:
       Translation: [0, 0, 0]
-      Rotation: [3.1412213, -1.2955261, 2.101625]
-      Scale: [0.99999905, 0.9999992, 0.99999714]
+      Rotation: [1.0160451, 0.44151816, -2.699677]
+      Scale: [1.0000035, 1.0000031, 0.99999994]
     RelationshipComponent:
       Parent: 0
     DirectionalLightComponent:
@@ -90,6 +96,7 @@ Entities:
       Intensity: 15.3
       CastShadows: true
       ShadowDistance: 5
+      ShadowBias: 0.0342
   - EntityID: 16799221410901440201
     TagComponent:
       Tag: Empty Entity
@@ -116,5 +123,117 @@ Entities:
     MeshComponent:
       Type: 0
       MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 4218473721456569310
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-5.9604645e-08, -0.7308548, 2.9213328]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 6809834947958582385
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-5.7869925, 0.13960475, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 8136316194511201098
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [6.200085, 0.13960475, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 10086436644172522813
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [6.200085, -2.5974238, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 17614383264897640296
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-0.17942542, -2.5974238, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 4241917676216162183
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-6.1038485, -2.5974238, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 6357199311141381208
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-6.1038485, 3.481476, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 11766052946558506326
+    TagComponent:
+      Tag: DamagedHelmet
+    TransformComponent:
+      Translation: [-0.19049412, 3.481476, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 4218473721456569310
+    MeshComponent:
+      Type: 1
+      MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true

@@ -10,8 +10,8 @@ namespace Runic2D
 	{
 	public:
 		OpenGLTexture2D(const TextureSpecification& specification);
-		OpenGLTexture2D(const std::string& path, TextureFilter filter = TextureFilter::Nearest, bool generateMips = false);
 		OpenGLTexture2D(uint32_t rendererID, uint32_t width, uint32_t height);
+		OpenGLTexture2D(const std::string& path, TextureFilter filter = TextureFilter::Nearest, bool generateMips = false, bool isHDR = false);
 
 		virtual ~OpenGLTexture2D();
 

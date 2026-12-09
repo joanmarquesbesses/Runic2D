@@ -15,9 +15,10 @@ namespace Runic2D {
 		{
 			switch (format)
 			{
-			case ImageFormat::R8:    return GL_RED;
-			case ImageFormat::RGB8:  return GL_RGB;
-			case ImageFormat::RGBA8: return GL_RGBA;
+				case ImageFormat::R8:    return GL_RED;
+				case ImageFormat::RGB8:  return GL_RGB;
+				case ImageFormat::RGBA8: return GL_RGBA;
+				case ImageFormat::RGBA32F: return GL_RGBA;
 			}
 
 			R2D_CORE_ASSERT(false);
@@ -28,9 +29,10 @@ namespace Runic2D {
 		{
 			switch (format)
 			{
-			case ImageFormat::R8:    return GL_R8;
-			case ImageFormat::RGB8:  return GL_RGB8;
-			case ImageFormat::RGBA8: return GL_RGBA8;
+				case ImageFormat::R8:    return GL_R8;
+				case ImageFormat::RGB8:  return GL_RGB8;
+				case ImageFormat::RGBA8: return GL_RGBA8;
+				case ImageFormat::RGBA32F: return GL_RGBA32F;
 			}
 
 			R2D_CORE_ASSERT(false);
@@ -87,7 +89,15 @@ namespace Runic2D {
 		}
 	}
 
-	OpenGLTexture2D::OpenGLTexture2D(const std::string& path, TextureFilter filter, bool generateMips)
+	OpenGLTexture2D::OpenGLTexture2D(uint32_t rendererID, uint32_t width, uint32_t height)
+		: m_Width(width), m_Height(height), m_RendererID(rendererID)
+	{
+		m_InternalFormat = GL_RGBA8; 
+		m_DataFormat = GL_RGBA;
+		m_IsWrapper = true;
+	}
+
+	OpenGLTexture2D::OpenGLTexture2D(const std::string& path, TextureFilter filter, bool generateMips, bool isHDR)
 		: m_Path(path), m_Width(1), m_Height(1)
 	{
 		R2D_PROFILE_FUNCTION();
@@ -103,26 +113,62 @@ namespace Runic2D {
 			m_Height = h;
 		}
 
-		// 1. Create a 1x1 white texture synchronously on the main thread (Placeholder)
-		m_InternalFormat = GL_RGBA8;
+		m_InternalFormat = isHDR ? GL_RGBA16F : GL_RGBA8;
 		m_DataFormat = GL_RGBA;
 
 		glCreateTextures(GL_TEXTURE_2D, 1, &m_RendererID);
 		glTextureStorage2D(m_RendererID, 1, m_InternalFormat, 1, 1);
 
-		Utils::ApplyTextureParameters(m_RendererID, filter, TextureWrap::Repeat, false);
+		Utils::ApplyTextureParameters(m_RendererID, filter, isHDR ? TextureWrap::ClampToEdge : TextureWrap::Repeat, false);
 
-		uint32_t whiteTextureData = 0xffffffff;
-		glTextureSubImage2D(m_RendererID, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &whiteTextureData);
+		if (isHDR)
+		{
+			float placeholder[4] = { 0.1f, 0.1f, 0.1f, 1.0f };
+			glTextureSubImage2D(m_RendererID, 0, 0, 0, 1, 1, GL_RGBA, GL_FLOAT, placeholder);
+		}
+		else
+		{
+			uint32_t whiteTextureData = 0xffffffff;
+			glTextureSubImage2D(m_RendererID, 0, 0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &whiteTextureData);
+		}
 
-		// 2. Dispatch a job to load the actual image from disk without blocking
-		BackgroundTaskSystem::Execute([this, path, filter, generateMips]() {
-			int width, height, channels;
+		BackgroundTaskSystem::Execute([this, path, filter, generateMips, isHDR]() {
+			int width = 0, height = 0, channels = 0;
 			stbi_set_flip_vertically_on_load(true);
-			stbi_uc* data = stbi_load(path.c_str(), &width, &height, &channels, 0);
 
+			if (isHDR)
+			{
+				float* data = stbi_loadf(path.c_str(), &width, &height, &channels, 4);
+				if (data)
+				{
+					Application::Get().SubmitToMainThread([this, data, width, height, filter]() {
+						m_Width = width;
+						m_Height = height;
+						m_InternalFormat = GL_RGBA16F;
+						m_DataFormat = GL_RGBA;
+
+						glDeleteTextures(1, &m_RendererID);
+						glCreateTextures(GL_TEXTURE_2D, 1, &m_RendererID);
+						glTextureStorage2D(m_RendererID, 1, m_InternalFormat, m_Width, m_Height);
+
+						glTextureParameteri(m_RendererID, GL_TEXTURE_MIN_FILTER, filter == TextureFilter::Linear ? GL_LINEAR : GL_NEAREST);
+						glTextureParameteri(m_RendererID, GL_TEXTURE_MAG_FILTER, filter == TextureFilter::Linear ? GL_LINEAR : GL_NEAREST);
+						glTextureParameteri(m_RendererID, GL_TEXTURE_WRAP_S, GL_REPEAT);
+						glTextureParameteri(m_RendererID, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+						glTextureSubImage2D(m_RendererID, 0, 0, 0, m_Width, m_Height, GL_RGBA, GL_FLOAT, data);
+						stbi_image_free(data);
+						});
+				}
+				else
+				{
+					R2D_CORE_WARN("Failed to async load HDR texture: {0}", path);
+				}
+				return;
+			}
+
+			stbi_uc* data = stbi_load(path.c_str(), &width, &height, &channels, 0);
 			if (data) {
-				// 3. Submit back to main thread to upload the pixels to OpenGL
 				Application::Get().SubmitToMainThread([this, data, width, height, channels, filter, generateMips]() {
 					m_Width = width;
 					m_Height = height;
@@ -140,7 +186,6 @@ namespace Runic2D {
 						m_DataFormat = GL_RED;
 					}
 					else {
-						// 2 canals (ex: gray+alpha): expandim o tractem segons calgui; per seguretat alliberem si no és estàndard
 						R2D_CORE_WARN("Texture '{0}' té {1} canals no suportats directament", m_Path, channels);
 						stbi_image_free(data);
 						return;
@@ -177,14 +222,6 @@ namespace Runic2D {
 		});
 	}
 
-	OpenGLTexture2D::OpenGLTexture2D(uint32_t rendererID, uint32_t width, uint32_t height)
-		: m_Width(width), m_Height(height), m_RendererID(rendererID)
-	{
-		m_InternalFormat = GL_RGBA8; 
-		m_DataFormat = GL_RGBA;
-		m_IsWrapper = true;
-	}
-
 	OpenGLTexture2D::~OpenGLTexture2D()
 	{
 		R2D_PROFILE_FUNCTION();
@@ -207,12 +244,20 @@ namespace Runic2D {
 
 	void OpenGLTexture2D::SetData(void* data, uint32_t size)
 	{
-		uint32_t bpp = 4;
-		if (m_DataFormat == GL_RGB) bpp = 3;
-		else if (m_DataFormat == GL_RED) bpp = 1;
+		if (m_InternalFormat == GL_RGBA32F)
+		{
+			R2D_CORE_ASSERT(size == m_Width * m_Height * 4 * sizeof(float), "Data must be entire texture!");
+			glTextureSubImage2D(m_RendererID, 0, 0, 0, m_Width, m_Height, GL_RGBA, GL_FLOAT, data);
+		}
+		else
+		{
+			uint32_t bpp = 4;
+			if (m_DataFormat == GL_RGB) bpp = 3;
+			else if (m_DataFormat == GL_RED) bpp = 1;
 
-		R2D_CORE_ASSERT(size == m_Width * m_Height * bpp, "Data must be entire texture!");
-		glTextureSubImage2D(m_RendererID, 0, 0, 0, m_Width, m_Height, m_DataFormat, GL_UNSIGNED_BYTE, data);
+			R2D_CORE_ASSERT(size == m_Width * m_Height * bpp, "Data must be entire texture!");
+			glTextureSubImage2D(m_RendererID, 0, 0, 0, m_Width, m_Height, m_DataFormat, GL_UNSIGNED_BYTE, data);
+		}
 
 		if (m_Specification.GenerateMips)
 			glGenerateTextureMipmap(m_RendererID);

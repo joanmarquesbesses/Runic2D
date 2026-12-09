@@ -16,10 +16,26 @@ namespace Runic2D {
 		float BloomThreshold = 1.0f;
 	};
 
+	enum class SkyboxMode
+	{
+		None = 0,
+		Procedural = 1,
+		EquirectangularHDR = 2
+	};
+
 	struct EnvironmentSettings
 	{
 		glm::vec3 AmbientColor = { 0.15f, 0.17f, 0.22f };
 		float AmbientIntensity = 1.0f;
+
+		SkyboxMode SkyMode = SkyboxMode::None;
+		glm::vec3 SkyZenithColor = { 0.12f, 0.34f, 0.72f };
+		glm::vec3 SkyHorizonColor = { 0.55f, 0.72f, 0.90f };
+		glm::vec3 SkyGroundColor = { 0.18f, 0.16f, 0.14f };
+		float SkyExposure = 1.0f;
+
+		AssetHandle SkyboxHDRHandle = 0;
+		Ref<Texture2D> SkyboxHDRTexture = nullptr;
 	};
 
 	class RUNIC_API SceneRenderer

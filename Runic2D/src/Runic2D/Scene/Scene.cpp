@@ -376,7 +376,7 @@ namespace Runic2D {
 
 		auto render3DSystem = GetSystem<Render3DSystem>();
 		if (render3DSystem) {
-			render3DSystem->SetCustomCamera(camera.GetViewProjection(), camera.GetPosition(), camera.GetFocalPoint());
+			render3DSystem->SetCustomCamera(camera.GetViewMatrix(), camera.GetProjection(), camera.GetPosition(), camera.GetFocalPoint());
 			render3DSystem->OnRenderShadowPass(this);
 		}
 

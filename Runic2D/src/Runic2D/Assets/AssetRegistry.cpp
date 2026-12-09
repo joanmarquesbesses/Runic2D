@@ -160,7 +160,8 @@ namespace Runic2D {
                     ext == ".wav" || ext == ".mp3" || ext == ".ogg" ||
                     ext == ".ttf" || ext == ".r2dscene" || ext == ".r2dprefab" ||
                     ext == ".glsl" ||
-                    ext == ".obj" || ext == ".gltf" || ext == ".glb";
+                    ext == ".obj" || ext == ".gltf" || ext == ".glb" || 
+                    ext == ".hdr";
             };
 
             for (auto& entry : std::filesystem::recursive_directory_iterator(dir))

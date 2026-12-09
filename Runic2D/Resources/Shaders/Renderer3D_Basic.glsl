@@ -6,6 +6,13 @@ layout(location = 1) in vec3 a_Normal;
 layout(location = 2) in vec2 a_TexCoord;
 layout(location = 3) in vec3 a_Tangent;
 
+layout(location = 4) in vec4 a_InstanceCol0;
+layout(location = 5) in vec4 a_InstanceCol1;
+layout(location = 6) in vec4 a_InstanceCol2;
+layout(location = 7) in vec4 a_InstanceCol3;
+layout(location = 8) in vec4 a_InstanceColor;
+layout(location = 9) in int  a_InstanceEntityID;
+
 layout(std140, binding = 1) uniform Camera3D
 {
 	mat4 u_ViewProjection;
@@ -31,23 +38,33 @@ layout(std140, binding = 2) uniform Lights3D
 };
 
 uniform mat4 u_Transform;
+uniform int u_UseInstancing;
 
 out vec3 v_WorldPos;
 out vec3 v_Normal;
 out vec3 v_Tangent;
 out vec2 v_TexCoord;
 out vec4 v_LightSpacePos;
+out vec4 v_InstanceColor;
+out flat int v_InstanceEntityID;
 
 void main()
 {
-	vec4 worldPos = u_Transform * vec4(a_Position, 1.0);
+	mat4 model = (u_UseInstancing == 1)
+		? mat4(a_InstanceCol0, a_InstanceCol1, a_InstanceCol2, a_InstanceCol3)
+		: u_Transform;
+
+	vec4 worldPos = model * vec4(a_Position, 1.0);
 	v_WorldPos = worldPos.xyz;
 	v_LightSpacePos = u_LightSpaceMatrix * worldPos;
 
-	mat3 normalMatrix = transpose(inverse(mat3(u_Transform)));
+	mat3 normalMatrix = transpose(inverse(mat3(model)));
 	v_Normal = normalize(normalMatrix * a_Normal);
 	v_Tangent = length(a_Tangent) > 0.001 ? normalize(normalMatrix * a_Tangent) : vec3(0.0);
 	v_TexCoord = a_TexCoord;
+
+	v_InstanceColor = (u_UseInstancing == 1) ? a_InstanceColor : vec4(1.0);
+	v_InstanceEntityID = (u_UseInstancing == 1) ? a_InstanceEntityID : -1;
 
 	gl_Position = u_ViewProjection * worldPos;
 }
@@ -63,6 +80,8 @@ in vec3 v_Normal;
 in vec3 v_Tangent;
 in vec2 v_TexCoord;
 in vec4 v_LightSpacePos;
+in vec4 v_InstanceColor;
+in flat int v_InstanceEntityID;
 
 layout(std140, binding = 1) uniform Camera3D
 {
@@ -103,6 +122,7 @@ uniform float u_AlphaCutoff;
 uniform int u_HasNormalMap;
 uniform int u_HasEmissiveMap;
 uniform int u_HasMetallicRoughnessMap;
+uniform int u_UseInstancing;
 uniform int u_EntityID;
 
 const float PI = 3.14159265359;
@@ -182,7 +202,7 @@ float CalculateShadow(vec4 lightSpacePos, vec3 N, vec3 L)
 
 void main()
 {
-	vec4 albedoSample = texture(u_AlbedoMap, v_TexCoord) * u_AlbedoColor;
+	vec4 albedoSample = texture(u_AlbedoMap, v_TexCoord) * u_AlbedoColor * v_InstanceColor;
 	if (u_AlphaCutoff > 0.0 && albedoSample.a < u_AlphaCutoff)
 		discard;
 
@@ -258,5 +278,5 @@ void main()
 		emissive *= texture(u_EmissiveMap, v_TexCoord).rgb;
 
 	o_Color = vec4(color + emissive, albedoSample.a);
-	o_EntityID = u_EntityID;
+	o_EntityID = (u_UseInstancing == 1) ? v_InstanceEntityID : u_EntityID;
 }

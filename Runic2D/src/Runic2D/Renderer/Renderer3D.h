@@ -33,6 +33,23 @@ namespace Runic2D {
 		std::array<PointLight3DData, MAX_POINT_LIGHTS_3D> PointLights{};
 	};
 
+	struct InstanceData
+	{
+		glm::vec4 Col0{ 1.0f, 0.0f, 0.0f, 0.0f };
+		glm::vec4 Col1{ 0.0f, 1.0f, 0.0f, 0.0f };
+		glm::vec4 Col2{ 0.0f, 0.0f, 1.0f, 0.0f };
+		glm::vec4 Col3{ 0.0f, 0.0f, 0.0f, 1.0f };
+		glm::vec4 Color{ 1.0f };
+		int EntityID = -1;
+
+		static InstanceData FromMatrix(const glm::mat4& m, const glm::vec4& color, int entityID)
+		{
+			return { m[0], m[1], m[2], m[3], color, entityID };
+		}
+	};
+
+	struct EnvironmentSettings;
+
 	class RUNIC_API Renderer3D
 	{
 	public:
@@ -54,6 +71,13 @@ namespace Runic2D {
 		static void DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1, uint32_t vertexCount = 0);
 		static void DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
 
+		static void DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env);
+
+		static void DrawSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, const Ref<Material>& material, uint32_t vertexCount = 0);
+		static void DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided);
+
+		static const Ref<VertexArray>& GetCubeVertexArray();
+		static const Ref<VertexBuffer>& GetInstanceVertexBuffer();
 		static const Ref<Texture2D>& GetWhiteTexture();
 		static const Ref<Material>& GetDefaultMaterial();
 
@@ -61,9 +85,12 @@ namespace Runic2D {
 		{
 			uint32_t DrawCalls = 0;
 			uint32_t MeshCount = 0;
+			uint32_t CulledCount = 0;
 			uint32_t VertexCount = 0;
 			uint32_t IndexCount = 0;
 		};
+
+		static void AddCulledCount(uint32_t count);
 
 		static void ResetStats();
 		static Statistics GetStats();

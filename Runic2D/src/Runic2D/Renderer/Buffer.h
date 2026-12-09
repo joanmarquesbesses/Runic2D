@@ -41,11 +41,13 @@ namespace Runic2D {
 		uint32_t Size;
 		uint32_t Offset;
 		bool Normalized = false;
+		uint32_t InstanceDivisor = 0;
 
 		BufferElement() = default;
 
-		BufferElement(ShaderDataType type, const std::string& name, bool normalized = false)
-			: Name(name), Type(type), Size(ShaderDataTypeSize(type)), Offset(0), Normalized(normalized) {}
+		BufferElement(ShaderDataType type, const std::string& name, bool normalized = false, uint32_t instanceDivisor = 0)
+			: Name(name), Type(type), Size(ShaderDataTypeSize(type)), Offset(0), Normalized(normalized), InstanceDivisor(instanceDivisor) {
+		}
 
 		uint32_t GetComponentCount() const {
 			switch (Type)

@@ -2115,7 +2115,10 @@ namespace Runic2D {
 				ImGui::TextDisabled("Direction: (%.2f, %.2f, %.2f)", dir.x, dir.y, dir.z);
 				ImGui::Checkbox("Cast Shadows", &c.CastShadows);
 				if (c.CastShadows)
+				{
 					ImGui::DragFloat("Shadow Distance", &c.ShadowDistance, 0.5f, 5.0f, 200.0f);
+					ImGui::SliderFloat("Shadow Bias", &c.ShadowBias, 0.0005f, 0.05f, "%.4f");
+				}
 			},
 #else
 			nullptr,
@@ -2128,6 +2131,7 @@ namespace Runic2D {
 				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
 				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
 				out << YAML::Key << "ShadowDistance" << YAML::Value << c.ShadowDistance;
+				out << YAML::Key << "ShadowBias" << YAML::Value << c.ShadowBias;
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<DirectionalLightComponent>();
@@ -2135,6 +2139,7 @@ namespace Runic2D {
 				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
 				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
 				if (node["ShadowDistance"]) c.ShadowDistance = node["ShadowDistance"].as<float>();
+				if (node["ShadowBias"]) c.ShadowBias = node["ShadowBias"].as<float>();
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<DirectionalLightComponent>();
@@ -2142,6 +2147,7 @@ namespace Runic2D {
 				out.WriteRaw(c.Intensity);
 				out.WriteRaw(c.CastShadows);
 				out.WriteRaw(c.ShadowDistance);
+				out.WriteRaw(c.ShadowBias);
 			},
 			[](BufferStreamReader& in, Entity e) {
 				DirectionalLightComponent c;
@@ -2149,6 +2155,7 @@ namespace Runic2D {
 				in.ReadRaw(c.Intensity);
 				in.ReadRaw(c.CastShadows);
 				in.ReadRaw(c.ShadowDistance);
+				in.ReadRaw(c.ShadowBias);
 				e.AddOrReplaceComponent<DirectionalLightComponent>(c);
 			},
 			true

@@ -6,6 +6,8 @@
 #include "RenderCommand.h"
 #include "Runic2D/Assets/ResourceManager.h"
 
+#include "SceneRenderer.h"
+
 namespace Runic2D {
 
 	struct CubeVertex
@@ -23,6 +25,7 @@ namespace Runic2D {
 		Ref<Shader> ShadowShader;
 		Ref<Texture2D> WhiteTexture;
 		Ref<Material> DefaultMaterial;
+		Ref<Shader> SkyboxShader;
 
 		struct CameraData
 		{
@@ -44,6 +47,9 @@ namespace Runic2D {
 		};
 		LightsUBOData LightsBuffer;
 		Ref<UniformBuffer> LightsUniformBuffer;
+
+		static constexpr uint32_t MaxInstancesPerBatch = 4096;
+		Ref<VertexBuffer> InstanceVertexBuffer;
 
 		Renderer3D::Statistics Stats;
 	};
@@ -115,6 +121,17 @@ namespace Runic2D {
 		Ref<IndexBuffer> cubeIB = IndexBuffer::Create(cubeIndices, 36);
 		s_Data.CubeVertexArray->SetIndexBuffer(cubeIB);
 
+		s_Data.InstanceVertexBuffer = VertexBuffer::Create(Renderer3DData::MaxInstancesPerBatch * sizeof(InstanceData));
+		s_Data.InstanceVertexBuffer->SetLayout({
+			{ ShaderDataType::Float4, "a_InstanceCol0",     false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol1",     false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol2",     false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol3",     false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceColor",    false, 1 },
+			{ ShaderDataType::Int,    "a_InstanceEntityID", false, 1 }
+			});
+		s_Data.CubeVertexArray->AddVertexBuffer(s_Data.InstanceVertexBuffer);
+
 		s_Data.WhiteTexture = Texture2D::Create(TextureSpecification());
 		uint32_t whiteTextureData = 0xffffffff;
 		s_Data.WhiteTexture->SetData(&whiteTextureData, sizeof(uint32_t));
@@ -131,6 +148,10 @@ namespace Runic2D {
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
+		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
+		s_Data.SkyboxShader->Bind();
+		s_Data.SkyboxShader->SetInt("u_EquirectangularMap", 0);
+
 		s_Data.CameraUniformBuffer = UniformBuffer::Create(sizeof(Renderer3DData::CameraData), 1);
 		s_Data.LightsUniformBuffer = UniformBuffer::Create(sizeof(Renderer3DData::LightsUBOData), 2);
 	}
@@ -146,6 +167,8 @@ namespace Runic2D {
 		s_Data.CameraUniformBuffer = nullptr;
 		s_Data.LightsUniformBuffer = nullptr;
 		s_Data.ShadowShader = nullptr;
+		s_Data.SkyboxShader = nullptr;
+		s_Data.InstanceVertexBuffer = nullptr;
 	}
 
 	void Renderer3D::BeginScene(const Camera& camera, const glm::mat4& transform, const SceneLightingData& lighting)
@@ -204,6 +227,7 @@ namespace Runic2D {
 
 		RenderCommand::SetCullMode(CullMode::Back);
 		s_Data.ShadowShader->SetMat4("u_Transform", transform);
+		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
 		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
 	}
 
@@ -226,6 +250,7 @@ namespace Runic2D {
 
 			RenderCommand::SetCullMode((mat && mat->TwoSided) ? CullMode::None : CullMode::Back);
 			s_Data.ShadowShader->SetMat4("u_Transform", transform * submesh.LocalTransform);
+			s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
 			RenderCommand::DrawIndexed(submesh.VAO);
 		}
 	}
@@ -255,6 +280,7 @@ namespace Runic2D {
 		mat->Bind(s_Data.BasicShader, s_Data.WhiteTexture, tintColor);
 		s_Data.BasicShader->SetMat4("u_Transform", transform);
 		s_Data.BasicShader->SetInt("u_EntityID", entityID);
+		s_Data.BasicShader->SetInt("u_UseInstancing", 0);
 
 		RenderCommand::DrawIndexed(vertexArray);
 
@@ -280,6 +306,110 @@ namespace Runic2D {
 
 			DrawSubmesh(submesh.VAO, transform * submesh.LocalTransform, mat, tintColor, entityID, submesh.VertexCount);
 		}
+	}
+
+	void Renderer3D::DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env)
+	{
+		if (env.SkyMode == SkyboxMode::None || !s_Data.CubeVertexArray || !s_Data.SkyboxShader) return;
+
+		RenderCommand::SetCullMode(CullMode::Front);
+		RenderCommand::SetDepthFunc(DepthFunc::LessEqual);
+		RenderCommand::SetDepthMask(false);
+
+		s_Data.SkyboxShader->Bind();
+		s_Data.SkyboxShader->SetMat4("u_SkyboxViewProj", skyboxViewProj);
+		s_Data.SkyboxShader->SetInt("u_SkyboxMode", (int)env.SkyMode);
+		s_Data.SkyboxShader->SetFloat3("u_ZenithColor", env.SkyZenithColor);
+		s_Data.SkyboxShader->SetFloat3("u_HorizonColor", env.SkyHorizonColor);
+		s_Data.SkyboxShader->SetFloat3("u_GroundColor", env.SkyGroundColor);
+		s_Data.SkyboxShader->SetFloat("u_Exposure", env.SkyExposure);
+
+		if (env.SkyMode == SkyboxMode::EquirectangularHDR)
+		{
+			if (env.SkyboxHDRTexture)
+				env.SkyboxHDRTexture->Bind(0);
+			else if (s_Data.WhiteTexture)
+				s_Data.WhiteTexture->Bind(0);
+		}
+
+		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
+
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetDepthFunc(DepthFunc::Less);
+		RenderCommand::SetCullMode(CullMode::Back);
+	}
+
+	void Renderer3D::DrawSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, const Ref<Material>& material, uint32_t vertexCount)
+	{
+		R2D_PROFILE_SCOPE("Renderer3D: DrawSubmeshInstanced");
+
+		if (!vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
+			return;
+
+		const Ref<Material>& mat = material ? material : s_Data.DefaultMaterial;
+		RenderCommand::SetCullMode(mat->TwoSided ? CullMode::None : CullMode::Back);
+
+		s_Data.BasicShader->Bind();
+		mat->Bind(s_Data.BasicShader, s_Data.WhiteTexture, glm::vec4(1.0f));
+		s_Data.BasicShader->SetInt("u_UseInstancing", 1);
+
+		uint32_t indexCount = vertexArray->GetIndexBuffer()->GetCount();
+		size_t total = instances.size();
+		size_t offset = 0;
+
+		while (offset < total)
+		{
+			uint32_t batchCount = (uint32_t)std::min<size_t>(Renderer3DData::MaxInstancesPerBatch, total - offset);
+			s_Data.InstanceVertexBuffer->SetData(instances.data() + offset, batchCount * sizeof(InstanceData));
+
+			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
+
+			s_Data.Stats.DrawCalls++;
+			s_Data.Stats.MeshCount += batchCount;
+			s_Data.Stats.VertexCount += vertexCount * batchCount;
+			s_Data.Stats.IndexCount += indexCount * batchCount;
+
+			offset += batchCount;
+		}
+
+		s_Data.BasicShader->SetInt("u_UseInstancing", 0);
+	}
+
+	void Renderer3D::DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided)
+	{
+		if (!vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
+			return;
+
+		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
+		s_Data.ShadowShader->SetInt("u_UseInstancing", 1);
+
+		size_t total = instances.size();
+		size_t offset = 0;
+
+		while (offset < total)
+		{
+			uint32_t batchCount = (uint32_t)std::min<size_t>(Renderer3DData::MaxInstancesPerBatch, total - offset);
+			s_Data.InstanceVertexBuffer->SetData(instances.data() + offset, batchCount * sizeof(InstanceData));
+			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
+			offset += batchCount;
+		}
+
+		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
+	}
+
+	const Ref<VertexArray>& Renderer3D::GetCubeVertexArray()
+	{
+		return s_Data.CubeVertexArray;
+	}
+
+	const Ref<VertexBuffer>& Renderer3D::GetInstanceVertexBuffer()
+	{
+		return s_Data.InstanceVertexBuffer;
+	}
+
+	void Renderer3D::AddCulledCount(uint32_t count)
+	{
+		s_Data.Stats.CulledCount += count;
 	}
 
 	const Ref<Texture2D>& Renderer3D::GetWhiteTexture()

@@ -273,6 +273,13 @@ namespace Runic2D {
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
 			out << YAML::Key << "Ambient3DIntensity" << YAML::Value << env.AmbientIntensity;
+			out << YAML::Key << "SkyMode" << YAML::Value << (int)env.SkyMode;
+			out << YAML::Key << "SkyZenithColor" << YAML::Value << env.SkyZenithColor;
+			out << YAML::Key << "SkyHorizonColor" << YAML::Value << env.SkyHorizonColor;
+			out << YAML::Key << "SkyGroundColor" << YAML::Value << env.SkyGroundColor;
+			out << YAML::Key << "SkyExposure" << YAML::Value << env.SkyExposure;
+			out << YAML::Key << "SkyboxHDRHandle" << YAML::Value << (uint64_t)env.SkyboxHDRHandle;
+
 			out << YAML::EndMap;
 		}
 
@@ -301,7 +308,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera 
-		out.WriteString("R2DB2");
+		out.WriteString("R2DB3");
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 		auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -321,6 +328,12 @@ namespace Runic2D {
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out.WriteRaw(env.AmbientColor);
 			out.WriteRaw(env.AmbientIntensity);
+			out.WriteRaw(env.SkyMode);
+			out.WriteRaw(env.SkyZenithColor);
+			out.WriteRaw(env.SkyHorizonColor);
+			out.WriteRaw(env.SkyGroundColor);
+			out.WriteRaw(env.SkyExposure);
+			out.WriteRaw((uint64_t)env.SkyboxHDRHandle);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -543,6 +556,23 @@ namespace Runic2D {
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
 				if (renderSettings["Ambient3DIntensity"]) env.AmbientIntensity = renderSettings["Ambient3DIntensity"].as<float>();
+				if (renderSettings["SkyMode"]) env.SkyMode = (SkyboxMode)renderSettings["SkyMode"].as<int>();
+				if (renderSettings["SkyZenithColor"]) env.SkyZenithColor = renderSettings["SkyZenithColor"].as<glm::vec3>();
+				if (renderSettings["SkyHorizonColor"]) env.SkyHorizonColor = renderSettings["SkyHorizonColor"].as<glm::vec3>();
+				if (renderSettings["SkyGroundColor"]) env.SkyGroundColor = renderSettings["SkyGroundColor"].as<glm::vec3>();
+				if (renderSettings["SkyExposure"]) env.SkyExposure = renderSettings["SkyExposure"].as<float>();
+				if (renderSettings["SkyboxHDRHandle"])
+				{
+					uint64_t uuid = renderSettings["SkyboxHDRHandle"].as<uint64_t>();
+					env.SkyboxHDRHandle = uuid;
+					if (uuid != 0)
+					{
+						auto path = AssetRegistry::GetFilepath(uuid);
+						std::filesystem::path resolved = Project::GetActive() ? Project::GetAssetFileSystemPath(path) : path;
+						if (!path.empty() && std::filesystem::exists(resolved))
+							env.SkyboxHDRTexture = Texture2D::CreateHDR(resolved.string());
+					}
+				}
 			}
 		}
 
@@ -677,7 +707,7 @@ namespace Runic2D {
 		// 4. Verifiquem Header (Magic Number)
 		std::string header;
 		in.ReadString(header);
-		if (header != "R2DB" && header != "R2DB2")
+		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3")
 		{
 			R2D_CORE_ERROR("Arxiu invàlid o corrupte!");
 			return false;
@@ -699,9 +729,25 @@ namespace Runic2D {
 
 			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
 			float ambient3DIntensity = 1.0f;
-			if (header == "R2DB2") {
+			if (header == "R2DB2" || header == "R2DB3") {
 				in.ReadRaw(ambient3DColor);
 				in.ReadRaw(ambient3DIntensity);
+			}
+
+			SkyboxMode skyMode = SkyboxMode::None;
+			glm::vec3 skyZenith = { 0.12f, 0.34f, 0.72f };
+			glm::vec3 skyHorizon = { 0.55f, 0.72f, 0.90f };
+			glm::vec3 skyGround = { 0.18f, 0.16f, 0.14f };
+			float skyExposure = 1.0f;
+			uint64_t skyHDRHandle = 0;
+
+			if (header == "R2DB3") {
+				in.ReadRaw(skyMode);
+				in.ReadRaw(skyZenith);
+				in.ReadRaw(skyHorizon);
+				in.ReadRaw(skyGround);
+				in.ReadRaw(skyExposure);
+				in.ReadRaw(skyHDRHandle);
 			}
 
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
@@ -722,6 +768,19 @@ namespace Runic2D {
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				env.AmbientColor = ambient3DColor;
 				env.AmbientIntensity = ambient3DIntensity;
+				env.SkyMode = skyMode;
+				env.SkyZenithColor = skyZenith;
+				env.SkyHorizonColor = skyHorizon;
+				env.SkyGroundColor = skyGround;
+				env.SkyExposure = skyExposure;
+				env.SkyboxHDRHandle = skyHDRHandle;
+				if (skyHDRHandle != 0)
+				{
+					auto path = AssetRegistry::GetFilepath(skyHDRHandle);
+					std::filesystem::path resolved = Project::GetActive() ? Project::GetAssetFileSystemPath(path) : path;
+					if (!path.empty() && std::filesystem::exists(resolved))
+						env.SkyboxHDRTexture = Texture2D::CreateHDR(resolved.string());
+				}
 			}	
 		}
 
