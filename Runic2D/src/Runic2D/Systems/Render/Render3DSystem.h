@@ -2,7 +2,10 @@
 
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Renderer/Renderer3D.h"
+
 #include <glm/glm.hpp>
+
+#include <array>
 #include <vector>
 #include <cstdint>
 
@@ -39,6 +42,9 @@ namespace Runic2D {
 
 		void SetInstancingEnabled(bool enabled) { m_InstancingEnabled = enabled; }
 		bool IsInstancingEnabled() const { return m_InstancingEnabled; }
+
+		void SetDepthPrepassEnabled(bool enabled) { m_DepthPrepassEnabled = enabled; }
+		bool IsDepthPrepassEnabled() const { return m_DepthPrepassEnabled; }
 
 	private:
 		struct RenderCandidate
@@ -77,11 +83,17 @@ namespace Runic2D {
 		bool m_HasCustomFocus = false;
 		bool m_UseCustomCamera = false;
 
-		glm::mat4 m_CachedLightSpaceMatrix = glm::mat4(1.0f);
+		std::array<glm::mat4, SHADOW_CASCADE_COUNT> m_CascadeMatrices{
+			glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f)
+		};
+		glm::vec4 m_CascadePlaneDistances{ 10.0f, 25.0f, 50.0f, 100.0f };
+		glm::vec4 m_CascadeBiasScales{ 1.0f, 1.0f, 1.0f, 1.0f };
 		bool m_HasActiveShadows = false;
 
 		bool m_FrustumCullingEnabled = true;
 		bool m_InstancingEnabled = true;
+
+		bool m_DepthPrepassEnabled = true;
 
 		// Buffers persistents per evitar reserves de memòria per frame
 		std::vector<RenderCandidate> m_RenderCandidates;
@@ -91,6 +103,7 @@ namespace Runic2D {
 		std::vector<ShadowCandidate> m_VisibleShadowItems;
 		std::vector<uint8_t> m_VisibleFlags;
 		std::vector<InstanceData> m_InstanceBatch;
+		std::vector<PointLight3DData> m_PointLights;
 	};
 
 }

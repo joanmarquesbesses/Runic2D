@@ -97,6 +97,21 @@ namespace Runic2D {
 			s_RendererAPI->SetDepthTest(enable);
 		}
 
+		inline static void SetColorMask(bool enabled)
+		{
+			s_RendererAPI->SetColorMask(enabled);
+		}
+
+		inline static void DispatchCompute(uint32_t numGroupsX, uint32_t numGroupsY, uint32_t numGroupsZ)
+		{
+			s_RendererAPI->DispatchCompute(numGroupsX, numGroupsY, numGroupsZ);
+		}
+
+		inline static void MemoryBarrier(MemoryBarrierType barrier)
+		{
+			s_RendererAPI->MemoryBarrier(barrier);
+		}
+
 		inline static void ClearStencil() 
 		{ 
 			s_RendererAPI->ClearStencil(); 

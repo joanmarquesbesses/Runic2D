@@ -160,6 +160,33 @@ namespace Runic2D {
 			glDisable(GL_DEPTH_TEST);
 	}
 
+	void OpenGLRendererAPI::SetColorMask(bool enabled)
+	{
+		GLboolean mask = enabled ? GL_TRUE : GL_FALSE;
+		glColorMask(mask, mask, mask, mask);
+	}
+
+	void OpenGLRendererAPI::DispatchCompute(uint32_t numGroupsX, uint32_t numGroupsY, uint32_t numGroupsZ)
+	{
+		glDispatchCompute(numGroupsX, numGroupsY, numGroupsZ);
+	}
+
+	void OpenGLRendererAPI::MemoryBarrier(MemoryBarrierType barrier)
+	{
+		switch (barrier)
+		{
+		case MemoryBarrierType::ShaderStorage:
+			glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT);
+			break;
+		case MemoryBarrierType::ShaderImageAccess:
+			glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+			break;
+		case MemoryBarrierType::All:
+			glMemoryBarrier(GL_ALL_BARRIER_BITS);
+			break;
+		}
+	}
+
 	void OpenGLRendererAPI::ClearStencil()
 	{
 		glStencilMask(0xFF);

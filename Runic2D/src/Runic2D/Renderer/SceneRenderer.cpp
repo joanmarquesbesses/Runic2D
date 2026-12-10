@@ -17,8 +17,9 @@ namespace Runic2D {
 
 		FrameBufferSpecification shadowSpec;
 		shadowSpec.Attachments = { FramebufferTextureFormat::DEPTH32F };
-		shadowSpec.Width = 2048;
-		shadowSpec.Height = 2048;
+		shadowSpec.Width = SHADOW_MAP_RESOLUTION;
+		shadowSpec.Height = SHADOW_MAP_RESOLUTION;
+		shadowSpec.Layers = SHADOW_CASCADE_COUNT;
 		m_ShadowMapFBO = FrameBuffer::Create(shadowSpec);
 
 		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), m_ViewportWidth, m_ViewportHeight);
@@ -83,6 +84,15 @@ namespace Runic2D {
 		m_ShadowMapFBO->Bind();
 		RenderCommand::SetDepthMask(true);
 		RenderCommand::ClearDepth();
+	}
+
+	void SceneRenderer::BindShadowCascadeLayer(uint32_t layer)
+	{
+		if (m_ShadowMapFBO)
+		{
+			m_ShadowMapFBO->BindDepthLayer(layer);
+			RenderCommand::ClearDepth();
+		}
 	}
 
 	void SceneRenderer::EndShadowPass()
@@ -213,6 +223,65 @@ namespace Runic2D {
 
 		if (const auto& brdf = Renderer3D::GetBrdfLUT())
 			brdf->Bind(brdfSlot);
+	}
+
+	void SceneRenderer::UpdateClusters(const glm::mat4& viewMatrix, const glm::mat4& projMatrix, const std::vector<PointLight3DData>& pointLights)
+	{
+		if (!m_ClusterAABBBuffer)
+		{
+			m_ClusterAABBBuffer = StorageBuffer::Create(CLUSTER_COUNT * sizeof(glm::vec4) * 2, 3);
+			m_PointLightsBuffer = StorageBuffer::Create(MAX_CLUSTER_POINT_LIGHTS * sizeof(PointLight3DData), 4);
+			m_ClusterGridBuffer = StorageBuffer::Create(CLUSTER_COUNT * sizeof(uint32_t) * 2, 5);
+			m_ClusterIndicesBuffer = StorageBuffer::Create(sizeof(uint32_t) + CLUSTER_COUNT * MAX_LIGHTS_PER_CLUSTER * sizeof(uint32_t), 6);
+		}
+
+		bool isOrtho = std::abs(projMatrix[3][3]) > 0.5f;
+		glm::mat4 invProj = glm::inverse(projMatrix);
+		glm::vec4 nearView = invProj * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f);
+		glm::vec4 farView = invProj * glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
+		m_ClusterViewNearZ = nearView.z / nearView.w;
+		m_ClusterViewFarZ = farView.z / farView.w;
+		m_ClusterIsOrtho = isOrtho;
+
+		bool projDirty = !m_ClustersInitialized
+			|| m_CachedClusterProj != projMatrix
+			|| m_CachedClusterWidth != m_ViewportWidth
+			|| m_CachedClusterHeight != m_ViewportHeight;
+
+		if (projDirty)
+		{
+			m_ClusterAABBBuffer->Bind(3);
+			Renderer3D::BuildClusterGrid(invProj, m_ClusterViewNearZ, m_ClusterViewFarZ, isOrtho);
+
+			m_ClustersInitialized = true;
+			m_CachedClusterProj = projMatrix;
+			m_CachedClusterWidth = m_ViewportWidth;
+			m_CachedClusterHeight = m_ViewportHeight;
+		}
+
+		uint32_t lightCount = (uint32_t)std::min<size_t>(pointLights.size(), MAX_CLUSTER_POINT_LIGHTS);
+		if (lightCount > 0)
+			m_PointLightsBuffer->SetData(pointLights.data(), lightCount * sizeof(PointLight3DData), 0);
+
+		uint32_t zeroCounter = 0;
+		m_ClusterIndicesBuffer->SetData(&zeroCounter, sizeof(uint32_t), 0);
+
+		m_ClusterAABBBuffer->Bind(3);
+		m_PointLightsBuffer->Bind(4);
+		m_ClusterGridBuffer->Bind(5);
+		m_ClusterIndicesBuffer->Bind(6);
+
+		Renderer3D::CullClusterLights(viewMatrix, lightCount);
+	}
+
+	void SceneRenderer::BindClusterBuffers() const
+	{
+		if (m_PointLightsBuffer)
+			m_PointLightsBuffer->Bind(4);
+		if (m_ClusterGridBuffer)
+			m_ClusterGridBuffer->Bind(5);
+		if (m_ClusterIndicesBuffer)
+			m_ClusterIndicesBuffer->Bind(6);
 	}
 
 }

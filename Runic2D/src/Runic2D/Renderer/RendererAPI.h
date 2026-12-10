@@ -31,6 +31,13 @@ namespace Runic2D {
 		Never
 	};
 
+	enum class MemoryBarrierType
+	{
+		ShaderStorage = 0,
+		ShaderImageAccess,
+		All
+	};
+
 	class RUNIC_API RendererAPI
 	{
 	public:
@@ -68,6 +75,10 @@ namespace Runic2D {
 		virtual void SetCullMode(CullMode mode) = 0;
 		virtual void SetDepthFunc(DepthFunc func) = 0;
 		virtual void SetDepthTest(bool enable) = 0;
+
+		virtual void SetColorMask(bool enabled) = 0;
+		virtual void DispatchCompute(uint32_t numGroupsX, uint32_t numGroupsY, uint32_t numGroupsZ) = 0;
+		virtual void MemoryBarrier(MemoryBarrierType barrier) = 0;
 
 		virtual void ClearStencil() = 0;
 		virtual void BeginStencilWrite() = 0;

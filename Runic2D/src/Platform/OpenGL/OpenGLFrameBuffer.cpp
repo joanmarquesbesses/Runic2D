@@ -164,16 +164,34 @@ namespace Runic2D
 
 		if (m_DepthAttachmentSpecification.TextureFormat != FramebufferTextureFormat::None)
 		{
-			Utils::CreateTextures(multisample, &m_DepthAttachment, 1);
-			Utils::BindTexture(multisample, m_DepthAttachment);
-			switch (m_DepthAttachmentSpecification.TextureFormat)
+			if (m_Specification.Layers > 1 && m_DepthAttachmentSpecification.TextureFormat == FramebufferTextureFormat::DEPTH32F && !multisample)
 			{
-			case FramebufferTextureFormat::DEPTH24STENCIL8:
-				Utils::AttachDepthTexture(m_DepthAttachment, m_Specification.Samples, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT, m_Specification.Width, m_Specification.Height);
-				break;
-			case FramebufferTextureFormat::DEPTH32F:
-				Utils::AttachDepthTexture(m_DepthAttachment, m_Specification.Samples, GL_DEPTH_COMPONENT32F, GL_DEPTH_ATTACHMENT, m_Specification.Width, m_Specification.Height, true);
-				break;
+				glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_DepthAttachment);
+				glTextureStorage3D(m_DepthAttachment, 1, GL_DEPTH_COMPONENT32F, m_Specification.Width, m_Specification.Height, m_Specification.Layers);
+
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_BORDER);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_BORDER);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_BORDER);
+				float borderColor[] = { 1.0f, 1.0f, 1.0f, 1.0f };
+				glTextureParameterfv(m_DepthAttachment, GL_TEXTURE_BORDER_COLOR, borderColor);
+
+				glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, m_DepthAttachment, 0, 0);
+			}
+			else
+			{
+				Utils::CreateTextures(multisample, &m_DepthAttachment, 1);
+				Utils::BindTexture(multisample, m_DepthAttachment);
+				switch (m_DepthAttachmentSpecification.TextureFormat)
+				{
+				case FramebufferTextureFormat::DEPTH24STENCIL8:
+					Utils::AttachDepthTexture(m_DepthAttachment, m_Specification.Samples, GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL_ATTACHMENT, m_Specification.Width, m_Specification.Height);
+					break;
+				case FramebufferTextureFormat::DEPTH32F:
+					Utils::AttachDepthTexture(m_DepthAttachment, m_Specification.Samples, GL_DEPTH_COMPONENT32F, GL_DEPTH_ATTACHMENT, m_Specification.Width, m_Specification.Height, true);
+					break;
+				}
 			}
 		}
 
@@ -256,7 +274,15 @@ namespace Runic2D
 	void OpenGLFrameBuffer::BindDepthTexture(uint32_t slot) const
 	{
 		glActiveTexture(GL_TEXTURE0 + slot);
-		glBindTexture(GL_TEXTURE_2D, m_DepthAttachment);
+		glBindTexture(m_Specification.Layers > 1 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D, m_DepthAttachment);
+	}
+
+	void OpenGLFrameBuffer::BindDepthLayer(uint32_t layer)
+	{
+		R2D_CORE_ASSERT(layer < m_Specification.Layers, "Depth layer out of bounds!");
+		glBindFramebuffer(GL_FRAMEBUFFER, m_RendererID);
+		glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, m_DepthAttachment, 0, (GLint)layer);
+		glViewport(0, 0, m_Specification.Width, m_Specification.Height);
 	}
 
 	void OpenGLFrameBuffer::AttachColorTexture2D(const Ref<Texture2D>& texture, uint32_t mipLevel)

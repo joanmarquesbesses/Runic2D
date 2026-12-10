@@ -13,6 +13,8 @@ namespace Runic2D
 			return GL_VERTEX_SHADER;
 		else if (type == "fragment" || type == "pixel")
 			return GL_FRAGMENT_SHADER;
+		else if (type == "compute")
+			return GL_COMPUTE_SHADER;
 
 		R2D_CORE_ASSERT(false, "Unknown shader type!");
 		return 0;
@@ -80,6 +82,8 @@ namespace Runic2D
 			R2D_CORE_ASSERT(eol != std::string::npos, "Syntax error in shader source code!");
 			size_t begin = pos + typeTokenLength + 1; // Skip the space after #type
 			std::string type = source.substr(begin, eol - begin);
+			while (!type.empty() && (type.back() == ' ' || type.back() == '\t'))
+				type.pop_back();
 			R2D_CORE_ASSERT(ShaderTypeFromString(type), "Invalid shader type specified!");
 
 			size_t nextLinePos = source.find_first_not_of("\r\n", eol);
@@ -96,24 +100,20 @@ namespace Runic2D
 		R2D_PROFILE_FUNCTION();
 
 		GLuint program = glCreateProgram();
-		R2D_CORE_ASSERT(shaderSources.size() <= 2, "Only support 2 shaders for now!");
-		std::array<GLuint, 2> glShaderIDs;
+		R2D_CORE_ASSERT(shaderSources.size() <= 3, "Only support up to 3 shaders for now!");
+		std::array<GLuint, 3> glShaderIDs{};
 		int glShaderIDIndex = 0;
 		for (auto& kv : shaderSources) {
 			GLenum type = kv.first;
 			const std::string& source = kv.second;
 
-			// Create an empty shader handle
 			GLuint shader = glCreateShader(type);
 
-			// Send the shader source code to GL
 			const GLchar* src = source.c_str();
 			glShaderSource(shader, 1, &src, 0);
 
-			// Compile the shader
 			glCompileShader(shader);
 
-			// Check for compilation errors
 			GLint isCompiled = 0;
 			glGetShaderiv(shader, GL_COMPILE_STATUS, &isCompiled);
 			if (isCompiled == GL_FALSE)
@@ -121,12 +121,16 @@ namespace Runic2D
 				GLint maxLength = 0;
 				glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &maxLength);
 
-				// The maxLength includes the NULL character
 				std::vector<GLchar> infoLog(maxLength);
 				glGetShaderInfoLog(shader, maxLength, &maxLength, &infoLog[0]);
 
-				// We don't need the shader anymore.
 				glDeleteShader(shader);
+				for (int i = 0; i < glShaderIDIndex; ++i)
+				{
+					glDetachShader(program, glShaderIDs[i]);
+					glDeleteShader(glShaderIDs[i]);
+				}
+				glDeleteProgram(program);
 
 				R2D_CORE_ERROR("{0}", infoLog.data());
 				R2D_CORE_ASSERT(false, "Shader compilation failed! Check the logs for details.");
@@ -134,15 +138,12 @@ namespace Runic2D
 				return;
 			}
 
-			// Attach the shader to the program
 			glAttachShader(program, shader);
-			glShaderIDs[glShaderIDIndex++] = shader; // Store the shader ID for later deletion
+			glShaderIDs[glShaderIDIndex++] = shader;
 		}
 
-		// Link the program
 		glLinkProgram(program);
 
-		// Check for linking errors
 		GLint isLinked = 0;
 		glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
 		if (isLinked == GL_FALSE)
@@ -150,17 +151,13 @@ namespace Runic2D
 			GLint maxLength = 0;
 			glGetProgramiv(program, GL_INFO_LOG_LENGTH, &maxLength);
 
-			// The maxLength includes the NULL character
 			std::vector<GLchar> infoLog(maxLength);
 			glGetProgramInfoLog(program, maxLength, &maxLength, &infoLog[0]);
 
-			// We don't need the program anymore.
 			glDeleteProgram(program);
 
-			for (auto shaderID : glShaderIDs)
-			{
-				glDeleteShader(shaderID);
-			}
+			for (int i = 0; i < glShaderIDIndex; ++i)
+				glDeleteShader(glShaderIDs[i]);
 
 			R2D_CORE_ERROR("{0}", infoLog.data());
 			R2D_CORE_ASSERT(false, "Shader linking failed! Check the logs for details.");
@@ -168,9 +165,10 @@ namespace Runic2D
 			return;
 		}
 
-		for (auto shaderID : glShaderIDs)
+		for (int i = 0; i < glShaderIDIndex; ++i)
 		{
-			glDetachShader(program, shaderID);
+			glDetachShader(program, glShaderIDs[i]);
+			glDeleteShader(glShaderIDs[i]);
 		}
 
 		m_RendererID = program;

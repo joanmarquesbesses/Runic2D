@@ -56,6 +56,7 @@ namespace Runic2D
 		FramebufferAttachmentSpecification Attachments;
 		bool SwapChainTarget = false;
 		uint32_t Samples = 1;
+		uint32_t Layers = 1;
 		// TODO: Add more specification options
 		// e.g. Texture formats, depth buffer, etc.
 	};
@@ -76,6 +77,7 @@ namespace Runic2D
 		virtual uint32_t GetColorAttachmentRendererID(uint32_t index = 0) const = 0;
 
 		virtual void BindDepthTexture(uint32_t slot = 0) const = 0;
+		virtual void BindDepthLayer(uint32_t layer) = 0;
 
 		virtual void AttachColorTexture2D(const Ref<Texture2D>& texture, uint32_t mipLevel = 0) = 0;
 		virtual void AttachColorTextureCubeFace(const Ref<TextureCube>& cubemap, uint32_t face, uint32_t mipLevel = 0) = 0;

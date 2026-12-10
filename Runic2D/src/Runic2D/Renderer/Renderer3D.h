@@ -14,6 +14,14 @@
 namespace Runic2D {
 
 	static constexpr uint32_t MAX_POINT_LIGHTS_3D = 16;
+	static constexpr uint32_t MAX_CLUSTER_POINT_LIGHTS = 1024;
+	static constexpr uint32_t CLUSTER_GRID_X = 16;
+	static constexpr uint32_t CLUSTER_GRID_Y = 9;
+	static constexpr uint32_t CLUSTER_GRID_Z = 24;
+	static constexpr uint32_t CLUSTER_COUNT = CLUSTER_GRID_X * CLUSTER_GRID_Y * CLUSTER_GRID_Z;
+	static constexpr uint32_t MAX_LIGHTS_PER_CLUSTER = 128;
+	static constexpr uint32_t SHADOW_CASCADE_COUNT = 4;
+	static constexpr uint32_t SHADOW_MAP_RESOLUTION = 2048;
 
 	struct PointLight3DData
 	{
@@ -27,10 +35,14 @@ namespace Runic2D {
 		glm::vec4 AmbientColorIntensity{ 0.15f, 0.17f, 0.22f, 1.0f };
 		glm::vec4 DirLightDirection{ 0.0f, -1.0f, 0.0f, 0.0f }; // xyz = direcció, w = activa (1/0)
 		glm::vec4 DirLightColorIntensity{ 1.0f, 0.98f, 0.95f, 0.0f };
-		glm::mat4 LightSpaceMatrix{ 1.0f };
-		glm::vec4 ShadowParams{ 0.0f, 0.005f, 0.0f, 0.0f }; // x = activa (1/0), y = bias
+		std::array<glm::mat4, SHADOW_CASCADE_COUNT> LightSpaceMatrices{
+			glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f)
+		};
+		glm::vec4 CascadePlaneDistances{ 10.0f, 25.0f, 50.0f, 100.0f };
+		glm::vec4 CascadeBiasScales{ 1.0f, 1.0f, 1.0f, 1.0f };
+		glm::vec4 ShadowParams{ 0.0f, 0.005f, 0.0f, 0.0f }; // x = activa (1/0), y = bias, z = IBL actiu, w = IBL intensity
 		int PointLightCount = 0;
-		std::array<PointLight3DData, MAX_POINT_LIGHTS_3D> PointLights{};
+		bool ClusteredEnabled = true;
 	};
 
 	struct InstanceData
@@ -59,9 +71,13 @@ namespace Runic2D {
 		static void BeginScene(const Camera& camera, const glm::mat4& transform, const SceneLightingData& lighting = SceneLightingData());
 		static void BeginScene(const EditorCamera& camera, const SceneLightingData& lighting = SceneLightingData());
 		static void BeginScene(const glm::mat4& viewProj, const glm::vec3& cameraPos = glm::vec3(0.0f), const SceneLightingData& lighting = SceneLightingData());
+		static void BeginScene(const glm::mat4& viewProj, const glm::mat4& viewMatrix, const glm::vec3& cameraPos, const SceneLightingData& lighting, 
+			const glm::vec4& clusterParams, bool isOrtho);
 		static void EndScene();
 
+		static void BeginShadowPass();
 		static void BeginShadowPass(const glm::mat4& lightSpaceMatrix);
+		static void SetShadowCascadeMatrix(const glm::mat4& lightSpaceMatrix);
 		static void EndShadowPass();
 		static void DrawShadowCube(const glm::mat4& transform);
 		static void DrawShadowMesh(const glm::mat4& transform, const Ref<Mesh>& mesh);
@@ -70,6 +86,11 @@ namespace Runic2D {
 		static void DrawCube(const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
 		static void DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1, uint32_t vertexCount = 0);
 		static void DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
+
+		static void BeginDepthPrepass();
+		static void EndDepthPrepass();
+		static void DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided);
+		static void DrawDepthSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided);
 
 		static void DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env);
 		static void BakeIBLMaps(
@@ -80,6 +101,9 @@ namespace Runic2D {
 			const Ref<TextureCube>& outEnvCubemap,
 			const Ref<TextureCube>& outIrradianceMap,
 			const Ref<TextureCube>& outPrefilterMap);
+
+		static void BuildClusterGrid(const glm::mat4& inverseProjection, float viewNearZ, float viewFarZ, bool isOrtho);
+		static void CullClusterLights(const glm::mat4& viewMatrix, uint32_t pointLightCount);
 
 		static void DrawSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, const Ref<Material>& material, uint32_t vertexCount = 0);
 		static void DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided);
@@ -99,6 +123,7 @@ namespace Runic2D {
 			uint32_t ShadowCulledCount = 0;
 			uint32_t VertexCount = 0;
 			uint32_t IndexCount = 0;
+			uint32_t PointLightCount = 0;
 		};
 
 		static void AddCulledCount(uint32_t count);

@@ -16,14 +16,10 @@ layout(location = 9) in int  a_InstanceEntityID;
 layout(std140, binding = 1) uniform Camera3D
 {
 	mat4 u_ViewProjection;
+	mat4 u_ViewMatrix;
 	vec4 u_CameraPosition;
-};
-
-struct PointLightData
-{
-	vec4 PositionRadius;
-	vec4 ColorIntensity;
-	vec4 Params;
+	vec4 u_ClusterParams;
+	ivec4 u_ClusterGridInfo;
 };
 
 layout(std140, binding = 2) uniform Lights3D
@@ -31,10 +27,11 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_AmbientColorIntensity;
 	vec4 u_DirLightDirection;
 	vec4 u_DirLightColorIntensity;
-	mat4 u_LightSpaceMatrix;
+	mat4 u_LightSpaceMatrices[4];
+	vec4 u_CascadePlaneDistances;
+	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
-	PointLightData u_PointLights[16];
 };
 
 uniform mat4 u_Transform;
@@ -44,9 +41,11 @@ out vec3 v_WorldPos;
 out vec3 v_Normal;
 out vec4 v_Tangent;
 out vec2 v_TexCoord;
-out vec4 v_LightSpacePos;
 out vec4 v_InstanceColor;
+out float v_ViewZ;
 out flat int v_InstanceEntityID;
+
+invariant gl_Position;
 
 void main()
 {
@@ -56,7 +55,6 @@ void main()
 
 	vec4 worldPos = model * vec4(a_Position, 1.0);
 	v_WorldPos = worldPos.xyz;
-	v_LightSpacePos = u_LightSpaceMatrix * worldPos;
 
 	mat3 normalMatrix = transpose(inverse(mat3(model)));
 	v_Normal = normalize(normalMatrix * a_Normal);
@@ -66,6 +64,8 @@ void main()
 
 	v_InstanceColor = (u_UseInstancing == 1) ? a_InstanceColor : vec4(1.0);
 	v_InstanceEntityID = (u_UseInstancing == 1) ? a_InstanceEntityID : -1;
+
+	v_ViewZ = (u_ViewMatrix * worldPos).z;
 
 	gl_Position = u_ViewProjection * worldPos;
 }
@@ -80,14 +80,29 @@ in vec3 v_WorldPos;
 in vec3 v_Normal;
 in vec4 v_Tangent;
 in vec2 v_TexCoord;
-in vec4 v_LightSpacePos;
 in vec4 v_InstanceColor;
+in float v_ViewZ;
 in flat int v_InstanceEntityID;
 
 layout(std140, binding = 1) uniform Camera3D
 {
 	mat4 u_ViewProjection;
+	mat4 u_ViewMatrix;
 	vec4 u_CameraPosition;
+	vec4 u_ClusterParams;
+	ivec4 u_ClusterGridInfo;
+};
+
+layout(std140, binding = 2) uniform Lights3D
+{
+	vec4 u_AmbientColorIntensity;
+	vec4 u_DirLightDirection;
+	vec4 u_DirLightColorIntensity;
+	mat4 u_LightSpaceMatrices[4];
+	vec4 u_CascadePlaneDistances;
+	vec4 u_CascadeBiasScales;
+	vec4 u_ShadowParams;
+	ivec4 u_LightCounts;
 };
 
 struct PointLightData
@@ -97,22 +112,27 @@ struct PointLightData
 	vec4 Params;
 };
 
-layout(std140, binding = 2) uniform Lights3D
+layout(std430, binding = 4) readonly buffer PointLightsSSBO
 {
-	vec4 u_AmbientColorIntensity;
-	vec4 u_DirLightDirection;
-	vec4 u_DirLightColorIntensity;
-	mat4 u_LightSpaceMatrix;
-	vec4 u_ShadowParams;
-	ivec4 u_LightCounts;
-	PointLightData u_PointLights[16];
+	PointLightData u_ClusterPointLights[];
+};
+
+layout(std430, binding = 5) readonly buffer ClusterLightGridSSBO
+{
+	uvec2 u_LightGrid[];
+};
+
+layout(std430, binding = 6) readonly buffer ClusterLightIndicesSSBO
+{
+	uint u_GlobalIndexCount;
+	uint u_LightIndices[];
 };
 
 uniform sampler2D u_AlbedoMap;
 uniform sampler2D u_NormalMap;
 uniform sampler2D u_EmissiveMap;
 uniform sampler2D u_MetallicRoughnessMap;
-uniform sampler2D u_ShadowMap;
+uniform sampler2DArray u_ShadowMap;
 uniform samplerCube u_IrradianceMap;
 uniform samplerCube u_PrefilterMap;
 uniform sampler2D u_BrdfLUT;
@@ -185,27 +205,85 @@ vec3 CalculatePBR(vec3 L, vec3 radiance, vec3 N, vec3 V, vec3 albedo, float meta
 	return (kD * albedo / PI + specular) * radiance * NdotL;
 }
 
-float CalculateShadow(vec4 lightSpacePos, vec3 N, vec3 L)
+float SampleShadowCascade(int layer, vec3 worldPos, vec3 N, vec3 L)
 {
+	vec4 lightSpacePos = u_LightSpaceMatrices[layer] * vec4(worldPos, 1.0);
 	vec3 projCoords = lightSpacePos.xyz / lightSpacePos.w;
 	projCoords = projCoords * 0.5 + 0.5;
 
-	if (projCoords.z > 1.0)
+	if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
 		return 0.0;
 
-	float bias = max(u_ShadowParams.y * (1.0 - dot(N, L)), 0.0005);
+	float biasScale = u_CascadeBiasScales[layer];
+	float bias = max(u_ShadowParams.y * biasScale * (1.0 - dot(N, L)), 0.00015 * biasScale);
 
 	float shadow = 0.0;
-	vec2 texelSize = 1.0 / textureSize(u_ShadowMap, 0);
+	vec2 texelSize = 1.0 / vec2(textureSize(u_ShadowMap, 0).xy);
 	for (int x = -1; x <= 1; ++x)
 	{
 		for (int y = -1; y <= 1; ++y)
 		{
-			float pcfDepth = texture(u_ShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+			float pcfDepth = texture(u_ShadowMap, vec3(projCoords.xy + vec2(x, y) * texelSize, float(layer))).r;
 			shadow += (projCoords.z - bias) > pcfDepth ? 1.0 : 0.0;
 		}
 	}
-	shadow /= 9.0;
+	return shadow / 9.0;
+}
+
+float CalculateShadow(vec3 worldPos, float viewZ, vec3 N, vec3 L)
+{
+	if (u_ClusterGridInfo.w == 1)
+	{
+		int layer = -1;
+		for (int i = 0; i < 4; ++i)
+		{
+			vec4 lp = u_LightSpaceMatrices[i] * vec4(worldPos, 1.0);
+			vec3 pc = (lp.xyz / lp.w) * 0.5 + 0.5;
+			if (pc.x >= 0.02 && pc.x <= 0.98 && pc.y >= 0.02 && pc.y <= 0.98 && pc.z <= 1.0)
+			{
+				layer = i;
+				break;
+			}
+		}
+		if (layer == -1)
+			return 0.0;
+		return SampleShadowCascade(layer, worldPos, N, L);
+	}
+
+	float depthValue = abs(viewZ);
+	int layer = 3;
+	if (depthValue < u_CascadePlaneDistances.x)
+		layer = 0;
+	else if (depthValue < u_CascadePlaneDistances.y)
+		layer = 1;
+	else if (depthValue < u_CascadePlaneDistances.z)
+		layer = 2;
+	else if (depthValue < u_CascadePlaneDistances.w)
+		layer = 3;
+	else
+		return 0.0;
+
+	float shadow = SampleShadowCascade(layer, worldPos, N, L);
+
+	float splitEnd = u_CascadePlaneDistances[layer];
+	float prevSplit = (layer == 0) ? 0.0 : u_CascadePlaneDistances[layer - 1];
+	float range = max(splitEnd - prevSplit, 0.001);
+	float blendStart = splitEnd - range * 0.12;
+
+	if (depthValue > blendStart)
+	{
+		float t = clamp((depthValue - blendStart) / (splitEnd - blendStart), 0.0, 1.0);
+		if (layer < 3)
+		{
+			float nextShadow = SampleShadowCascade(layer + 1, worldPos, N, L);
+			shadow = mix(shadow, nextShadow, t);
+		}
+		else
+		{
+			shadow = mix(shadow, 0.0, t);
+		}
+	}
+
 	return shadow;
 }
 
@@ -253,27 +331,61 @@ void main()
 	{
 		vec3 L = normalize(-u_DirLightDirection.xyz);
 		vec3 radiance = u_DirLightColorIntensity.rgb * u_DirLightColorIntensity.w;
-		float shadow = (u_ShadowParams.x > 0.5) ? CalculateShadow(v_LightSpacePos, N, L) : 0.0;
+		float shadow = (u_ShadowParams.x > 0.5) ? CalculateShadow(v_WorldPos, v_ViewZ, N, L) : 0.0;
 		Lo += (1.0 - shadow) * CalculatePBR(L, radiance, N, V, albedo, metallic, roughness, F0);
 	}
 
-	// 2. Point Lights 3D
-	int pointCount = min(u_LightCounts.x, 16);
-	for (int i = 0; i < pointCount; ++i)
+		// 2. Point Lights 3D (Clustered Forward+)
+	if (u_LightCounts.y == 1)
 	{
-		vec3 lightVec = u_PointLights[i].PositionRadius.xyz - v_WorldPos;
-		float distance = length(lightVec);
-		float radius = max(u_PointLights[i].PositionRadius.w, 0.001);
+		uint tileX = clamp(uint((gl_FragCoord.x / max(u_ClusterParams.z, 1.0)) * float(u_ClusterGridInfo.x)), 0u, uint(u_ClusterGridInfo.x - 1));
+		uint tileY = clamp(uint((gl_FragCoord.y / max(u_ClusterParams.w, 1.0)) * float(u_ClusterGridInfo.y)), 0u, uint(u_ClusterGridInfo.y - 1));
 
-		if (distance < radius)
+		uint tileZ = 0u;
+		if (u_ClusterGridInfo.w == 1)
 		{
-			vec3 L = lightVec / max(distance, 0.0001);
-			float falloff = max(u_PointLights[i].Params.x, 0.01);
-			float window = clamp(1.0 - pow(distance / radius, 4.0), 0.0, 1.0);
-			float attenuation = (window * window) / (1.0 + falloff * distance * distance);
+			float viewNearZ = u_ClusterParams.x;
+			float viewFarZ = u_ClusterParams.y;
+			float denom = (viewFarZ - viewNearZ);
+			float t = (abs(denom) > 0.0001) ? clamp((v_ViewZ - viewNearZ) / denom, 0.0, 0.99999) : 0.0;
+			tileZ = uint(t * float(u_ClusterGridInfo.z));
+		}
+		else
+		{
+			float zNear = max(0.001, -u_ClusterParams.x);
+			float zFar = max(zNear + 0.01, -u_ClusterParams.y);
+			float depth = clamp(-v_ViewZ, zNear, zFar * 0.99999);
+			float slice = log(depth / zNear) / log(zFar / zNear);
+			tileZ = clamp(uint(slice * float(u_ClusterGridInfo.z)), 0u, uint(u_ClusterGridInfo.z - 1));
+		}
 
-			vec3 radiance = u_PointLights[i].ColorIntensity.rgb * u_PointLights[i].ColorIntensity.w * attenuation;
-			Lo += CalculatePBR(L, radiance, N, V, albedo, metallic, roughness, F0);
+		uint clusterIndex = tileX
+			+ tileY * uint(u_ClusterGridInfo.x)
+			+ tileZ * uint(u_ClusterGridInfo.x) * uint(u_ClusterGridInfo.y);
+
+		uvec2 grid = u_LightGrid[clusterIndex];
+		uint offset = grid.x;
+		uint lightCount = grid.y;
+
+		for (uint i = 0u; i < lightCount; ++i)
+		{
+			uint lightIdx = u_LightIndices[offset + i];
+			PointLightData light = u_ClusterPointLights[lightIdx];
+
+			vec3 lightVec = light.PositionRadius.xyz - v_WorldPos;
+			float distance = length(lightVec);
+			float radius = max(light.PositionRadius.w, 0.001);
+
+			if (distance < radius)
+			{
+				vec3 L = lightVec / max(distance, 0.0001);
+				float falloff = max(light.Params.x, 0.01);
+				float window = clamp(1.0 - pow(distance / radius, 4.0), 0.0, 1.0);
+				float attenuation = (window * window) / (1.0 + falloff * distance * distance);
+
+				vec3 radiance = light.ColorIntensity.rgb * light.ColorIntensity.w * attenuation;
+				Lo += CalculatePBR(L, radiance, N, V, albedo, metallic, roughness, F0);
+			}
 		}
 	}
 

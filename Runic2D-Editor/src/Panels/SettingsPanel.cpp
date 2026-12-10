@@ -128,6 +128,7 @@ namespace Runic2D {
 			ImGui::Text("3D Indices: %d", stats3D.IndexCount);
 			ImGui::Text("3D Culled: %d", stats3D.CulledCount);
 			ImGui::Text("3D Shadow Culled: %d", stats3D.ShadowCulledCount);
+			ImGui::Text("3D Point Lights: %d", stats3D.PointLightCount);
 
 			ImGui::Separator();
 			ImGui::Text("Flush Reasons:");
@@ -313,6 +314,10 @@ namespace Runic2D {
 					bool instancing = render3DSys->IsInstancingEnabled();
 					if (ImGui::Checkbox("Enable GPU Instancing", &instancing))
 						render3DSys->SetInstancingEnabled(instancing);
+
+					bool depthPrepass = render3DSys->IsDepthPrepassEnabled();
+					if (ImGui::Checkbox("Enable Depth Pre-Pass", &depthPrepass))
+						render3DSys->SetDepthPrepassEnabled(depthPrepass);
 				}
 				if (auto debugSys = activeScene->GetSystem<DebugSystem>())
 				{

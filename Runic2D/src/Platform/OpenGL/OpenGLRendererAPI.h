@@ -43,6 +43,12 @@ namespace Runic2D
 
 		virtual void SetDepthTest(bool enable) override;
 
+		virtual void SetColorMask(bool enabled) override;
+
+		virtual void DispatchCompute(uint32_t numGroupsX, uint32_t numGroupsY, uint32_t numGroupsZ) override;
+
+		virtual void MemoryBarrier(MemoryBarrierType barrier) override;
+
 		virtual void ClearStencil() override;
 
 		virtual void BeginStencilWrite() override;

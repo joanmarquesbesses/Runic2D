@@ -1,10 +1,14 @@
 #pragma once
 
 #include "Runic2D/Core/Base/Core.h"
+
 #include "Runic2D/Renderer/FrameBuffer.h"
 #include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/StorageBuffer.h"
 
 #include <glm/glm.hpp>
+
+#include <vector>
 
 namespace Runic2D {
 
@@ -39,6 +43,8 @@ namespace Runic2D {
 		Ref<Texture2D> SkyboxHDRTexture = nullptr;
 	};
 
+	struct PointLight3DData;
+
 	class RUNIC_API SceneRenderer
 	{
 	public:
@@ -52,6 +58,7 @@ namespace Runic2D {
 		void EndScenePass();
 
 		void BeginShadowPass();
+		void BindShadowCascadeLayer(uint32_t layer);
 		void EndShadowPass();
 		void BindShadowMap(uint32_t slot = 4) const;
 		const Ref<FrameBuffer>& GetShadowMapFramebuffer() const { return m_ShadowMapFBO; }
@@ -68,6 +75,14 @@ namespace Runic2D {
 		void UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight);
 		void BindIBL(uint32_t irradianceSlot = 5, uint32_t prefilterSlot = 6, uint32_t brdfSlot = 7) const;
 		bool HasActiveIBL() const { return m_EnvironmentSettings.SkyMode != SkyboxMode::None && m_IrradianceMap && m_PrefilterMap; }
+
+		void UpdateClusters(const glm::mat4& viewMatrix, const glm::mat4& projMatrix, const std::vector<PointLight3DData>& pointLights);
+		void BindClusterBuffers() const;
+		float GetClusterViewNearZ() const { return m_ClusterViewNearZ; }
+		float GetClusterViewFarZ() const { return m_ClusterViewFarZ; }
+		bool IsClusterOrtho() const { return m_ClusterIsOrtho; }
+		uint32_t GetViewportWidth() const { return m_ViewportWidth; }
+		uint32_t GetViewportHeight() const { return m_ViewportHeight; }
 
 	private:
 		uint32_t m_ViewportWidth = 1280;
@@ -103,6 +118,19 @@ namespace Runic2D {
 			glm::vec3 DirLightColorIntensity{ 0.0f };
 		};
 		CachedIBLState m_IBLCache;
+
+		Ref<StorageBuffer> m_ClusterAABBBuffer;
+		Ref<StorageBuffer> m_PointLightsBuffer;
+		Ref<StorageBuffer> m_ClusterGridBuffer;
+		Ref<StorageBuffer> m_ClusterIndicesBuffer;
+
+		bool m_ClustersInitialized = false;
+		glm::mat4 m_CachedClusterProj{ 1.0f };
+		uint32_t m_CachedClusterWidth = 0;
+		uint32_t m_CachedClusterHeight = 0;
+		float m_ClusterViewNearZ = -0.1f;
+		float m_ClusterViewFarZ = -1000.0f;
+		bool m_ClusterIsOrtho = false;
 	};
 
 }

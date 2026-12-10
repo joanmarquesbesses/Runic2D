@@ -15,12 +15,13 @@ RenderSettings:
   SkyGroundColor: [0.18, 0.16, 0.14]
   SkyExposure: 1
   SkyboxHDRHandle: 0
+  IBLIntensity: 1
 Entities:
   - EntityID: 5756803294507670908
     TagComponent:
       Tag: lady_dimitrescu_resident_evil_t-pose_3d_model
     TransformComponent:
-      Translation: [-0.5846888, -0.22269487, -0.69789934]
+      Translation: [-11.555313, -2.596577, -27.205507]
       Rotation: [3.1415923, -1.4822044, -3.1415925]
       Scale: [3.150813, 3.1508296, 3.150813]
     RelationshipComponent:
@@ -38,7 +39,7 @@ Entities:
     TagComponent:
       Tag: Camera
     TransformComponent:
-      Translation: [0, 2.5970607, 12.9967575]
+      Translation: [4.6105413, 2.5970607, 3.6378458]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -58,7 +59,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [6.041623, 3.481476, 0]
+      Translation: [7.1684613, -2.9077733, -10.033987]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -72,16 +73,16 @@ Entities:
     TagComponent:
       Tag: 3d point light
     TransformComponent:
-      Translation: [-0.35647154, 2.798336, 2.4222894]
-      Rotation: [0, 0, -0.6509134]
+      Translation: [1.2981117, -1.9869044, -40.25702]
+      Rotation: [0, 0, 0]
       Scale: [0.9999999, 0.9999999, 1]
     RelationshipComponent:
       Parent: 0
     PointLight3DComponent:
-      Color: [0.4177215, 0.33010775, 0.010575237]
-      Intensity: 0
-      Radius: 71.1
-      Falloff: 1.1
+      Color: [0.30949277, 0.4177215, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
   - EntityID: 12423628553095357808
     TagComponent:
       Tag: dirlight
@@ -93,43 +94,43 @@ Entities:
       Parent: 0
     DirectionalLightComponent:
       Color: [1, 1, 1]
-      Intensity: 15.3
+      Intensity: 25.6
       CastShadows: true
-      ShadowDistance: 5
-      ShadowBias: 0.0342
+      ShadowDistance: 58
+      ShadowBias: 0.0111
   - EntityID: 16799221410901440201
     TagComponent:
       Tag: Empty Entity
     TransformComponent:
-      Translation: [1.1290148, -4.544429, 0.62223125]
+      Translation: [1.2860584, -4.5445204, -32.426804]
       Rotation: [0, 0, 0]
-      Scale: [11.4878, 0.55679196, 11.4878]
+      Scale: [83.98344, 0.70388097, 75.1396]
     RelationshipComponent:
       Parent: 0
     MeshComponent:
       Type: 0
       MeshHandle: 0
-      Color: [1, 1, 1, 1]
+      Color: [0.08235294, 0.08235294, 0.08235294, 1]
       Visible: true
-  - EntityID: 2102667489694833796
+  - EntityID: 2074098430666903863
     TagComponent:
-      Tag: Empty Entity
+      Tag: 3d point light
     TransformComponent:
-      Translation: [0, -1.9696258, 0.547745]
+      Translation: [1.2981117, -1.9869044, -28.111067]
       Rotation: [0, 0, 0]
-      Scale: [8.09, 0.43518502, 8.09]
+      Scale: [0.9999999, 0.9999999, 1]
     RelationshipComponent:
       Parent: 0
-    MeshComponent:
-      Type: 0
-      MeshHandle: 0
-      Color: [1, 1, 1, 1]
-      Visible: true
+    PointLight3DComponent:
+      Color: [0.30949277, 0.4177215, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
   - EntityID: 4218473721456569310
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-5.9604645e-08, -0.7308548, 2.9213328]
+      Translation: [6.221956, 0.3410366, -16.841095]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -143,7 +144,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-5.7869925, 0.13960475, 0]
+      Translation: [-5.7869925, -3.628257, 1.0434914]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -157,7 +158,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [6.200085, 0.13960475, 0]
+      Translation: [7.826155, -3.4388685, -1.5685978]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -171,7 +172,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [6.200085, -2.5974238, 0]
+      Translation: [17.737318, -2.5974238, -0.90844154]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -185,7 +186,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-0.17942542, -2.5974238, 0]
+      Translation: [17.379961, -2.5974212, -19.68282]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -199,7 +200,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-6.1038485, -2.5974238, 0]
+      Translation: [-5.1805005, -3.3095548, -21.866264]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -213,7 +214,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-6.1038485, 3.481476, 0]
+      Translation: [-5.432064, -3.7477334, -10.157385]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -227,7 +228,7 @@ Entities:
     TagComponent:
       Tag: DamagedHelmet
     TransformComponent:
-      Translation: [-0.19049412, 3.481476, 0]
+      Translation: [-17.485157, -3.3864021, -0.27075768]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -237,3 +238,340 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+  - EntityID: 5146492795584970640
+    TagComponent:
+      Tag: Cube
+    TransformComponent:
+      Translation: [-5.2549734, 3.7252903e-08, -14.978138]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 11012278361049069596
+    TagComponent:
+      Tag: Cube alpha
+    TransformComponent:
+      Translation: [14.334286, -2.9930263, -34.057846]
+      Rotation: [0, 0, 0]
+      Scale: [1.41, 1.41, 1.41]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 0.38431373]
+      Visible: true
+  - EntityID: 3490305894238125353
+    TagComponent:
+      Tag: Cube
+    TransformComponent:
+      Translation: [-5.254863, 0, -13.503721]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 2867773730208730422
+    TagComponent:
+      Tag: ice_cube
+    TransformComponent:
+      Translation: [-6.6613665, -7.1631945e-09, -9.472813]
+      Rotation: [0, 0, 0]
+      Scale: [0.0072000143, 0.0072000143, 0.0072000143]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 1
+      MeshHandle: 16041324035274007610
+      Color: [1, 1, 1, 0.6156863]
+      Visible: true
+  - EntityID: 7988104159552498887
+    TagComponent:
+      Tag: Empty Entity
+    TransformComponent:
+      Translation: [-3.0695643, 0, -11.5889225]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    SpriteRendererComponent:
+      Color: [1, 1, 1, 1]
+      TilingFactor: 1
+      FlipX: false
+      FlipY: false
+      Emission: 1
+  - EntityID: 10516603333767228292
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-11.352457, -2.90599, -58.52095]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.010575237, 0.010575237]
+      Intensity: 77.5
+      Radius: 6.3
+      Falloff: 0.1
+  - EntityID: 680296202897241015
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [1.2708411, -1.9869044, -60.59773]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.33010775, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 14173011851861624618
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-10.614704, -1.9869044, -17.90493]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.010575237, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 2788143086689117635
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [24.50308, -1.9869044, -38.57695]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.010575237, 0.37133777, 0.4177215]
+      Intensity: 100
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 2935511128662964556
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [13.329723, -0.71648026, -27.290741]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.031190252, 0.010575237, 0.4177215]
+      Intensity: 99.5
+      Radius: 9.5
+      Falloff: 0.1
+  - EntityID: 2405154227055610646
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [13.329723, -1.9869044, -49.969616]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.031190252, 0.010575237, 0.4177215]
+      Intensity: 59.4
+      Radius: 8.1
+      Falloff: 0.1
+  - EntityID: 7034144039428033910
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-11.352457, -1.9869044, -49.200478]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.010575237, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 1832375789472865456
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [14.470958, -1.9869044, -62.460167]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.020882644, 0.010575237, 0.4177215]
+      Intensity: 100
+      Radius: 8.9
+      Falloff: 0.1
+  - EntityID: 11858033204144166891
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [24.629793, -1.9869044, -17.90493]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.010575237, 0.37133777, 0.4177215]
+      Intensity: 100
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 4352364182083470422
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [24.50308, -1.9869044, -52.21732]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.010575237, 0.37133777, 0.4177215]
+      Intensity: 100
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 7726438463018771762
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [24.50308, -1.9869044, -64.535645]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.010575237, 0.37133777, 0.4177215]
+      Intensity: 100
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 8687461890147566889
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-11.352457, -1.9869044, -38.74523]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.010575237, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 3329168685951621522
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [13.329723, -1.9869044, -38.74523]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.031190252, 0.010575237, 0.4177215]
+      Intensity: 59.4
+      Radius: 8.1
+      Falloff: 0.1
+  - EntityID: 16141473477276821135
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [1.2708411, -1.9869044, -17.90493]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.33010775, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 5445621799218465555
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [1.2708411, -1.9869044, -50.808]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.33010775, 0.010575237]
+      Intensity: 56.9
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 3078460122534473664
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [-11.352457, -2.90599, -28.111067]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.4177215, 0.010575237, 0.010575237]
+      Intensity: 77.5
+      Radius: 6.3
+      Falloff: 0.1
+  - EntityID: 3997373631285088001
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [24.50308, -1.9869044, -27.775957]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.010575237, 0.37133777, 0.4177215]
+      Intensity: 100
+      Radius: 6.7
+      Falloff: 0.1
+  - EntityID: 2632730684063078919
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [14.470958, -1.9869044, -17.90493]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.020882644, 0.010575237, 0.4177215]
+      Intensity: 100
+      Radius: 8.9
+      Falloff: 0.1
+  - EntityID: 16385432460582536458
+    TagComponent:
+      Tag: 3d point light
+    TransformComponent:
+      Translation: [14.470958, -1.9869044, -62.460167]
+      Rotation: [0, 0, 0]
+      Scale: [0.9999999, 0.9999999, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Color: [0.020882644, 0.010575237, 0.4177215]
+      Intensity: 100
+      Radius: 8.9
+      Falloff: 0.1

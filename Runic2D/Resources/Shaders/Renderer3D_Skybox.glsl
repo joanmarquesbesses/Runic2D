@@ -22,22 +22,16 @@ layout(location = 1) out int o_EntityID;
 
 in vec3 v_LocalPos;
 
-struct PointLightData
-{
-	vec4 PositionRadius;
-	vec4 ColorIntensity;
-	vec4 Params;
-};
-
 layout(std140, binding = 2) uniform Lights3D
 {
 	vec4 u_AmbientColorIntensity;
 	vec4 u_DirLightDirection;
 	vec4 u_DirLightColorIntensity;
-	mat4 u_LightSpaceMatrix;
+	mat4 u_LightSpaceMatrices[4];
+	vec4 u_CascadePlaneDistances;
+	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
-	PointLightData u_PointLights[16];
 };
 
 uniform int u_SkyboxMode; // 1 = Procedural, 2 = Equirectangular HDR

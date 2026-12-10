@@ -25,9 +25,12 @@ namespace Runic2D {
 	{
 		Ref<VertexArray> CubeVertexArray;
 		Ref<Shader> BasicShader;
+		
 		Ref<Shader> ShadowShader;
+		
 		Ref<Texture2D> WhiteTexture;
 		Ref<Material> DefaultMaterial;
+		
 		Ref<Shader> SkyboxShader;
 		Ref<VertexArray> FullscreenQuadVAO;
 		Ref<Shader> IBLSkyToCubeShader;
@@ -38,10 +41,18 @@ namespace Runic2D {
 		Ref<Texture2D> BrdfLUT;
 		Ref<TextureCube> FallbackCubemap;
 
+		Ref<Shader> DepthPrepassShader;
+
+		Ref<Shader> ClusterBuildGridShader;
+		Ref<Shader> ClusterCullLightsShader;
+
 		struct CameraData
 		{
 			glm::mat4 ViewProjection;
+			glm::mat4 ViewMatrix;
 			glm::vec4 CameraPosition;
+			glm::vec4 ClusterParams;    // x = viewNearZ, y = viewFarZ, z = width, w = height
+			glm::ivec4 ClusterGridInfo; // xyz = gridSize, w = isOrtho
 		};
 		CameraData CameraBuffer;
 		Ref<UniformBuffer> CameraUniformBuffer;
@@ -51,10 +62,11 @@ namespace Runic2D {
 			glm::vec4 AmbientColorIntensity;
 			glm::vec4 DirLightDirection;
 			glm::vec4 DirLightColorIntensity;
-			glm::mat4 LightSpaceMatrix;
+			glm::mat4 LightSpaceMatrices[SHADOW_CASCADE_COUNT];
+			glm::vec4 CascadePlaneDistances;
+			glm::vec4 CascadeBiasScales;
 			glm::vec4 ShadowParams;
-			glm::ivec4 Counts; // x = PointLightCount
-			PointLight3DData PointLights[MAX_POINT_LIGHTS_3D];
+			glm::ivec4 Counts; // x = PointLightCount, y = ClusteredEnabled
 		};
 		LightsUBOData LightsBuffer;
 		Ref<UniformBuffer> LightsUniformBuffer;
@@ -170,6 +182,11 @@ namespace Runic2D {
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
+		s_Data.DepthPrepassShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_DepthPrepass.glsl");
+
+		s_Data.ClusterBuildGridShader = ResourceManager::Get<Shader>("Resources/Shaders/Cluster_BuildGrid.glsl");
+		s_Data.ClusterCullLightsShader = ResourceManager::Get<Shader>("Resources/Shaders/Cluster_CullLights.glsl");
+
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
 		s_Data.SkyboxShader->Bind();
 		s_Data.SkyboxShader->SetInt("u_EquirectangularMap", 0);
@@ -277,37 +294,58 @@ namespace Runic2D {
 		s_Data.IBLCaptureFBO = nullptr;
 		s_Data.BrdfLUT = nullptr;
 		s_Data.FallbackCubemap = nullptr;
+		s_Data.DepthPrepassShader = nullptr;
+		s_Data.ClusterBuildGridShader = nullptr;
+		s_Data.ClusterCullLightsShader = nullptr;
 	}
 
 	void Renderer3D::BeginScene(const Camera& camera, const glm::mat4& transform, const SceneLightingData& lighting)
 	{
-		glm::mat4 viewProj = camera.GetProjection() * glm::inverse(transform);
+		glm::mat4 viewMatrix = glm::inverse(transform);
+		glm::mat4 viewProj = camera.GetProjection() * viewMatrix;
 		glm::vec3 camPos = glm::vec3(transform[3]);
-		BeginScene(viewProj, camPos, lighting);
+		BeginScene(viewProj, viewMatrix, camPos, lighting, glm::vec4(-0.1f, -1000.0f, 1280.0f, 720.0f), false);
 	}
 
 	void Renderer3D::BeginScene(const EditorCamera& camera, const SceneLightingData& lighting)
 	{
-		BeginScene(camera.GetViewProjection(), camera.GetPosition(), lighting);
+		BeginScene(
+			camera.GetViewProjection(),
+			camera.GetViewMatrix(),
+			camera.GetPosition(),
+			lighting,
+			glm::vec4(-0.1f, -1000.0f, 1280.0f, 720.0f),
+			camera.GetProjectionType() == EditorCamera::ProjectionType::Orthographic
+		);
 	}
 
 	void Renderer3D::BeginScene(const glm::mat4& viewProj, const glm::vec3& cameraPos, const SceneLightingData& lighting)
 	{
+		BeginScene(viewProj, glm::mat4(1.0f), cameraPos, lighting, glm::vec4(-0.1f, -1000.0f, 1280.0f, 720.0f), false);
+	}
+
+	void Renderer3D::BeginScene(const glm::mat4& viewProj, const glm::mat4& viewMatrix, const glm::vec3& cameraPos, const SceneLightingData& lighting,
+		const glm::vec4& clusterParams, bool isOrtho)
+	{
 		R2D_PROFILE_SCOPE("Renderer3D: BeginScene");
 
 		s_Data.CameraBuffer.ViewProjection = viewProj;
+		s_Data.CameraBuffer.ViewMatrix = viewMatrix;
 		s_Data.CameraBuffer.CameraPosition = glm::vec4(cameraPos, 1.0f);
+		s_Data.CameraBuffer.ClusterParams = clusterParams;
+		s_Data.CameraBuffer.ClusterGridInfo = glm::ivec4((int)CLUSTER_GRID_X, (int)CLUSTER_GRID_Y, (int)CLUSTER_GRID_Z, isOrtho ? 1 : 0);
 		s_Data.CameraUniformBuffer->SetData(&s_Data.CameraBuffer, sizeof(Renderer3DData::CameraData));
 
 		s_Data.LightsBuffer.AmbientColorIntensity = lighting.AmbientColorIntensity;
 		s_Data.LightsBuffer.DirLightDirection = lighting.DirLightDirection;
 		s_Data.LightsBuffer.DirLightColorIntensity = lighting.DirLightColorIntensity;
-		s_Data.LightsBuffer.LightSpaceMatrix = lighting.LightSpaceMatrix;
+		for (uint32_t i = 0; i < SHADOW_CASCADE_COUNT; ++i)
+			s_Data.LightsBuffer.LightSpaceMatrices[i] = lighting.LightSpaceMatrices[i];
+		s_Data.LightsBuffer.CascadePlaneDistances = lighting.CascadePlaneDistances;
+		s_Data.LightsBuffer.CascadeBiasScales = lighting.CascadeBiasScales;
 		s_Data.LightsBuffer.ShadowParams = lighting.ShadowParams;
-		int count = std::min(lighting.PointLightCount, (int)MAX_POINT_LIGHTS_3D);
-		s_Data.LightsBuffer.Counts = glm::ivec4(count, 0, 0, 0);
-		for (int i = 0; i < count; ++i)
-			s_Data.LightsBuffer.PointLights[i] = lighting.PointLights[i];
+		s_Data.LightsBuffer.Counts = glm::ivec4(lighting.PointLightCount, lighting.ClusteredEnabled ? 1 : 0, 0, 0);
+		s_Data.Stats.PointLightCount = (uint32_t)lighting.PointLightCount;
 
 		s_Data.LightsUniformBuffer->SetData(&s_Data.LightsBuffer, sizeof(Renderer3DData::LightsUBOData));
 	}
@@ -316,12 +354,23 @@ namespace Runic2D {
 	{
 	}
 
-	void Renderer3D::BeginShadowPass(const glm::mat4& lightSpaceMatrix)
+	void Renderer3D::BeginShadowPass()
 	{
 		R2D_PROFILE_SCOPE("Renderer3D: BeginShadowPass");
+		if (s_Data.ShadowShader)
+			s_Data.ShadowShader->Bind();
+	}
 
-		s_Data.ShadowShader->Bind();
-		s_Data.ShadowShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
+	void Renderer3D::BeginShadowPass(const glm::mat4& lightSpaceMatrix)
+	{
+		BeginShadowPass();
+		SetShadowCascadeMatrix(lightSpaceMatrix);
+	}
+
+	void Renderer3D::SetShadowCascadeMatrix(const glm::mat4& lightSpaceMatrix)
+	{
+		if (s_Data.ShadowShader)
+			s_Data.ShadowShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
 	}
 
 	void Renderer3D::EndShadowPass()
@@ -414,6 +463,68 @@ namespace Runic2D {
 
 			DrawSubmesh(submesh.VAO, transform * submesh.LocalTransform, mat, tintColor, entityID, submesh.VertexCount);
 		}
+	}
+
+	static void SubmitInstancedShaderBatch(
+		const Ref<Shader>& shader,
+		const Ref<VertexArray>& vertexArray,
+		const Ref<VertexBuffer>& instanceBuffer,
+		uint32_t maxInstancesPerBatch,
+		const std::vector<InstanceData>& instances,
+		bool twoSided)
+	{
+		if (!shader || !vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
+			return;
+
+		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
+		shader->SetInt("u_UseInstancing", 1);
+
+		size_t total = instances.size();
+		size_t offset = 0;
+
+		while (offset < total)
+		{
+			uint32_t batchCount = (uint32_t)std::min<size_t>(maxInstancesPerBatch, total - offset);
+			instanceBuffer->SetData(instances.data() + offset, batchCount * sizeof(InstanceData));
+			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
+			offset += batchCount;
+		}
+
+		shader->SetInt("u_UseInstancing", 0);
+	}
+
+	void Renderer3D::BeginDepthPrepass()
+	{
+		R2D_PROFILE_SCOPE("Renderer3D: BeginDepthPrepass");
+		if (s_Data.DepthPrepassShader)
+			s_Data.DepthPrepassShader->Bind();
+	}
+
+	void Renderer3D::EndDepthPrepass()
+	{
+	}
+
+	void Renderer3D::DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided)
+	{
+		if (!s_Data.DepthPrepassShader || !vertexArray || !vertexArray->GetIndexBuffer())
+			return;
+
+		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
+		s_Data.DepthPrepassShader->SetMat4("u_Transform", transform);
+		s_Data.DepthPrepassShader->SetInt("u_UseInstancing", 0);
+		RenderCommand::DrawIndexed(vertexArray);
+	}
+
+	void Renderer3D::DrawDepthSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided)
+	{
+		SubmitInstancedShaderBatch(
+			s_Data.DepthPrepassShader,
+			vertexArray,
+			s_Data.InstanceVertexBuffer,
+			Renderer3DData::MaxInstancesPerBatch,
+			instances,
+			twoSided
+		);
 	}
 
 	void Renderer3D::DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env)
@@ -635,6 +746,40 @@ namespace Runic2D {
 
 		RenderCommand::SetDepthMask(true);
 		RenderCommand::SetDepthTest(true);
+	}
+
+	void Renderer3D::BuildClusterGrid(const glm::mat4& inverseProjection, float viewNearZ, float viewFarZ, bool isOrtho)
+	{
+		if (!s_Data.ClusterBuildGridShader)
+			return;
+
+		s_Data.ClusterBuildGridShader->Bind();
+		s_Data.ClusterBuildGridShader->SetMat4("u_InverseProjection", inverseProjection);
+		s_Data.ClusterBuildGridShader->SetFloat("u_ViewNearZ", viewNearZ);
+		s_Data.ClusterBuildGridShader->SetFloat("u_ViewFarZ", viewFarZ);
+		s_Data.ClusterBuildGridShader->SetInt("u_IsOrtho", isOrtho ? 1 : 0);
+		s_Data.ClusterBuildGridShader->SetInt("u_GridSizeX", (int)CLUSTER_GRID_X);
+		s_Data.ClusterBuildGridShader->SetInt("u_GridSizeY", (int)CLUSTER_GRID_Y);
+		s_Data.ClusterBuildGridShader->SetInt("u_GridSizeZ", (int)CLUSTER_GRID_Z);
+
+		RenderCommand::DispatchCompute(CLUSTER_GRID_X, CLUSTER_GRID_Y, CLUSTER_GRID_Z);
+		RenderCommand::MemoryBarrier(MemoryBarrierType::ShaderStorage);
+	}
+
+	void Renderer3D::CullClusterLights(const glm::mat4& viewMatrix, uint32_t pointLightCount)
+	{
+		if (!s_Data.ClusterCullLightsShader)
+			return;
+
+		s_Data.ClusterCullLightsShader->Bind();
+		s_Data.ClusterCullLightsShader->SetMat4("u_ViewMatrix", viewMatrix);
+		s_Data.ClusterCullLightsShader->SetInt("u_PointLightCount", (int)pointLightCount);
+		s_Data.ClusterCullLightsShader->SetInt("u_ClusterCount", (int)CLUSTER_COUNT);
+		s_Data.ClusterCullLightsShader->SetInt("u_MaxTotalIndices", (int)(CLUSTER_COUNT * MAX_LIGHTS_PER_CLUSTER));
+
+		uint32_t groups = (CLUSTER_COUNT + 63) / 64;
+		RenderCommand::DispatchCompute(groups, 1, 1);
+		RenderCommand::MemoryBarrier(MemoryBarrierType::ShaderStorage);
 	}
 
 	const Ref<Texture2D>& Renderer3D::GetBrdfLUT()

@@ -170,6 +170,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Platform\OpenGL\OpenGLFrameBuffer.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLRendererAPI.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLShader.h" />
+    <ClInclude Include="src\Platform\OpenGL\OpenGLStorageBuffer.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLTexture.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLUniformBuffer.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLVertexArray.h" />
@@ -233,6 +234,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClInclude Include="src\Runic2D\Renderer\RendererAPI.h" />
     <ClInclude Include="src\Runic2D\Renderer\SceneRenderer.h" />
     <ClInclude Include="src\Runic2D\Renderer\Shader.h" />
+    <ClInclude Include="src\Runic2D\Renderer\StorageBuffer.h" />
     <ClInclude Include="src\Runic2D\Renderer\SubTexture2D.h" />
     <ClInclude Include="src\Runic2D\Renderer\Texture.h" />
     <ClInclude Include="src\Runic2D\Renderer\TiledMapAsset.h" />
@@ -704,6 +706,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Platform\OpenGL\OpenGLFrameBuffer.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLRendererAPI.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLShader.cpp" />
+    <ClCompile Include="src\Platform\OpenGL\OpenGLStorageBuffer.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLTexture.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLUniformBuffer.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLVertexArray.cpp" />
@@ -748,6 +751,7 @@ IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\b
     <ClCompile Include="src\Runic2D\Renderer\RendererAPI.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\SceneRenderer.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Shader.cpp" />
+    <ClCompile Include="src\Runic2D\Renderer\StorageBuffer.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\SubTexture2D.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\Texture.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\TiledMapAsset.cpp" />
