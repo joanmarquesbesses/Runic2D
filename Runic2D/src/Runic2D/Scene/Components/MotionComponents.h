@@ -104,4 +104,37 @@ namespace Runic2D {
 		glm::vec2 direction{ 0.0f };
 		bool AutoFlipVisuals = true;
 	};
+
+	struct RUNIC_API Animator3DComponent
+	{
+		int ClipIndex = 0;
+		std::string ClipName = "";
+		float CurrentTime = 0.0f;
+		float Speed = 1.0f;
+		bool Playing = true;
+		bool Loop = true;
+
+		// Matrius finals d'ossos calculades cada frame per Animation3DSystem
+		std::vector<glm::mat4> BoneMatrices;
+
+		Animator3DComponent() = default;
+		Animator3DComponent(const Animator3DComponent&) = default;
+
+		void Play(int clipIdx, bool resetTime = true)
+		{
+			if (ClipIndex != clipIdx || resetTime)
+				CurrentTime = 0.0f;
+			ClipIndex = clipIdx;
+			ClipName.clear();
+			Playing = true;
+		}
+
+		void Play(const std::string& clipName, bool resetTime = true)
+		{
+			if (ClipName != clipName || resetTime)
+				CurrentTime = 0.0f;
+			ClipName = clipName;
+			Playing = true;
+		}
+	};
 }

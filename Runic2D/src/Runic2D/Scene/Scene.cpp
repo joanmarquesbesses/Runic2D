@@ -14,6 +14,7 @@
 #include "Runic2D/Systems/Render/ParticleSystem.h"
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Motion/Animation2DSystem.h"
+#include "Runic2D/Systems/Motion/Animation3DSystem.h"
 #include "Runic2D/Systems/Motion/TweenSystem.h"
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Audio/AudioSystem.h"
@@ -70,6 +71,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<UISystem>(), { SystemPhase::Logic, SystemPhase::Render });
 		// 2D Animation
 		AddSystem(CreateRef<Animation2DSystem>(), { SystemPhase::PostUpdate });
+		// 3D Animation
+		AddSystem(CreateRef<Animation3DSystem>(), { SystemPhase::PostUpdate });
 		// Tween System
 		AddSystem(CreateRef<TweenSystem>(), { SystemPhase::PostUpdate });
 		// Debug System
@@ -174,6 +177,7 @@ namespace Runic2D {
 		CopyComponent<DirectionalLightComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<PointLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<ParticleEmitter3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<Animator3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -379,6 +383,10 @@ namespace Runic2D {
 		auto animation2DSystem = GetSystem<Animation2DSystem>();
 		if (animation2DSystem) {
 			animation2DSystem->OnUpdate(ts, this);
+		}
+
+		if (auto animation3DSystem = GetSystem<Animation3DSystem>()) {
+			animation3DSystem->OnUpdate(ts, this);
 		}
 
 		auto particle3DSystem = GetSystem<Particle3DSystem>();
@@ -606,6 +614,7 @@ namespace Runic2D {
 		CopyComponentIfExists<DirectionalLightComponent>(dst, src);
 		CopyComponentIfExists<PointLight3DComponent>(dst, src);
 		CopyComponentIfExists<ParticleEmitter3DComponent>(dst, src);
+		CopyComponentIfExists<Animator3DComponent>(dst, src);
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()

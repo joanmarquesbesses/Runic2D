@@ -6,6 +6,7 @@
 #include "Runic2D/Scene/Components/CoreComponents.h"
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Scene/Components/UIComponents.h"
+#include "Runic2D/Scene/Components/MotionComponents.h"
 
 #include "Runic2D/Core/Threading/JobSystem.h"
 
@@ -203,6 +204,7 @@ namespace Runic2D {
 
 		Renderer3D::BeginScene(viewProj, viewMatrix, cameraPos, lighting, clusterParams, isOrtho);
 
+		PrepareBoneMatrices(scene);
 		m_RenderCandidates.clear();
 		m_LoadingPlaceholders.clear();
 
@@ -222,7 +224,7 @@ namespace Runic2D {
 				switch (mesh.Type)
 				{
 				case MeshComponent::PrimitiveType::Cube:
-					m_RenderCandidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds });
+					m_RenderCandidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds, -1 });
 					break;
 
 				case MeshComponent::PrimitiveType::Model:
@@ -235,9 +237,12 @@ namespace Runic2D {
 						{
 							const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
 							const auto& materials = mesh.MeshAsset->GetMaterials();
+							int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
 							for (const auto& sub : submeshes)
 							{
 								Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
+								int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
+								AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
 								m_RenderCandidates.push_back(
 									{
 										sub.VAO,
@@ -246,7 +251,8 @@ namespace Runic2D {
 										mesh.Color,
 										id,
 										sub.VertexCount,
-										sub.BoundingBox
+										bounds,
+										subBoneOffset
 									}
 								);
 							}
@@ -306,7 +312,7 @@ namespace Runic2D {
 						if (GetMaterialDepthMode(item.Mat, item.Color) != MaterialDepthMode::Opaque)
 							break;
 						bool twoSided = item.Mat ? item.Mat->TwoSided : false;
-						Renderer3D::DrawDepthSubmesh(item.VAO, item.WorldTransform, twoSided);
+						Renderer3D::DrawDepthSubmesh(item.VAO, item.WorldTransform, twoSided, item.BoneOffset);
 					}
 				}
 				else
@@ -320,7 +326,8 @@ namespace Runic2D {
 						while (j < m_VisibleRenderItems.size()
 							&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == MaterialDepthMode::Opaque
 							&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
-							&& ((m_VisibleRenderItems[j].Mat ? m_VisibleRenderItems[j].Mat->TwoSided : false) == twoSidedI))
+							&& ((m_VisibleRenderItems[j].Mat ? m_VisibleRenderItems[j].Mat->TwoSided : false) == twoSidedI)
+							&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
 						{
 							++j;
 						}
@@ -328,7 +335,7 @@ namespace Runic2D {
 						size_t runCount = j - i;
 						if (runCount == 1)
 						{
-							Renderer3D::DrawDepthSubmesh(m_VisibleRenderItems[i].VAO, m_VisibleRenderItems[i].WorldTransform, twoSidedI);
+							Renderer3D::DrawDepthSubmesh(m_VisibleRenderItems[i].VAO, m_VisibleRenderItems[i].WorldTransform, twoSidedI, m_VisibleRenderItems[i].BoneOffset);
 						}
 						else
 						{
@@ -379,7 +386,7 @@ namespace Runic2D {
 				for (const auto& item : m_VisibleRenderItems)
 				{
 					applyDepthStateForMode(GetMaterialDepthMode(item.Mat, item.Color));
-					Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount);
+					Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
 				}
 			}
 			else
@@ -392,7 +399,8 @@ namespace Runic2D {
 					while (j < m_VisibleRenderItems.size()
 						&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == modeI
 						&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
-						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get())
+						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get()
+						&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
 					{
 						++j;
 					}
@@ -403,7 +411,7 @@ namespace Runic2D {
 					if (runCount == 1)
 					{
 						const auto& item = m_VisibleRenderItems[i];
-						Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount);
+						Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
 					}
 					else
 					{
@@ -455,9 +463,88 @@ namespace Runic2D {
 		m_PointLights.clear();
 		m_VisibleRenderItems.clear();
 		m_LoadingPlaceholders.clear();
+		m_FrameBoneMatrices.clear(); 
+		m_EntityBoneOffsets.clear();
+		m_MeshBindPoseOffsets.clear();
 
 		// Restaurem CullMode::None per no trencar textos ni sprites/ombres 2D
 		RenderCommand::SetCullMode(CullMode::None);
+	}
+
+	void Render3DSystem::PrepareBoneMatrices(Scene* scene)
+	{
+		m_FrameBoneMatrices.clear();
+		m_EntityBoneOffsets.clear();
+		m_MeshBindPoseOffsets.clear();
+
+		auto& registry = scene->GetEntityRegistry();
+
+		// 1. Entitats amb Animator3DComponent actiu
+		auto animView = registry.view<MeshComponent, Animator3DComponent>();
+		animView.each([&](auto entityID, auto& mesh, auto& anim)
+			{
+				if (anim.BoneMatrices.empty())
+					return;
+
+				size_t boneCount = std::min<size_t>(anim.BoneMatrices.size(), MAX_BONES_3D);
+				if (m_FrameBoneMatrices.size() + boneCount > MAX_TOTAL_BONE_MATRICES)
+					return;
+
+				int offset = (int)m_FrameBoneMatrices.size();
+				m_FrameBoneMatrices.insert(
+					m_FrameBoneMatrices.end(),
+					anim.BoneMatrices.begin(),
+					anim.BoneMatrices.begin() + boneCount
+				);
+				m_EntityBoneOffsets[(uint32_t)entityID] = offset;
+			});
+
+		// 2. Models amb esquelet però sense Animator3DComponent (Bind Pose compartida per Mesh)
+		auto meshOnlyView = registry.view<MeshComponent>(entt::exclude<Animator3DComponent>);
+		meshOnlyView.each([&](auto entityID, auto& mesh)
+			{
+				if (!mesh.Visible || mesh.Type != MeshComponent::PrimitiveType::Model)
+					return;
+
+				if (!mesh.MeshAsset && mesh.MeshHandle != 0)
+					mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
+
+				if (!mesh.MeshAsset || !mesh.MeshAsset->IsLoaded() || !mesh.MeshAsset->HasSkeleton())
+					return;
+
+				const Mesh* meshPtr = mesh.MeshAsset.get();
+				auto it = m_MeshBindPoseOffsets.find(meshPtr);
+				if (it != m_MeshBindPoseOffsets.end())
+				{
+					m_EntityBoneOffsets[(uint32_t)entityID] = it->second;
+					return;
+				}
+
+				const auto& bindPose = meshPtr->GetSkeleton().BindPoseMatrices;
+				if (bindPose.empty())
+					return;
+
+				size_t boneCount = std::min<size_t>(bindPose.size(), MAX_BONES_3D);
+				if (m_FrameBoneMatrices.size() + boneCount > MAX_TOTAL_BONE_MATRICES)
+					return;
+
+				int offset = (int)m_FrameBoneMatrices.size();
+				m_FrameBoneMatrices.insert(
+					m_FrameBoneMatrices.end(),
+					bindPose.begin(),
+					bindPose.begin() + boneCount
+				);
+				m_MeshBindPoseOffsets[meshPtr] = offset;
+				m_EntityBoneOffsets[(uint32_t)entityID] = offset;
+			});
+
+		Renderer3D::UploadBoneMatrices(m_FrameBoneMatrices);
+	}
+
+	int Render3DSystem::GetEntityBoneOffset(uint32_t entityID) const
+	{
+		auto it = m_EntityBoneOffsets.find(entityID);
+		return (it != m_EntityBoneOffsets.end()) ? it->second : -1;
 	}
 
 	void Render3DSystem::OnRenderShadowPass(Scene* scene)
@@ -637,6 +724,7 @@ namespace Runic2D {
 			}
 		}
 
+		PrepareBoneMatrices(scene);
 		// Recollim candidats un sol cop per a totes les cascades
 		m_ShadowCandidates.clear();
 		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
@@ -654,7 +742,7 @@ namespace Runic2D {
 				switch (mesh.Type)
 				{
 				case MeshComponent::PrimitiveType::Cube:
-					m_ShadowCandidates.push_back({ cubeVAO, worldTransform, false, s_CubeBounds });
+					m_ShadowCandidates.push_back({ cubeVAO, worldTransform, false, s_CubeBounds, -1 });
 					break;
 
 				case MeshComponent::PrimitiveType::Model:
@@ -665,10 +753,13 @@ namespace Runic2D {
 					{
 						const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
 						const auto& materials = mesh.MeshAsset->GetMaterials();
+						int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
 						for (const auto& sub : submeshes)
 						{
 							Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
-							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * sub.LocalTransform, mat ? mat->TwoSided : false, sub.BoundingBox });
+							int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
+							AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
+							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * sub.LocalTransform, mat ? mat->TwoSided : false, bounds, subBoneOffset });
 						}
 					}
 					break;
@@ -708,15 +799,10 @@ namespace Runic2D {
 			{
 				for (const auto& item : m_VisibleShadowItems)
 				{
-					RenderCommand::SetCullMode(item.TwoSided ? CullMode::None : CullMode::Back);
 					if (item.VAO == cubeVAO)
 						Renderer3D::DrawShadowCube(item.WorldTransform);
 					else
-					{
-						m_InstanceBatch.clear();
-						m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, glm::vec4(1.0f), -1));
-						Renderer3D::DrawShadowSubmeshInstanced(item.VAO, m_InstanceBatch, item.TwoSided);
-					}
+						Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset);
 				}
 			}
 			else if (!m_VisibleShadowItems.empty())
@@ -727,19 +813,28 @@ namespace Runic2D {
 					size_t j = i + 1;
 					while (j < m_VisibleShadowItems.size()
 						&& m_VisibleShadowItems[j].VAO.get() == m_VisibleShadowItems[i].VAO.get()
-						&& m_VisibleShadowItems[j].TwoSided == m_VisibleShadowItems[i].TwoSided)
+						&& m_VisibleShadowItems[j].TwoSided == m_VisibleShadowItems[i].TwoSided
+						&& m_VisibleShadowItems[i].BoneOffset < 0 && m_VisibleShadowItems[j].BoneOffset < 0)
 					{
 						++j;
 					}
 
 					size_t runCount = j - i;
-					m_InstanceBatch.clear();
-					if (m_InstanceBatch.capacity() < runCount)
-						m_InstanceBatch.reserve(runCount);
-					for (size_t k = i; k < j; ++k)
-						m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
+					if (runCount == 1)
+					{
+						const auto& item = m_VisibleShadowItems[i];
+						Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset);
+					}
+					else
+					{
+						m_InstanceBatch.clear();
+						if (m_InstanceBatch.capacity() < runCount)
+							m_InstanceBatch.reserve(runCount);
+						for (size_t k = i; k < j; ++k)
+							m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
 
-					Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided);
+						Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided);
+					}
 					i = j;
 				}
 			}
@@ -749,6 +844,9 @@ namespace Runic2D {
 
 		m_ShadowCandidates.clear();
 		m_VisibleShadowItems.clear();
+		m_FrameBoneMatrices.clear(); 
+		m_EntityBoneOffsets.clear();
+		m_MeshBindPoseOffsets.clear();
 
 		RenderCommand::SetCullMode(CullMode::None);
 		sceneRenderer->EndShadowPass();

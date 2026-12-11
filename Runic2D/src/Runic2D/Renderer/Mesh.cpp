@@ -119,18 +119,23 @@ namespace Runic2D {
 							sub.IndexCount = (uint32_t)subData.Indices.size();
 							sub.LocalTransform = subData.LocalTransform;
 							sub.BoundingBox = subData.BoundingBox;
+							sub.IsSkinned = subData.IsSkinned;
 
 							sub.VAO = VertexArray::Create();
 							Ref<VertexBuffer> vb = VertexBuffer::Create(
 								subData.Vertices.data(),
 								(uint32_t)(subData.Vertices.size() * sizeof(MeshVertex))
 							);
+
 							vb->SetLayout({
-								{ ShaderDataType::Float3, "a_Position" },
-								{ ShaderDataType::Float3, "a_Normal"   },
-								{ ShaderDataType::Float2, "a_TexCoord" },
-								{ ShaderDataType::Float4, "a_Tangent"  }
-								});
+								{ ShaderDataType::Float3, "a_Position"    },
+								{ ShaderDataType::Float3, "a_Normal"      },
+								{ ShaderDataType::Float2, "a_TexCoord"    },
+								{ ShaderDataType::Float4, "a_Tangent"     },
+								{ ShaderDataType::Int4,   "a_BoneIDs"     },
+								{ ShaderDataType::Float4, "a_BoneWeights" }
+							});
+
 							sub.VAO->AddVertexBuffer(vb);
 							if (auto instanceVB = Renderer3D::GetInstanceVertexBuffer())
 								sub.VAO->AddVertexBuffer(instanceVB);
@@ -149,10 +154,11 @@ namespace Runic2D {
 							self->m_Submeshes.push_back(std::move(sub));
 						}
 
+						self->m_Skeleton = std::move(importedPtr->Skeleton);
 						self->m_LoadState = AssetLoadState::Loaded;
 						R2D_CORE_INFO("Mesh carregat: '{0}' ({1} submeshes, {2} materials)", pathCopy, self->m_Submeshes.size(), self->m_Materials.size());
-					});
-			});
+				});
+		});
 	}
 
 }

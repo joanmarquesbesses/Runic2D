@@ -1725,6 +1725,8 @@
     <ClInclude Include="src\Runic2D\Renderer\StorageBuffer.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLStorageBuffer.h" />
     <ClInclude Include="src\Runic2D\Systems\Render\Particle3DSystem.h" />
+    <ClInclude Include="src\Runic2D\Renderer\Animation3D.h" />
+    <ClInclude Include="src\Runic2D\Systems\Motion\Animation3DSystem.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">
@@ -1966,5 +1968,6 @@
     <ClCompile Include="src\Runic2D\Renderer\StorageBuffer.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLStorageBuffer.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Render\Particle3DSystem.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\Motion\Animation3DSystem.cpp" />
   </ItemGroup>
 </Project>

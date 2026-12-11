@@ -1173,6 +1173,106 @@ namespace Runic2D {
 		});
 
 		Register({
+			"Animator3DComponent", "Motion",
+			[](Entity e) { if (!e.HasComponent<Animator3DComponent>()) e.AddComponent<Animator3DComponent>(); },
+			[](Entity e) { return e.HasComponent<Animator3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<Animator3DComponent>();
+				ImGui::Checkbox("Playing", &c.Playing);
+				ImGui::SameLine();
+				ImGui::Checkbox("Loop", &c.Loop);
+				ImGui::DragFloat("Speed", &c.Speed, 0.05f, -5.0f, 5.0f);
+
+				if (e.HasComponent<MeshComponent>())
+				{
+					auto& mc = e.GetComponent<MeshComponent>();
+					if (mc.MeshAsset && mc.MeshAsset->IsLoaded() && mc.MeshAsset->HasSkeleton())
+					{
+						const auto& skel = mc.MeshAsset->GetSkeleton();
+						ImGui::TextDisabled("Bones: %d | Clips: %d", (int)skel.Bones.size(), (int)skel.Clips.size());
+
+						if (!skel.Clips.empty())
+						{
+							int safeIdx = std::clamp(c.ClipIndex, 0, (int)skel.Clips.size() - 1);
+							if (ImGui::BeginCombo("Clip", skel.Clips[safeIdx].Name.c_str()))
+							{
+								for (int i = 0; i < (int)skel.Clips.size(); ++i)
+								{
+									bool selected = (i == safeIdx);
+									if (ImGui::Selectable(skel.Clips[i].Name.c_str(), selected))
+									{
+										c.ClipIndex = i;
+										c.ClipName.clear();
+										c.CurrentTime = 0.0f;
+									}
+									if (selected)
+										ImGui::SetItemDefaultFocus();
+								}
+								ImGui::EndCombo();
+							}
+
+							float maxDur = std::max(skel.Clips[safeIdx].Duration, 0.001f);
+							ImGui::SliderFloat("Time", &c.CurrentTime, 0.0f, maxDur, "%.2f s");
+						}
+						else
+						{
+							ImGui::TextDisabled("Model sense clips d'animació (només Bind Pose).");
+						}
+					}
+					else
+					{
+						ImGui::TextDisabled("Assigna un MeshComponent (.gltf/.glb) amb esquelet.");
+					}
+				}
+				else
+				{
+					ImGui::TextDisabled("Afegeix un MeshComponent a l'entitat.");
+				}
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<Animator3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<Animator3DComponent>(src.GetComponent<Animator3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<Animator3DComponent>();
+				out << YAML::Key << "ClipIndex" << YAML::Value << c.ClipIndex;
+				out << YAML::Key << "ClipName" << YAML::Value << c.ClipName;
+				out << YAML::Key << "Speed" << YAML::Value << c.Speed;
+				out << YAML::Key << "Playing" << YAML::Value << c.Playing;
+				out << YAML::Key << "Loop" << YAML::Value << c.Loop;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<Animator3DComponent>();
+				if (node["ClipIndex"]) c.ClipIndex = node["ClipIndex"].as<int>();
+				if (node["ClipName"]) c.ClipName = node["ClipName"].as<std::string>();
+				if (node["Speed"]) c.Speed = node["Speed"].as<float>();
+				if (node["Playing"]) c.Playing = node["Playing"].as<bool>();
+				if (node["Loop"]) c.Loop = node["Loop"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<Animator3DComponent>();
+				out.WriteRaw(c.ClipIndex);
+				out.WriteString(c.ClipName);
+				out.WriteRaw(c.Speed);
+				out.WriteRaw(c.Playing);
+				out.WriteRaw(c.Loop);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				Animator3DComponent c;
+				in.ReadRaw(c.ClipIndex);
+				in.ReadString(c.ClipName);
+				in.ReadRaw(c.Speed);
+				in.ReadRaw(c.Playing);
+				in.ReadRaw(c.Loop);
+				e.AddOrReplaceComponent<Animator3DComponent>(c);
+			},
+			true
+			}
+		);
+
+		Register({
 			"RectTransform", "UI",
 			[](Entity e) { if (!e.HasComponent<RectTransformComponent>()) e.AddComponent<RectTransformComponent>(); },
 			[](Entity e) { return e.HasComponent<RectTransformComponent>(); },

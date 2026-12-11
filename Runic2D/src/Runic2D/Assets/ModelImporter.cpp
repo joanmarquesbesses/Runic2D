@@ -307,7 +307,7 @@ namespace Runic2D {
 				return matIdx;
 			};
 
-		auto processMesh = [&](const cgltf_mesh* mesh, const glm::mat4& worldMatrix, const std::string& nodeName)
+		auto processMesh = [&](const cgltf_mesh* mesh, const glm::mat4& worldMatrix, const std::string& nodeName, bool isSkinned)
 			{
 				for (cgltf_size p = 0; p < mesh->primitives_count; ++p)
 				{
@@ -319,6 +319,8 @@ namespace Runic2D {
 					const cgltf_accessor* normAcc = nullptr;
 					const cgltf_accessor* uvAcc = nullptr;
 					const cgltf_accessor* tanAcc = nullptr;
+					const cgltf_accessor* jointsAcc = nullptr;
+					const cgltf_accessor* weightsAcc = nullptr;
 
 					for (cgltf_size a = 0; a < prim.attributes_count; ++a)
 					{
@@ -331,6 +333,10 @@ namespace Runic2D {
 							uvAcc = attr.data;
 						else if (attr.type == cgltf_attribute_type_tangent)
 							tanAcc = attr.data;
+						else if (attr.type == cgltf_attribute_type_joints && attr.index == 0)
+							jointsAcc = attr.data;
+						else if (attr.type == cgltf_attribute_type_weights && attr.index == 0)
+							weightsAcc = attr.data;
 					}
 
 					if (!posAcc || posAcc->count == 0)
@@ -338,7 +344,8 @@ namespace Runic2D {
 
 					ImportedSubmeshData submesh;
 					submesh.Name = mesh->name ? mesh->name : nodeName;
-					submesh.LocalTransform = worldMatrix;
+					submesh.IsSkinned = isSkinned && (jointsAcc != nullptr && weightsAcc != nullptr);
+					submesh.LocalTransform = submesh.IsSkinned ? glm::mat4(1.0f) : worldMatrix;
 					submesh.MaterialIndex = getOrCreateMaterial(prim.material);
 					submesh.Vertices.resize(posAcc->count);
 
@@ -363,6 +370,25 @@ namespace Runic2D {
 							float t4[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
 							cgltf_accessor_read_float(tanAcc, v, t4, 4);
 							vert.Tangent = { t4[0], t4[1], t4[2], t4[3] };
+						}
+
+						if (submesh.IsSkinned)
+						{
+							cgltf_uint j4[4] = { 0, 0, 0, 0 };
+							float w4[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+							cgltf_accessor_read_uint(jointsAcc, v, j4, 4);
+							cgltf_accessor_read_float(weightsAcc, v, w4, 4);
+
+							float wSum = w4[0] + w4[1] + w4[2] + w4[3];
+							if (wSum > 0.0001f)
+							{
+								for (int k = 0; k < 4; ++k)
+								{
+									w4[k] /= wSum;
+									vert.BoneIDs[k] = (w4[k] > 0.0f && j4[k] < MAX_BONES_3D) ? (int)j4[k] : -1;
+									vert.BoneWeights[k] = (vert.BoneIDs[k] >= 0) ? w4[k] : 0.0f;
+								}
+							}
 						}
 					}
 
@@ -399,13 +425,177 @@ namespace Runic2D {
 				glm::mat4 worldTransform(1.0f);
 				cgltf_node_transform_world(node, glm::value_ptr(worldTransform));
 				std::string nodeName = node->name ? node->name : ("Node_" + std::to_string(n));
-				processMesh(node->mesh, worldTransform, nodeName);
+				processMesh(node->mesh, worldTransform, nodeName, node->skin != nullptr);
 			}
 		}
 		else
 		{
 			for (cgltf_size m = 0; m < data->meshes_count; ++m)
-				processMesh(&data->meshes[m], glm::mat4(1.0f), "Mesh_" + std::to_string(m));
+				processMesh(&data->meshes[m], glm::mat4(1.0f), "Mesh_" + std::to_string(m), false);
+		}
+
+		// Carreguem jerarquia de nodes, skin i clips d'animació si el glTF en té
+		if (data->skins_count > 0 && data->nodes_count > 0)
+		{
+			auto nodeToIndex = [&](const cgltf_node* node) -> int
+				{
+					if (!node) return -1;
+					if (node >= data->nodes && node < data->nodes + data->nodes_count)
+						return (int)(node - data->nodes);
+					return -1;
+				};
+
+			result.Skeleton.Nodes.resize(data->nodes_count);
+			for (cgltf_size n = 0; n < data->nodes_count; ++n)
+			{
+				const cgltf_node* srcNode = &data->nodes[n];
+				SkeletonNode& dstNode = result.Skeleton.Nodes[n];
+				dstNode.Name = srcNode->name ? srcNode->name : ("Node_" + std::to_string(n));
+				dstNode.ParentIndex = nodeToIndex(srcNode->parent);
+
+				dstNode.DefaultTranslation = { srcNode->translation[0], srcNode->translation[1], srcNode->translation[2] };
+				dstNode.DefaultRotation = glm::normalize(glm::quat(srcNode->rotation[3], srcNode->rotation[0], srcNode->rotation[1], srcNode->rotation[2]));
+				dstNode.DefaultScale = { srcNode->scale[0], srcNode->scale[1], srcNode->scale[2] };
+
+				dstNode.HasMatrix = (srcNode->has_matrix != 0);
+				cgltf_node_transform_local(srcNode, glm::value_ptr(dstNode.DefaultLocalMatrix));
+			}
+
+			// Ordre topològic (pares sempre abans que fills)
+			std::vector<uint8_t> visited(data->nodes_count, 0);
+			std::function<void(int)> visitNode = [&](int idx)
+				{
+					if (idx < 0 || idx >= (int)data->nodes_count || visited[idx])
+						return;
+					if (result.Skeleton.Nodes[idx].ParentIndex >= 0)
+						visitNode(result.Skeleton.Nodes[idx].ParentIndex);
+					if (!visited[idx])
+					{
+						visited[idx] = 1;
+						result.Skeleton.TopologicalOrder.push_back(idx);
+					}
+				};
+			for (int i = 0; i < (int)data->nodes_count; ++i)
+				visitNode(i);
+
+			const cgltf_skin* skin = &data->skins[0];
+			if (skin->joints_count > MAX_BONES_3D)
+				R2D_CORE_WARN("ModelImporter: '{0}' té {1} ossos (màxim suportat {2})", filepath, skin->joints_count, MAX_BONES_3D);
+
+			cgltf_size boneCount = std::min<cgltf_size>(skin->joints_count, MAX_BONES_3D);
+			result.Skeleton.Bones.resize(boneCount);
+			for (cgltf_size b = 0; b < boneCount; ++b)
+			{
+				result.Skeleton.Bones[b].NodeIndex = nodeToIndex(skin->joints[b]);
+				if (skin->inverse_bind_matrices && b < skin->inverse_bind_matrices->count)
+				{
+					cgltf_accessor_read_float(
+						skin->inverse_bind_matrices,
+						b,
+						glm::value_ptr(result.Skeleton.Bones[b].InverseBindMatrix),
+						16
+					);
+				}
+			}
+
+			// Precalculem la Bind Pose per defecte (per pintar correctament sense Animator3DComponent)
+			std::vector<glm::mat4> globalBindTransforms(data->nodes_count, glm::mat4(1.0f));
+			for (int nodeIdx : result.Skeleton.TopologicalOrder)
+			{
+				int parentIdx = result.Skeleton.Nodes[nodeIdx].ParentIndex;
+				if (parentIdx >= 0 && parentIdx < (int)data->nodes_count)
+					globalBindTransforms[nodeIdx] = globalBindTransforms[parentIdx] * result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
+				else
+					globalBindTransforms[nodeIdx] = result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
+			}
+
+			result.Skeleton.BindPoseMatrices.resize(boneCount);
+			for (size_t b = 0; b < boneCount; ++b)
+			{
+				int nodeIdx = result.Skeleton.Bones[b].NodeIndex;
+				if (nodeIdx >= 0 && nodeIdx < (int)data->nodes_count)
+					result.Skeleton.BindPoseMatrices[b] = globalBindTransforms[nodeIdx] * result.Skeleton.Bones[b].InverseBindMatrix;
+				else
+					result.Skeleton.BindPoseMatrices[b] = glm::mat4(1.0f);
+			}
+
+			// Clips d'animació
+			result.Skeleton.Clips.reserve(data->animations_count);
+			for (cgltf_size a = 0; a < data->animations_count; ++a)
+			{
+				const cgltf_animation* anim = &data->animations[a];
+				AnimationClip clip;
+				clip.Name = (anim->name && anim->name[0] != '\0') ? anim->name : ("Clip_" + std::to_string(a));
+
+				std::unordered_map<int, size_t> nodeToChannelIdx;
+				for (cgltf_size c = 0; c < anim->channels_count; ++c)
+				{
+					const cgltf_animation_channel& ch = anim->channels[c];
+					if (!ch.sampler || !ch.sampler->input || !ch.sampler->output || !ch.target_node)
+						continue;
+
+					int targetIdx = nodeToIndex(ch.target_node);
+					if (targetIdx < 0)
+						continue;
+
+					if (ch.target_path != cgltf_animation_path_type_translation
+						&& ch.target_path != cgltf_animation_path_type_rotation
+						&& ch.target_path != cgltf_animation_path_type_scale)
+						continue;
+
+					size_t chIdx = 0;
+					auto it = nodeToChannelIdx.find(targetIdx);
+					if (it == nodeToChannelIdx.end())
+					{
+						chIdx = clip.Channels.size();
+						clip.Channels.emplace_back();
+						clip.Channels.back().TargetNodeIndex = targetIdx;
+						nodeToChannelIdx[targetIdx] = chIdx;
+					}
+					else
+					{
+						chIdx = it->second;
+					}
+
+					AnimationChannel& dstCh = clip.Channels[chIdx];
+					cgltf_size keyCount = std::min(ch.sampler->input->count, ch.sampler->output->count);
+					bool isCubic = (ch.sampler->interpolation == cgltf_interpolation_type_cubic_spline);
+
+					for (cgltf_size k = 0; k < keyCount; ++k)
+					{
+						float time = 0.0f;
+						cgltf_accessor_read_float(ch.sampler->input, k, &time, 1);
+						clip.Duration = std::max(clip.Duration, time);
+
+						// En cubic_spline glTF guarda (inTangent, value, outTangent) = 3 elements per keyframe
+						cgltf_size outIdx = isCubic ? (k * 3 + 1) : k;
+						if (outIdx >= ch.sampler->output->count)
+							break;
+
+						if (ch.target_path == cgltf_animation_path_type_translation)
+						{
+							float v3[3] = { 0.0f, 0.0f, 0.0f };
+							cgltf_accessor_read_float(ch.sampler->output, outIdx, v3, 3);
+							dstCh.Translations.push_back({ time, { v3[0], v3[1], v3[2] } });
+						}
+						else if (ch.target_path == cgltf_animation_path_type_rotation)
+						{
+							float v4[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+							cgltf_accessor_read_float(ch.sampler->output, outIdx, v4, 4);
+							dstCh.Rotations.push_back({ time, glm::normalize(glm::quat(v4[3], v4[0], v4[1], v4[2])) });
+						}
+						else if (ch.target_path == cgltf_animation_path_type_scale)
+						{
+							float v3[3] = { 1.0f, 1.0f, 1.0f };
+							cgltf_accessor_read_float(ch.sampler->output, outIdx, v3, 3);
+							dstCh.Scales.push_back({ time, { v3[0], v3[1], v3[2] } });
+						}
+					}
+				}
+
+				if (!clip.Channels.empty())
+					result.Skeleton.Clips.push_back(std::move(clip));
+			}
 		}
 
 		if (result.Materials.empty())

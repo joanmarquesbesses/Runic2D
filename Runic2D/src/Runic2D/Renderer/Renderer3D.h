@@ -20,6 +20,7 @@ namespace Runic2D {
 	static constexpr uint32_t CLUSTER_GRID_Z = 24;
 	static constexpr uint32_t CLUSTER_COUNT = CLUSTER_GRID_X * CLUSTER_GRID_Y * CLUSTER_GRID_Z;
 	static constexpr uint32_t MAX_LIGHTS_PER_CLUSTER = 128;
+	static constexpr uint32_t MAX_TOTAL_BONE_MATRICES = 16384;
 	static constexpr uint32_t SHADOW_CASCADE_COUNT = 4;
 	static constexpr uint32_t SHADOW_MAP_RESOLUTION = 2048;
 
@@ -80,17 +81,20 @@ namespace Runic2D {
 		static void SetShadowCascadeMatrix(const glm::mat4& lightSpaceMatrix);
 		static void EndShadowPass();
 		static void DrawShadowCube(const glm::mat4& transform);
+		static void DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset = -1);
 		static void DrawShadowMesh(const glm::mat4& transform, const Ref<Mesh>& mesh);
-
-		static void DrawCube(const glm::mat4& transform, const glm::vec4& color = glm::vec4(1.0f), int entityID = -1);
-		static void DrawCube(const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
-		static void DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1, uint32_t vertexCount = 0);
-		static void DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
 
 		static void BeginDepthPrepass();
 		static void EndDepthPrepass();
-		static void DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided);
+		static void DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset = -1);
 		static void DrawDepthSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided);
+
+		static void DrawCube(const glm::mat4& transform, const glm::vec4& color = glm::vec4(1.0f), int entityID = -1);
+		static void DrawCube(const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
+		static void DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1, uint32_t vertexCount = 0, int boneOffset = -1);
+		static void DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor = glm::vec4(1.0f), int entityID = -1);
+
+		static void UploadBoneMatrices(const std::vector<glm::mat4>& boneMatrices);
 
 		static void DrawSkybox(const glm::mat4& skyboxViewProj, const EnvironmentSettings& env);
 		static void BakeIBLMaps(

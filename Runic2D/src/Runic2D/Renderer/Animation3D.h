@@ -58,6 +58,7 @@ namespace Runic2D {
 		std::vector<SkeletonNode> Nodes;
 		std::vector<int> TopologicalOrder; // Pare sempre abans que fill
 		std::vector<SkeletonBone> Bones;
+		std::vector<glm::mat4> BindPoseMatrices;
 		std::vector<AnimationClip> Clips;
 
 		bool IsValid() const { return !Bones.empty() && !Nodes.empty(); }

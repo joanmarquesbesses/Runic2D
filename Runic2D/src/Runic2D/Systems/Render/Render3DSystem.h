@@ -8,6 +8,7 @@
 #include <array>
 #include <vector>
 #include <cstdint>
+#include <unordered_map>
 
 namespace Runic2D {
 
@@ -56,6 +57,7 @@ namespace Runic2D {
 			int EntityID;
 			uint32_t VertexCount;
 			AABB LocalBounds;
+			int BoneOffset = -1;
 		};
 
 		struct LoadingPlaceholder
@@ -70,9 +72,13 @@ namespace Runic2D {
 			glm::mat4 WorldTransform;
 			bool TwoSided;
 			AABB LocalBounds;
+			int BoneOffset = -1;
 		};
 
 	private:
+		void PrepareBoneMatrices(Scene* scene);
+		int GetEntityBoneOffset(uint32_t entityID) const;
+
 		glm::mat4 m_CustomViewProj = glm::mat4(1.0f);
 		glm::vec3 m_CustomCameraPos = glm::vec3(0.0f);
 		glm::vec3 m_CustomFocusPoint = glm::vec3(0.0f);
@@ -104,6 +110,9 @@ namespace Runic2D {
 		std::vector<uint8_t> m_VisibleFlags;
 		std::vector<InstanceData> m_InstanceBatch;
 		std::vector<PointLight3DData> m_PointLights;
+		std::vector<glm::mat4> m_FrameBoneMatrices;
+		std::unordered_map<uint32_t, int> m_EntityBoneOffsets;
+		std::unordered_map<const Mesh*, int> m_MeshBindPoseOffsets;
 	};
 
 }

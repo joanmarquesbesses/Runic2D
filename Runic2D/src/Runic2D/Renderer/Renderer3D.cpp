@@ -2,6 +2,7 @@
 #include "Renderer3D.h"
 
 #include "FrameBuffer.h"
+#include "StorageBuffer.h"
 #include "Shader.h"
 #include "UniformBuffer.h"
 #include "RenderCommand.h"
@@ -19,6 +20,8 @@ namespace Runic2D {
 		glm::vec3 Normal;
 		glm::vec2 TexCoord;
 		glm::vec4 Tangent;
+		glm::ivec4 BoneIDs{ -1, -1, -1, -1 };
+		glm::vec4 BoneWeights{ 0.0f };
 	};
 
 	struct Renderer3DData
@@ -40,6 +43,7 @@ namespace Runic2D {
 		Ref<FrameBuffer> IBLCaptureFBO;
 		Ref<Texture2D> BrdfLUT;
 		Ref<TextureCube> FallbackCubemap;
+		Ref<StorageBuffer> BoneMatricesBuffer;
 
 		Ref<Shader> DepthPrepassShader;
 
@@ -134,10 +138,12 @@ namespace Runic2D {
 		s_Data.CubeVertexArray = VertexArray::Create();
 		Ref<VertexBuffer> cubeVB = VertexBuffer::Create(cubeVertices, sizeof(cubeVertices));
 		cubeVB->SetLayout({
-			{ ShaderDataType::Float3, "a_Position" },
-			{ ShaderDataType::Float3, "a_Normal"   },
-			{ ShaderDataType::Float2, "a_TexCoord" },
-			{ ShaderDataType::Float4, "a_Tangent"  }
+			{ ShaderDataType::Float3, "a_Position"    },
+			{ ShaderDataType::Float3, "a_Normal"      },
+			{ ShaderDataType::Float2, "a_TexCoord"    },
+			{ ShaderDataType::Float4, "a_Tangent"     },
+			{ ShaderDataType::Int4,   "a_BoneIDs"     },
+			{ ShaderDataType::Float4, "a_BoneWeights" }
 			});
 		s_Data.CubeVertexArray->AddVertexBuffer(cubeVB);
 
@@ -160,14 +166,6 @@ namespace Runic2D {
 		s_Data.WhiteTexture->SetData(&whiteTextureData, sizeof(uint32_t));
 
 		s_Data.DefaultMaterial = CreateRef<Material>("Default Material");
-
-		s_Data.BasicShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Basic.glsl");
-		s_Data.BasicShader->Bind();
-		s_Data.BasicShader->SetInt("u_AlbedoMap", 0);
-		s_Data.BasicShader->SetInt("u_NormalMap", 1);
-		s_Data.BasicShader->SetInt("u_EmissiveMap", 2);
-		s_Data.BasicShader->SetInt("u_MetallicRoughnessMap", 3);
-		s_Data.BasicShader->SetInt("u_ShadowMap", 4);
 
 		s_Data.BasicShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Basic.glsl");
 		s_Data.BasicShader->Bind();
@@ -263,6 +261,8 @@ namespace Runic2D {
 		RenderCommand::SetDepthMask(true);
 		RenderCommand::SetDepthTest(true);
 
+		s_Data.BoneMatricesBuffer = StorageBuffer::Create(MAX_TOTAL_BONE_MATRICES * (uint32_t)sizeof(glm::mat4), 9);
+
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
@@ -297,6 +297,7 @@ namespace Runic2D {
 		s_Data.DepthPrepassShader = nullptr;
 		s_Data.ClusterBuildGridShader = nullptr;
 		s_Data.ClusterCullLightsShader = nullptr;
+		s_Data.BoneMatricesBuffer = nullptr;
 	}
 
 	void Renderer3D::BeginScene(const Camera& camera, const glm::mat4& transform, const SceneLightingData& lighting)
@@ -385,31 +386,21 @@ namespace Runic2D {
 		RenderCommand::SetCullMode(CullMode::Back);
 		s_Data.ShadowShader->SetMat4("u_Transform", transform);
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
+		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
 		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
 	}
 
-	void Renderer3D::DrawShadowMesh(const glm::mat4& transform, const Ref<Mesh>& mesh)
+	void Renderer3D::DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset)
 	{
-		if (!mesh || !mesh->IsLoaded())
+		if (!s_Data.ShadowShader || !vertexArray || !vertexArray->GetIndexBuffer())
 			return;
 
-		const auto& submeshes = mesh->GetSubmeshes();
-		const auto& materials = mesh->GetMaterials();
-
-		for (const auto& submesh : submeshes)
-		{
-			if (!submesh.VAO || !submesh.VAO->GetIndexBuffer())
-				continue;
-
-			Ref<Material> mat = (submesh.MaterialIndex < materials.size())
-				? materials[submesh.MaterialIndex]
-				: s_Data.DefaultMaterial;
-
-			RenderCommand::SetCullMode((mat && mat->TwoSided) ? CullMode::None : CullMode::Back);
-			s_Data.ShadowShader->SetMat4("u_Transform", transform * submesh.LocalTransform);
-			s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
-			RenderCommand::DrawIndexed(submesh.VAO);
-		}
+		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
+		s_Data.ShadowShader->SetMat4("u_Transform", transform);
+		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
+		s_Data.ShadowShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
+		s_Data.ShadowShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
+		RenderCommand::DrawIndexed(vertexArray);
 	}
 
 	void Renderer3D::DrawCube(const glm::mat4& transform, const glm::vec4& color, int entityID)
@@ -422,7 +413,7 @@ namespace Runic2D {
 		DrawSubmesh(s_Data.CubeVertexArray, transform, material, tintColor, entityID, 24);
 	}
 
-	void Renderer3D::DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor, int entityID, uint32_t vertexCount)
+	void Renderer3D::DrawSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, const Ref<Material>& material, const glm::vec4& tintColor, int entityID, uint32_t vertexCount, int boneOffset)
 	{
 		R2D_PROFILE_SCOPE("Renderer3D: DrawSubmesh");
 
@@ -438,6 +429,8 @@ namespace Runic2D {
 		s_Data.BasicShader->SetMat4("u_Transform", transform);
 		s_Data.BasicShader->SetInt("u_EntityID", entityID);
 		s_Data.BasicShader->SetInt("u_UseInstancing", 0);
+		s_Data.BasicShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
+		s_Data.BasicShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
 
 		RenderCommand::DrawIndexed(vertexArray);
 
@@ -445,6 +438,19 @@ namespace Runic2D {
 		s_Data.Stats.MeshCount++;
 		s_Data.Stats.VertexCount += vertexCount;
 		s_Data.Stats.IndexCount += vertexArray->GetIndexBuffer()->GetCount();
+	}
+
+	void Renderer3D::UploadBoneMatrices(const std::vector<glm::mat4>& boneMatrices)
+	{
+		if (!s_Data.BoneMatricesBuffer)
+			return;
+
+		s_Data.BoneMatricesBuffer->Bind(9);
+		if (!boneMatrices.empty())
+		{
+			uint32_t count = (uint32_t)std::min<size_t>(boneMatrices.size(), MAX_TOTAL_BONE_MATRICES);
+			s_Data.BoneMatricesBuffer->SetData(boneMatrices.data(), count * (uint32_t)sizeof(glm::mat4), 0);
+		}
 	}
 
 	void Renderer3D::DrawMesh(const glm::mat4& transform, const Ref<Mesh>& mesh, const glm::vec4& tintColor, int entityID)
@@ -478,6 +484,7 @@ namespace Runic2D {
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		shader->SetInt("u_UseInstancing", 1);
+		shader->SetInt("u_IsSkinned", 0);
 
 		size_t total = instances.size();
 		size_t offset = 0;
@@ -504,7 +511,7 @@ namespace Runic2D {
 	{
 	}
 
-	void Renderer3D::DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided)
+	void Renderer3D::DrawDepthSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset)
 	{
 		if (!s_Data.DepthPrepassShader || !vertexArray || !vertexArray->GetIndexBuffer())
 			return;
@@ -512,6 +519,8 @@ namespace Runic2D {
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		s_Data.DepthPrepassShader->SetMat4("u_Transform", transform);
 		s_Data.DepthPrepassShader->SetInt("u_UseInstancing", 0);
+		s_Data.DepthPrepassShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
+		s_Data.DepthPrepassShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
 		RenderCommand::DrawIndexed(vertexArray);
 	}
 
@@ -571,6 +580,7 @@ namespace Runic2D {
 		s_Data.BasicShader->Bind();
 		mat->Bind(s_Data.BasicShader, s_Data.WhiteTexture, glm::vec4(1.0f));
 		s_Data.BasicShader->SetInt("u_UseInstancing", 1);
+		s_Data.BasicShader->SetInt("u_IsSkinned", 0);
 
 		uint32_t indexCount = vertexArray->GetIndexBuffer()->GetCount();
 		size_t total = instances.size();
@@ -601,6 +611,7 @@ namespace Runic2D {
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 1);
+		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
 
 		size_t total = instances.size();
 		size_t offset = 0;

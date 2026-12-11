@@ -5,13 +5,15 @@ layout(location = 0) in vec3 a_Position;
 layout(location = 1) in vec3 a_Normal;
 layout(location = 2) in vec2 a_TexCoord;
 layout(location = 3) in vec4 a_Tangent;
+layout(location = 4) in ivec4 a_BoneIDs;
+layout(location = 5) in vec4 a_BoneWeights;
 
-layout(location = 4) in vec4 a_InstanceCol0;
-layout(location = 5) in vec4 a_InstanceCol1;
-layout(location = 6) in vec4 a_InstanceCol2;
-layout(location = 7) in vec4 a_InstanceCol3;
-layout(location = 8) in vec4 a_InstanceColor;
-layout(location = 9) in int  a_InstanceEntityID;
+layout(location = 6) in vec4 a_InstanceCol0;
+layout(location = 7) in vec4 a_InstanceCol1;
+layout(location = 8) in vec4 a_InstanceCol2;
+layout(location = 9) in vec4 a_InstanceCol3;
+layout(location = 10) in vec4 a_InstanceColor;
+layout(location = 11) in int  a_InstanceEntityID;
 
 layout(std140, binding = 1) uniform Camera3D
 {
@@ -34,8 +36,15 @@ layout(std140, binding = 2) uniform Lights3D
 	ivec4 u_LightCounts;
 };
 
+layout(std430, binding = 9) readonly buffer BoneMatricesSSBO
+{
+	mat4 u_BoneMatrices[];
+};
+
 uniform mat4 u_Transform;
 uniform int u_UseInstancing;
+uniform int u_IsSkinned;
+uniform int u_BoneOffset;
 
 out vec3 v_WorldPos;
 out vec3 v_Normal;
@@ -49,16 +58,45 @@ invariant gl_Position;
 
 void main()
 {
+	vec4 localPos = vec4(a_Position, 1.0);
+	vec3 localNormal = a_Normal;
+	vec3 localTangent = a_Tangent.xyz;
+
+	if (u_IsSkinned == 1)
+	{
+		mat4 skinMatrix = mat4(0.0);
+		float totalWeight = 0.0;
+		for (int i = 0; i < 4; ++i)
+		{
+			int boneID = a_BoneIDs[i];
+			float weight = a_BoneWeights[i];
+			if (boneID >= 0 && weight > 0.0)
+			{
+				skinMatrix += u_BoneMatrices[u_BoneOffset + boneID] * weight;
+				totalWeight += weight;
+			}
+		}
+
+		if (totalWeight > 0.0001)
+		{
+			localPos = skinMatrix * localPos;
+			mat3 skinRot = mat3(skinMatrix);
+			localNormal = skinRot * localNormal;
+			if (length(localTangent) > 0.001)
+				localTangent = skinRot * localTangent;
+		}
+	}
+
 	mat4 model = (u_UseInstancing == 1)
 		? mat4(a_InstanceCol0, a_InstanceCol1, a_InstanceCol2, a_InstanceCol3)
 		: u_Transform;
 
-	vec4 worldPos = model * vec4(a_Position, 1.0);
+	vec4 worldPos = model * localPos;
 	v_WorldPos = worldPos.xyz;
 
 	mat3 normalMatrix = transpose(inverse(mat3(model)));
-	v_Normal = normalize(normalMatrix * a_Normal);
-	vec3 worldTan = length(a_Tangent.xyz) > 0.001 ? normalize(normalMatrix * a_Tangent.xyz) : vec3(0.0);
+	v_Normal = normalize(normalMatrix * localNormal);
+	vec3 worldTan = length(localTangent) > 0.001 ? normalize(normalMatrix * localTangent) : vec3(0.0);
 	v_Tangent = vec4(worldTan, a_Tangent.w);
 	v_TexCoord = a_TexCoord;
 

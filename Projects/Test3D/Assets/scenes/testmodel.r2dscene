@@ -39,8 +39,8 @@ Entities:
     TagComponent:
       Tag: Camera
     TransformComponent:
-      Translation: [4.6105413, 2.5970607, 3.6378458]
-      Rotation: [0, 0, 0]
+      Translation: [4.6105413, 2.5970607, 8.803818]
+      Rotation: [-0.19057703, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
       Parent: 0
@@ -575,3 +575,43 @@ Entities:
       Intensity: 100
       Radius: 8.9
       Falloff: 0.1
+  - EntityID: 9983318158925420439
+    TagComponent:
+      Tag: coyote_-_stylized_3d_model
+    TransformComponent:
+      Translation: [1.892704, 0.90880203, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Animator3DComponent:
+      ClipIndex: 0
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 11946614066784725946
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 11942877887341829152
+    TagComponent:
+      Tag: anaconda_-_stylized_3d_model
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Animator3DComponent:
+      ClipIndex: 0
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 17224169627823196244
+      Color: [1, 1, 1, 1]
+      Visible: true
