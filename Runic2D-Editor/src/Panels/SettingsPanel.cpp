@@ -14,6 +14,7 @@
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/Render3DSystem.h"
+#include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
 
 #include "Runic2D/Project/Project.h"
@@ -149,7 +150,9 @@ namespace Runic2D {
 				auto stats = debugSys->GetStats(activeScene.get());
 				ImGui::BulletText("Total Entities: %d", stats.TotalEntities);
 				ImGui::BulletText("Script Updates: %d", stats.ScriptUpdates);
-				ImGui::BulletText("Active Particles: %d", stats.ActiveParticles);
+				ImGui::BulletText("Active 2D Particles: %d", stats.ActiveParticles);
+				if (auto p3dSys = activeScene->GetSystem<Particle3DSystem>())
+					ImGui::BulletText("3D Particle Emitters: %d", p3dSys->GetActiveEmitterCount());
 			}
 
 			ImGui::Separator();

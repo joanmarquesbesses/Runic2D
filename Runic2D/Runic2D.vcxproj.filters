@@ -1724,6 +1724,7 @@
     <ClInclude Include="src\Runic2D\Math\Frustum.h" />
     <ClInclude Include="src\Runic2D\Renderer\StorageBuffer.h" />
     <ClInclude Include="src\Platform\OpenGL\OpenGLStorageBuffer.h" />
+    <ClInclude Include="src\Runic2D\Systems\Render\Particle3DSystem.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">
@@ -1964,5 +1965,6 @@
     <ClCompile Include="src\Runic2D\Renderer\Mesh.cpp" />
     <ClCompile Include="src\Runic2D\Renderer\StorageBuffer.cpp" />
     <ClCompile Include="src\Platform\OpenGL\OpenGLStorageBuffer.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\Render\Particle3DSystem.cpp" />
   </ItemGroup>
 </Project>

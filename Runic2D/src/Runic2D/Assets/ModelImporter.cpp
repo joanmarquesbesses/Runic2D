@@ -19,6 +19,7 @@
 #include "stb_image.h"
 
 #include <glm/gtc/type_ptr.hpp>
+#include <glm/gtc/quaternion.hpp>
 #include <filesystem>
 #include <unordered_map>
 

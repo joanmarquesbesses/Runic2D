@@ -35,6 +35,8 @@
 
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Render/Render3DSystem.h"
+#include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Render/ParticleSystem.h"
 
 #include "Runic2D/Scripting/ScriptEngine.h"
@@ -59,6 +61,7 @@
 #include "Runic2D/Renderer/VertexArray.h"
 #include "Runic2D/Renderer/Shader.h"
 #include "Runic2D/Renderer/FrameBuffer.h"
+#include "Runic2D/Renderer/StorageBuffer.h"
 #include "Runic2D/Renderer/Texture.h"
 #include "Runic2D/Renderer/SubTexture2D.h"
 #include "Runic2D/Renderer/Animation2D.h"

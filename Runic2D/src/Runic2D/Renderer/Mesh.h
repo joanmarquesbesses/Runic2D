@@ -4,6 +4,7 @@
 #include "Runic2D/Assets/Asset.h"
 #include "Runic2D/Renderer/VertexArray.h"
 #include "Runic2D/Renderer/Material.h"
+#include "Runic2D/Renderer/Animation3D.h"
 
 #include <glm/glm.hpp>
 #include <vector>
@@ -20,6 +21,8 @@ namespace Runic2D {
 		glm::vec3 Normal{ 0.0f, 1.0f, 0.0f };
 		glm::vec2 TexCoord{ 0.0f };
 		glm::vec4 Tangent{ 1.0f, 0.0f, 0.0f, 1.0f };
+		glm::ivec4 BoneIDs{ -1, -1, -1, -1 };
+		glm::vec4 BoneWeights{ 0.0f };
 	};
 
 	struct AABB
@@ -48,6 +51,7 @@ namespace Runic2D {
 		uint32_t IndexCount = 0;
 		glm::mat4 LocalTransform = glm::mat4(1.0f);
 		AABB BoundingBox;
+		bool IsSkinned = false;
 	};
 
 	enum class AssetLoadState
@@ -78,6 +82,9 @@ namespace Runic2D {
 		std::vector<Ref<Material>>& GetMaterials() { return m_Materials; }
 		const AABB& GetBoundingBox() const { return m_BoundingBox; }
 
+		const SkeletonData& GetSkeleton() const { return m_Skeleton; }
+		bool HasSkeleton() const { return m_Skeleton.IsValid(); }
+
 	private:
 		void LoadAsync();
 
@@ -88,6 +95,8 @@ namespace Runic2D {
 		std::vector<Submesh> m_Submeshes;
 		std::vector<Ref<Material>> m_Materials;
 		AABB m_BoundingBox;
+
+		SkeletonData m_Skeleton;
 	};
 
 }

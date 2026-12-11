@@ -173,4 +173,45 @@ namespace Runic2D {
 		PointLight3DComponent(const PointLight3DComponent&) = default;
 	};
 
+	struct RUNIC_API ParticleEmitter3DComponent
+	{
+		enum class EmitterShape { Point = 0, Sphere = 1, Box = 2, Cone = 3 };
+
+		bool Playing = true;
+		bool Looping = true;
+		bool AdditiveBlend = true;
+
+		uint32_t MaxParticles = 5000;
+		float EmissionRate = 120.0f;
+		float SpawnAccumulator = 0.0f;
+		uint32_t PendingBurst = 0;
+
+		EmitterShape Shape = EmitterShape::Cone;
+		glm::vec3 ShapeExtents{ 0.35f, 0.65f, 0.35f }; // Cone: x = radi base, y = obertura (0..2 ~ 0..90 deg)
+
+		glm::vec3 VelocityMin{ -1.0f, 2.5f, -1.0f };
+		glm::vec3 VelocityMax{ 1.0f, 5.0f,  1.0f };
+		glm::vec3 Gravity{ 0.0f, -9.81f, 0.0f };
+
+		float LifeTimeMin = 0.8f;
+		float LifeTimeMax = 1.6f;
+
+		float SizeBegin = 0.25f;
+		float SizeEnd = 0.0f;
+		float RotationSpeed = 1.5f;
+
+		glm::vec4 ColorBegin{ 1.0f, 0.5f, 0.15f, 1.0f };
+		glm::vec4 ColorEnd{ 1.0f, 0.1f, 0.0f, 0.0f };
+		float EmissiveIntensity = 2.5f;
+
+		UUID TextureUUID = 0;
+		Ref<Texture2D> Texture = nullptr;
+		bool SoftCircleFallback = true;
+
+		ParticleEmitter3DComponent() = default;
+		ParticleEmitter3DComponent(const ParticleEmitter3DComponent&) = default;
+
+		void EmitBurst(uint32_t count) { PendingBurst += count; }
+	};
+
 }

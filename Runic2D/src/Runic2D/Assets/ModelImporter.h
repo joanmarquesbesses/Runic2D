@@ -46,6 +46,7 @@ namespace Runic2D {
 		uint32_t MaterialIndex = 0;
 		glm::mat4 LocalTransform = glm::mat4(1.0f);
 		AABB BoundingBox;
+		bool IsSkinned = false;
 	};
 
 	struct ImportedModelData
@@ -54,6 +55,7 @@ namespace Runic2D {
 		std::vector<ImportedSubmeshData> Submeshes;
 		std::vector<ImportedMaterialData> Materials;
 		std::vector<ImportedTextureData> Textures;
+		SkeletonData Skeleton;
 	};
 
 	class RUNIC_API ModelImporter

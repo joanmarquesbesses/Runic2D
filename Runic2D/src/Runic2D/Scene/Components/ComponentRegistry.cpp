@@ -2212,6 +2212,181 @@ namespace Runic2D {
 			}
 		);
 
+		Register({
+			"ParticleEmitter3DComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<ParticleEmitter3DComponent>()) e.AddComponent<ParticleEmitter3DComponent>(); },
+			[](Entity e) { return e.HasComponent<ParticleEmitter3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<ParticleEmitter3DComponent>();
+				ImGui::Checkbox("Playing", &c.Playing);
+				ImGui::SameLine();
+				ImGui::Checkbox("Looping", &c.Looping);
+				ImGui::SameLine();
+				ImGui::Checkbox("Additive", &c.AdditiveBlend);
+
+				if (ImGui::Button("Emit Burst (50)"))
+					c.EmitBurst(50);
+
+				int maxP = (int)c.MaxParticles;
+				if (ImGui::DragInt("Max Particles", &maxP, 100, 1, 100000))
+					c.MaxParticles = (uint32_t)std::max(1, maxP);
+				ImGui::DragFloat("Emission Rate", &c.EmissionRate, 2.0f, 0.0f, 20000.0f);
+
+				const char* shapes[] = { "Point", "Sphere", "Box", "Cone" };
+				int shapeIdx = (int)c.Shape;
+				if (ImGui::Combo("Shape", &shapeIdx, shapes, 4))
+					c.Shape = (ParticleEmitter3DComponent::EmitterShape)shapeIdx;
+
+				if (c.Shape != ParticleEmitter3DComponent::EmitterShape::Point)
+					ImGui::DragFloat3("Shape Extents", glm::value_ptr(c.ShapeExtents), 0.05f, 0.0f, 50.0f);
+
+				ImGui::DragFloat3("Velocity Min", glm::value_ptr(c.VelocityMin), 0.1f, -100.0f, 100.0f);
+				ImGui::DragFloat3("Velocity Max", glm::value_ptr(c.VelocityMax), 0.1f, -100.0f, 100.0f);
+				ImGui::DragFloat3("Gravity", glm::value_ptr(c.Gravity), 0.1f, -100.0f, 100.0f);
+
+				ImGui::DragFloat("Life Min", &c.LifeTimeMin, 0.05f, 0.05f, 60.0f);
+				ImGui::DragFloat("Life Max", &c.LifeTimeMax, 0.05f, 0.05f, 60.0f);
+
+				ImGui::DragFloat("Size Begin", &c.SizeBegin, 0.02f, 0.0f, 20.0f);
+				ImGui::DragFloat("Size End", &c.SizeEnd, 0.02f, 0.0f, 20.0f);
+				ImGui::DragFloat("Rotation Speed", &c.RotationSpeed, 0.1f, -20.0f, 20.0f);
+
+				ImGui::ColorEdit4("Color Begin", glm::value_ptr(c.ColorBegin));
+				ImGui::ColorEdit4("Color End", glm::value_ptr(c.ColorEnd));
+				ImGui::DragFloat("Emissive Intensity", &c.EmissiveIntensity, 0.1f, 0.0f, 50.0f);
+
+				ImGui::Checkbox("Soft Circle Fallback", &c.SoftCircleFallback);
+				ImGui::Text("Texture");
+				ImGui::SameLine();
+				Ref<Texture2D> texShow = c.Texture ? c.Texture : Renderer2D::GetWhiteTexture();
+				ImGui::ImageButton("Particle3DTex", (ImTextureID)texShow->GetRendererID(), ImVec2(48, 48), ImVec2(0, 1), ImVec2(1, 0));
+				if (ImGui::BeginDragDropTarget())
+				{
+					if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+					{
+						const char* path = (const char*)payload->Data;
+						std::filesystem::path texturePath = Project::GetAssetFileSystemPath(path);
+						c.Texture = ResourceManager::Get<Texture2D>(texturePath.string());
+						if (c.Texture)
+							c.TextureUUID = c.Texture->Handle;
+					}
+					ImGui::EndDragDropTarget();
+				}
+				if (c.Texture && ImGui::Button("Clear Texture##P3D"))
+				{
+					c.Texture = nullptr;
+					c.TextureUUID = 0;
+				}
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<ParticleEmitter3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<ParticleEmitter3DComponent>(src.GetComponent<ParticleEmitter3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<ParticleEmitter3DComponent>();
+				out << YAML::Key << "Playing" << YAML::Value << c.Playing;
+				out << YAML::Key << "Looping" << YAML::Value << c.Looping;
+				out << YAML::Key << "AdditiveBlend" << YAML::Value << c.AdditiveBlend;
+				out << YAML::Key << "MaxParticles" << YAML::Value << c.MaxParticles;
+				out << YAML::Key << "EmissionRate" << YAML::Value << c.EmissionRate;
+				out << YAML::Key << "Shape" << YAML::Value << (int)c.Shape;
+				out << YAML::Key << "ShapeExtents" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.ShapeExtents.x << c.ShapeExtents.y << c.ShapeExtents.z << YAML::EndSeq;
+				out << YAML::Key << "VelocityMin" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.VelocityMin.x << c.VelocityMin.y << c.VelocityMin.z << YAML::EndSeq;
+				out << YAML::Key << "VelocityMax" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.VelocityMax.x << c.VelocityMax.y << c.VelocityMax.z << YAML::EndSeq;
+				out << YAML::Key << "Gravity" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Gravity.x << c.Gravity.y << c.Gravity.z << YAML::EndSeq;
+				out << YAML::Key << "LifeTimeMin" << YAML::Value << c.LifeTimeMin;
+				out << YAML::Key << "LifeTimeMax" << YAML::Value << c.LifeTimeMax;
+				out << YAML::Key << "SizeBegin" << YAML::Value << c.SizeBegin;
+				out << YAML::Key << "SizeEnd" << YAML::Value << c.SizeEnd;
+				out << YAML::Key << "RotationSpeed" << YAML::Value << c.RotationSpeed;
+				out << YAML::Key << "ColorBegin" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.ColorBegin.r << c.ColorBegin.g << c.ColorBegin.b << c.ColorBegin.a << YAML::EndSeq;
+				out << YAML::Key << "ColorEnd" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.ColorEnd.r << c.ColorEnd.g << c.ColorEnd.b << c.ColorEnd.a << YAML::EndSeq;
+				out << YAML::Key << "EmissiveIntensity" << YAML::Value << c.EmissiveIntensity;
+				out << YAML::Key << "SoftCircleFallback" << YAML::Value << c.SoftCircleFallback;
+				uint64_t texUUID = c.Texture ? (uint64_t)c.Texture->Handle : (uint64_t)c.TextureUUID;
+				out << YAML::Key << "TextureUUID" << YAML::Value << texUUID;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<ParticleEmitter3DComponent>();
+				if (node["Playing"]) c.Playing = node["Playing"].as<bool>();
+				if (node["Looping"]) c.Looping = node["Looping"].as<bool>();
+				if (node["AdditiveBlend"]) c.AdditiveBlend = node["AdditiveBlend"].as<bool>();
+				if (node["MaxParticles"]) c.MaxParticles = node["MaxParticles"].as<uint32_t>();
+				if (node["EmissionRate"]) c.EmissionRate = node["EmissionRate"].as<float>();
+				if (node["Shape"]) c.Shape = (ParticleEmitter3DComponent::EmitterShape)node["Shape"].as<int>();
+				if (node["ShapeExtents"]) c.ShapeExtents = { node["ShapeExtents"][0].as<float>(), node["ShapeExtents"][1].as<float>(), node["ShapeExtents"][2].as<float>() };
+				if (node["VelocityMin"]) c.VelocityMin = { node["VelocityMin"][0].as<float>(), node["VelocityMin"][1].as<float>(), node["VelocityMin"][2].as<float>() };
+				if (node["VelocityMax"]) c.VelocityMax = { node["VelocityMax"][0].as<float>(), node["VelocityMax"][1].as<float>(), node["VelocityMax"][2].as<float>() };
+				if (node["Gravity"]) c.Gravity = { node["Gravity"][0].as<float>(), node["Gravity"][1].as<float>(), node["Gravity"][2].as<float>() };
+				if (node["LifeTimeMin"]) c.LifeTimeMin = node["LifeTimeMin"].as<float>();
+				if (node["LifeTimeMax"]) c.LifeTimeMax = node["LifeTimeMax"].as<float>();
+				if (node["SizeBegin"]) c.SizeBegin = node["SizeBegin"].as<float>();
+				if (node["SizeEnd"]) c.SizeEnd = node["SizeEnd"].as<float>();
+				if (node["RotationSpeed"]) c.RotationSpeed = node["RotationSpeed"].as<float>();
+				if (node["ColorBegin"]) c.ColorBegin = { node["ColorBegin"][0].as<float>(), node["ColorBegin"][1].as<float>(), node["ColorBegin"][2].as<float>(), node["ColorBegin"][3].as<float>() };
+				if (node["ColorEnd"]) c.ColorEnd = { node["ColorEnd"][0].as<float>(), node["ColorEnd"][1].as<float>(), node["ColorEnd"][2].as<float>(), node["ColorEnd"][3].as<float>() };
+				if (node["EmissiveIntensity"]) c.EmissiveIntensity = node["EmissiveIntensity"].as<float>();
+				if (node["SoftCircleFallback"]) c.SoftCircleFallback = node["SoftCircleFallback"].as<bool>();
+				if (node["TextureUUID"]) {
+					c.TextureUUID = node["TextureUUID"].as<uint64_t>();
+					if (c.TextureUUID != 0) c.Texture = ResourceManager::Get<Texture2D>(c.TextureUUID);
+				}
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<ParticleEmitter3DComponent>();
+				out.WriteRaw(c.Playing);
+				out.WriteRaw(c.Looping);
+				out.WriteRaw(c.AdditiveBlend);
+				out.WriteRaw(c.MaxParticles);
+				out.WriteRaw(c.EmissionRate);
+				out.WriteRaw(c.Shape);
+				out.WriteRaw(c.ShapeExtents);
+				out.WriteRaw(c.VelocityMin);
+				out.WriteRaw(c.VelocityMax);
+				out.WriteRaw(c.Gravity);
+				out.WriteRaw(c.LifeTimeMin);
+				out.WriteRaw(c.LifeTimeMax);
+				out.WriteRaw(c.SizeBegin);
+				out.WriteRaw(c.SizeEnd);
+				out.WriteRaw(c.RotationSpeed);
+				out.WriteRaw(c.ColorBegin);
+				out.WriteRaw(c.ColorEnd);
+				out.WriteRaw(c.EmissiveIntensity);
+				out.WriteRaw(c.SoftCircleFallback);
+				uint64_t texUUID = c.Texture ? (uint64_t)c.Texture->Handle : (uint64_t)c.TextureUUID;
+				out.WriteRaw(texUUID);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				ParticleEmitter3DComponent c;
+				in.ReadRaw(c.Playing);
+				in.ReadRaw(c.Looping);
+				in.ReadRaw(c.AdditiveBlend);
+				in.ReadRaw(c.MaxParticles);
+				in.ReadRaw(c.EmissionRate);
+				in.ReadRaw(c.Shape);
+				in.ReadRaw(c.ShapeExtents);
+				in.ReadRaw(c.VelocityMin);
+				in.ReadRaw(c.VelocityMax);
+				in.ReadRaw(c.Gravity);
+				in.ReadRaw(c.LifeTimeMin);
+				in.ReadRaw(c.LifeTimeMax);
+				in.ReadRaw(c.SizeBegin);
+				in.ReadRaw(c.SizeEnd);
+				in.ReadRaw(c.RotationSpeed);
+				in.ReadRaw(c.ColorBegin);
+				in.ReadRaw(c.ColorEnd);
+				in.ReadRaw(c.EmissiveIntensity);
+				in.ReadRaw(c.SoftCircleFallback);
+				in.ReadRaw(c.TextureUUID);
+				if (c.TextureUUID != 0) c.Texture = ResourceManager::Get<Texture2D>(c.TextureUUID);
+				e.AddOrReplaceComponent<ParticleEmitter3DComponent>(c);
+			},
+			true
+			}
+		);
+
 	}
 }
 

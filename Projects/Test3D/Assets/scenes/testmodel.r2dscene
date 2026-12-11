@@ -1,11 +1,11 @@
 Scene: Scene Name
 RenderSettings:
-  LightingEnabled: true
+  LightingEnabled: false
   ShadowsEnabled: true
   BloomEnabled: true
   BloomIterations: 4
-  BloomIntensity: 1.071
-  BloomThreshold: 1.009
+  BloomIntensity: 3.382
+  BloomThreshold: 1
   ShadowBlurIterations: 5
   Ambient3DColor: [0.15, 0.17, 0.22]
   Ambient3DIntensity: 1

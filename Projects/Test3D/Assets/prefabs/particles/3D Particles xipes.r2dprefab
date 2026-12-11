@@ -1,0 +1,32 @@
+Prefab: Runic2D Prefab
+Entities:
+  - EntityID: 12042943344429119688
+    TagComponent:
+      Tag: 3D Particles xipes
+    TransformComponent:
+      Translation: [7.053951, 0.12527579, -5.298053]
+      Rotation: [0, 0, 0]
+      Scale: [1.0000013, 1.0000037, 0.9999995]
+    RelationshipComponent:
+      Parent: 0
+    ParticleEmitter3DComponent:
+      Playing: true
+      Looping: true
+      AdditiveBlend: true
+      MaxParticles: 2000
+      EmissionRate: 3074
+      Shape: 3
+      ShapeExtents: [0.35, 0.65, 0.35]
+      VelocityMin: [-1, 2.5, -1]
+      VelocityMax: [1, 5, 1]
+      Gravity: [0, -2.81, 0]
+      LifeTimeMin: 0.85
+      LifeTimeMax: 7.2
+      SizeBegin: 0.15
+      SizeEnd: 0
+      RotationSpeed: 11.7
+      ColorBegin: [1, 0.5, 0.15, 1]
+      ColorEnd: [1, 0.1, 0, 0]
+      EmissiveIntensity: 2.2
+      SoftCircleFallback: true
+      TextureUUID: 0

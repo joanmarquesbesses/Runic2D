@@ -12,6 +12,7 @@
 #include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/ParticleSystem.h"
+#include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Motion/Animation2DSystem.h"
 #include "Runic2D/Systems/Motion/TweenSystem.h"
 #include "Runic2D/Systems/Render/DebugSystem.h"
@@ -63,6 +64,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<Render2DSystem>(), { SystemPhase::Render });
 		// Particles
 		AddSystem(CreateRef<ParticleSystem>(), { SystemPhase::Logic, SystemPhase::Render });
+		// 3D Particles
+		AddSystem(CreateRef<Particle3DSystem>(), { SystemPhase::PostUpdate, SystemPhase::Render });
 		// UI System
 		AddSystem(CreateRef<UISystem>(), { SystemPhase::Logic, SystemPhase::Render });
 		// 2D Animation
@@ -170,6 +173,7 @@ namespace Runic2D {
 		CopyComponent<MeshComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<DirectionalLightComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<PointLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<ParticleEmitter3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -346,6 +350,9 @@ namespace Runic2D {
 		if (render3DSystem)
 			render3DSystem->OnRender(this);
 
+		if (auto particle3DSystem = GetSystem<Particle3DSystem>())
+			particle3DSystem->OnRender(this);
+
 		if (auto render2DSystem = GetSystem<Render2DSystem>())
 			render2DSystem->OnRender(this);
 
@@ -374,6 +381,11 @@ namespace Runic2D {
 			animation2DSystem->OnUpdate(ts, this);
 		}
 
+		auto particle3DSystem = GetSystem<Particle3DSystem>();
+		if (particle3DSystem) {
+			particle3DSystem->OnUpdate(ts, this);
+		}
+
 		auto render3DSystem = GetSystem<Render3DSystem>();
 		if (render3DSystem) {
 			render3DSystem->SetCustomCamera(camera.GetViewMatrix(), camera.GetProjection(), camera.GetPosition(), camera.GetFocalPoint());
@@ -386,6 +398,10 @@ namespace Runic2D {
 		if (render3DSystem) {
 			render3DSystem->OnRender(this);
 			render3DSystem->ClearCustomCamera();
+		}
+
+		if (particle3DSystem) {
+			particle3DSystem->OnRender(this);
 		}
 
 		auto render2DSystem = GetSystem<Render2DSystem>();
@@ -589,6 +605,7 @@ namespace Runic2D {
 		CopyComponentIfExists<MeshComponent>(dst, src);
 		CopyComponentIfExists<DirectionalLightComponent>(dst, src);
 		CopyComponentIfExists<PointLight3DComponent>(dst, src);
+		CopyComponentIfExists<ParticleEmitter3DComponent>(dst, src);
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()
