@@ -8,7 +8,9 @@
 
 #include "Runic2D/Core/Base/Timestep.h"
 
+#ifndef R2D_DIST
 #include "Runic2D/ImGui/ImGuiLayer.h"
+#endif
 
 #include <vector>
 #include <mutex>
@@ -34,7 +36,9 @@ namespace Runic2D
 
 		void Close();
 
+#ifndef R2D_DIST
 		ImGuiLayer* GetImGuiLayer() { return m_ImGuiLayer; }
+#endif
 
 		float GetAverageFPS() const { return m_AverageFPS; }
 		float GetAverageFrameTimeMs() const { return m_AverageFrameTimeMs; }
@@ -53,7 +57,9 @@ namespace Runic2D
 		bool OnWindowResize(WindowResizeEvent& e);
 
 		std::unique_ptr<Window> m_Window;
-		ImGuiLayer* m_ImGuiLayer;
+#ifndef R2D_DIST
+		ImGuiLayer* m_ImGuiLayer = nullptr;
+#endif
 		bool m_Running = true;
 		bool m_Minimized = false;
 		LayerStack m_LayerStack;

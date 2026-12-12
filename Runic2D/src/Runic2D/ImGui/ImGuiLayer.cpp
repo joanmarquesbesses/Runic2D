@@ -1,4 +1,5 @@
 #include "R2Dpch.h"
+#ifndef R2D_DIST
 #include "ImGuiLayer.h"
 
 #include "backends/imgui_impl_opengl3.h"
@@ -172,3 +173,4 @@ namespace Runic2D
 
 	
 } // namespace Runic2D
+#endif

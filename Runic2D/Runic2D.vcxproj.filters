@@ -444,6 +444,9 @@
     <ClInclude Include="src\Runic2D\Systems\Motion\TweenSystem.h">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClInclude>
+    <ClInclude Include="src\Runic2D\Systems\Physics\Physics3DSystem.h">
+      <Filter>src\Runic2D\Systems\Physics</Filter>
+    </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Physics\PhysicsSystem.h">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClInclude>
@@ -1743,7 +1746,6 @@
     <ClInclude Include="vendor\stb_image\stb_image.h">
       <Filter>vendor\stb_image</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Physics\Physics3DSystem.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">
@@ -1959,6 +1961,9 @@
     <ClCompile Include="src\Runic2D\Systems\Motion\TweenSystem.cpp">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClCompile>
+    <ClCompile Include="src\Runic2D\Systems\Physics\Physics3DSystem.cpp">
+      <Filter>src\Runic2D\Systems\Physics</Filter>
+    </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Physics\PhysicsSystem.cpp">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClCompile>
@@ -1998,6 +2003,5 @@
     <ClCompile Include="vendor\stb_image\stb_image.cpp">
       <Filter>vendor\stb_image</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Physics\Physics3DSystem.cpp" />
   </ItemGroup>
 </Project>

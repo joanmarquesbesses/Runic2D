@@ -13,7 +13,13 @@
 #include "Runic2D/Core/Input/MouseButtonCodes.h"
 #include "Runic2D/Core/Input/InputManager.h"
 
+#include "Runic2D/Events/ApplicationEvent.h"
+#include "Runic2D/Events/KeyEvent.h"
+#include "Runic2D/Events/MouseEvent.h"
+
+#ifndef R2D_DIST
 #include "Runic2D/ImGui/ImGuiLayer.h"
+#endif
 
 #include "Runic2D/Project/Project.h"
 #include "Runic2D/Scene/Scene.h"

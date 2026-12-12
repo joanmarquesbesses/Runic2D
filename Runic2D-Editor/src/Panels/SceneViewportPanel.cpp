@@ -36,9 +36,9 @@ namespace Runic2D {
 
 		m_ViewportFocused = ImGui::IsWindowFocused();
 		m_ViewportHovered = ImGui::IsWindowHovered();
-		Application::Get().GetImGuiLayer()->SetBlockEvents(!m_ViewportFocused && !m_ViewportHovered);
 
 #ifndef R2D_DIST
+		Application::Get().GetImGuiLayer()->SetBlockEvents(!m_ViewportFocused && !m_ViewportHovered);
 		InputManager::SetViewportFocused(m_ViewportFocused && m_ViewportHovered);
 #endif
 

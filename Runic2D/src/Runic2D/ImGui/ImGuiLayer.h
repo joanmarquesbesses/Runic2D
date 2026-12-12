@@ -1,5 +1,5 @@
 ﻿#pragma once
-
+#ifndef R2D_DIST
 #include "Runic2D/Core/App/Layer.h"
 
 #include "Runic2D/Events/ApplicationEvent.h"
@@ -29,3 +29,4 @@ namespace Runic2D
 		float m_Time = 0.0f;
 	};
 }
+#endif

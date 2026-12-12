@@ -122,7 +122,6 @@ project "Runic2D"
 		"Jolt",
 		"GLFW",
 		"Glad",
-		"ImGui",
 		"yaml-cpp",
 		"opengl32.lib",
 		"msdf-atlas-gen"
@@ -154,11 +153,13 @@ project "Runic2D"
 		defines { "R2D_DEBUG", "JPH_ENABLE_ASSERTS" }
 		runtime "Debug"
 		symbols "on"
+		links { "ImGui" }
 
 	filter "configurations:Release"
 		defines "R2D_RELEASE"
 		runtime "Release"
 		optimize "on"
+		links { "ImGui" }
 
 	filter "configurations:Dist"
 		defines "R2D_DIST"
