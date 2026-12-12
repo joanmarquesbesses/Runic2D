@@ -47,8 +47,7 @@ namespace Runic2D {
 				Entity cam = scene->GetPrimaryCameraEntity();
 				if (cam) {
 					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					auto& tc = cam.GetComponent<TransformComponent>();
-					Renderer2D::BeginScene(camera, tc.GetTransform());
+					Renderer2D::BeginScene(camera, cam.GetWorldTransform());
 				}
 			}
 
@@ -484,21 +483,65 @@ namespace Runic2D {
 
 		Entity cam = scene->GetPrimaryCameraEntity();
 		if (!cam) return;
-			
+
 		auto& camera = cam.GetComponent<CameraComponent>().Camera;
-		auto& tc = cam.GetComponent<TransformComponent>();
+		glm::mat4 worldTx = cam.GetWorldTransform();
+
+		glm::vec3 worldPos, scale, skew;
+		glm::quat worldRot;
+		glm::vec4 perspective;
+		glm::decompose(worldTx, scale, worldRot, worldPos, skew, perspective);
+		worldRot = glm::normalize(worldRot);
+
+		glm::mat4 camPose = glm::translate(glm::mat4(1.0f), worldPos) * glm::toMat4(worldRot);
+		glm::vec4 color = { 0.0f, 1.0f, 0.0f, 1.0f };
 
 		Renderer2D::BeginScene(m_CustomViewProj);
 
-		float orthoSize = camera.GetOrthographicSize();
-		float height = orthoSize;
-
 		float aspectRatio = camera.GetAspectRatio();
-		float width = height * aspectRatio;
+		if (aspectRatio <= 0.0f) aspectRatio = 16.0f / 9.0f;
 
-		glm::mat4 debugTransform = tc.GetTransform() * glm::scale(glm::mat4(1.0f), { width, height, 1.0f });
+		if (camera.GetProjectionType() == SceneCamera::ProjectionType::Orthographic)
+		{
+			float height = camera.GetOrthographicSize();
+			float width = height * aspectRatio;
+			glm::mat4 debugTransform = camPose * glm::scale(glm::mat4(1.0f), { width, height, 1.0f });
+			Renderer2D::DrawRect(debugTransform, color);
+		}
+		else
+		{
+			float fov = camera.GetPerspectiveVerticalFOV();
+			float nearD = std::max(camera.GetPerspectiveNearClip(), 0.01f);
+			float farD = std::min(camera.GetPerspectiveFarClip(), 5.0f);
+			if (farD <= nearD) farD = nearD + 1.0f;
 
-		Renderer2D::DrawRect(debugTransform, { 0.0f, 1.0f, 0.0f, 1.0f });
+			float tanHalfFov = std::tan(fov * 0.5f);
+			float nh = nearD * tanHalfFov;
+			float nw = nh * aspectRatio;
+			float fh = farD * tanHalfFov;
+			float fw = fh * aspectRatio;
+
+			glm::vec3 n[4] = {
+				glm::vec3(camPose * glm::vec4(-nw, -nh, -nearD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(nw, -nh, -nearD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(nw,  nh, -nearD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(-nw,  nh, -nearD, 1.0f))
+			};
+			glm::vec3 f[4] = {
+				glm::vec3(camPose * glm::vec4(-fw, -fh, -farD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(fw, -fh, -farD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(fw,  fh, -farD, 1.0f)),
+				glm::vec3(camPose * glm::vec4(-fw,  fh, -farD, 1.0f))
+			};
+
+			for (int i = 0; i < 4; i++)
+			{
+				int next = (i + 1) % 4;
+				Renderer2D::DrawLine(n[i], n[next], color);
+				Renderer2D::DrawLine(f[i], f[next], color);
+				Renderer2D::DrawLine(n[i], f[i], color);
+			}
+		}
 
 		Renderer2D::EndScene();
 	}

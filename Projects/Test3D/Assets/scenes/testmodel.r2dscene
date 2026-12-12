@@ -35,26 +35,49 @@ Entities:
       MeshHandle: 16701687052758235385
       Color: [1, 1, 1, 1]
       Visible: true
-  - EntityID: 11279725457556686921
+  - EntityID: 14674274910296420481
     TagComponent:
-      Tag: Camera
+      Tag: Player
     TransformComponent:
-      Translation: [4.6105413, 4.3909826, 18.102688]
-      Rotation: [-0.190577, 0, 0]
-      Scale: [1, 0.99999976, 0.99999976]
+      Translation: [0, -2.5447567, -6.9129972]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
     RelationshipComponent:
       Parent: 0
-    CameraComponent:
-      Camera:
-        ProjectionType: 0
-        PerspectiveFOV: 0.7853982
-        PerspectiveNear: 0.01
-        PerspectiveFar: 1000
-        OrthographicSize: 10
-        OrthographicNear: -1
-        OrthographicFar: 1
-      Primary: true
-      FixedAspectRatio: false
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 70
+      LinearDamping: 0
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: true
+      LockRotationY: true
+      LockRotationZ: true
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 4
+      MaskBits: 4294967295
+      EnableContactEvents: true
+      EnableSensorEvents: true
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.4
+      Height: 1.8
+      Friction: 0
+      Restitution: 0
+      IsTrigger: false
+    Player Movement:
+      WalkSpeed: 6
+      SprintSpeed: 9
+      JumpSpeed: 6.5
+      GroundAcceleration: 45
+      GroundDeceleration: 35
+      AirControl: 0.35
+      MaxPitchDeg: 89
+      GroundCheckMargin: 0.12
   - EntityID: 2773982976124101791
     TagComponent:
       Tag: DamagedHelmet
@@ -107,11 +130,6 @@ Entities:
       Scale: [83.98344, 0.70388097, 75.1396]
     RelationshipComponent:
       Parent: 0
-    MeshComponent:
-      Type: 0
-      MeshHandle: 0
-      Color: [0.08235294, 0.08235294, 0.08235294, 1]
-      Visible: true
     Rigidbody3DComponent:
       Type: 0
       Mass: 1
@@ -136,6 +154,11 @@ Entities:
       Friction: 0.5
       Restitution: 0
       IsTrigger: false
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [0.08235294, 0.08235294, 0.08235294, 1]
+      Visible: true
   - EntityID: 2074098430666903863
     TagComponent:
       Tag: 3d point light
@@ -648,11 +671,6 @@ Entities:
       Scale: [0.9999999, 0.99999976, 0.9999994]
     RelationshipComponent:
       Parent: 0
-    MeshComponent:
-      Type: 0
-      MeshHandle: 0
-      Color: [1, 1, 1, 1]
-      Visible: true
     Rigidbody3DComponent:
       Type: 0
       Mass: 1
@@ -677,6 +695,11 @@ Entities:
       Friction: 0.5
       Restitution: 0.63
       IsTrigger: false
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
   - EntityID: 3225278401771908091
     TagComponent:
       Tag: Caixa spherecollider
@@ -686,11 +709,6 @@ Entities:
       Scale: [0.99999976, 0.9999997, 0.99999976]
     RelationshipComponent:
       Parent: 0
-    MeshComponent:
-      Type: 0
-      MeshHandle: 0
-      Color: [1, 1, 1, 1]
-      Visible: true
     Rigidbody3DComponent:
       Type: 1
       Mass: 1
@@ -715,6 +733,11 @@ Entities:
       Friction: 0.5
       Restitution: 0.35
       IsTrigger: false
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
   - EntityID: 14058277543176363085
     TagComponent:
       Tag: Caixa boxcollider
@@ -724,11 +747,6 @@ Entities:
       Scale: [0.9999999, 0.99999976, 0.9999994]
     RelationshipComponent:
       Parent: 0
-    MeshComponent:
-      Type: 0
-      MeshHandle: 0
-      Color: [1, 1, 1, 1]
-      Visible: true
     Rigidbody3DComponent:
       Type: 1
       Mass: 1
@@ -753,3 +771,53 @@ Entities:
       Friction: 0.5
       Restitution: 0.63
       IsTrigger: false
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+  - EntityID: 12306292853946456139
+    TagComponent:
+      Tag: LevelManager
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    NativeScriptComponent:
+      ClassName: Test3DLevelManager
+  - EntityID: 12806045014201173917
+    TagComponent:
+      Tag: PlayerCamera
+    TransformComponent:
+      Translation: [0, 0.65, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 14674274910296420481
+    CameraComponent:
+      Camera:
+        ProjectionType: 0
+        PerspectiveFOV: 1.2217305
+        PerspectiveNear: 0.05
+        PerspectiveFar: 1000
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
+  - EntityID: 15476516167548790690
+    TagComponent:
+      Tag: WeaponPlaceholder
+    TransformComponent:
+      Translation: [0.28, -0.22, -0.45]
+      Rotation: [0, -0, 0]
+      Scale: [0.08, 0.1, 0.45]
+    RelationshipComponent:
+      Parent: 12806045014201173917
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true

@@ -3,6 +3,8 @@
 #include "Runic2D/Scene/Entity.h"
 #include "Runic2D/Scene/Components/ScriptingComponents.h"
 
+#include "Core/Test3DLevelManager.h"
+
 namespace Test3D
 {
 
@@ -21,11 +23,12 @@ namespace Test3D
 
 		static std::vector<std::string> GetScriptNames()
 		{
-			return {};
+			return { "Test3DLevelManager" };
 		}
 
 		static void BindScript(std::string name, Runic2D::Entity entity)
 		{
+			REGISTER_SCRIPT(Test3DLevelManager);
 		}
 	}
 

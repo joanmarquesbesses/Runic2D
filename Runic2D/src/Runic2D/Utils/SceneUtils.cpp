@@ -45,7 +45,6 @@ namespace Runic2D::Utils {
 		if (!cameraEntity) return { 0.0f, 0.0f };
 
 		auto& camera = cameraEntity.GetComponent<CameraComponent>().Camera;
-		auto& camTrans = cameraEntity.GetComponent<TransformComponent>();
 
 		float x = (2.0f * mouseX) / vpWidth - 1.0f;
 		float y = 1.0f - (2.0f * mouseY) / vpHeight;
@@ -53,7 +52,7 @@ namespace Runic2D::Utils {
 
 		glm::vec3 ndc = { x, y, z };
 
-		glm::mat4 viewProj = camera.GetProjection() * glm::inverse(camTrans.GetTransform());
+		glm::mat4 viewProj = camera.GetProjection() * glm::inverse(cameraEntity.GetWorldTransform());
 		glm::mat4 invViewProj = glm::inverse(viewProj);
 
 		glm::vec4 worldPos = invViewProj * glm::vec4(ndc, 1.0f);

@@ -10,7 +10,7 @@ namespace Runic2D {
 		SFX
 	};
 
-	class AudioEngine
+	class RUNIC_API AudioEngine
 	{
 	public:
 		static void Init();

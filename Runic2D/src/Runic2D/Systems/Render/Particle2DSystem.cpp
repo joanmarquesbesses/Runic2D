@@ -76,9 +76,7 @@ namespace Runic2D {
 		if (cameraEntity) {
 
 			auto& camera = cameraEntity.GetComponent<CameraComponent>().Camera;
-			auto& camTransform = cameraEntity.GetComponent<TransformComponent>();
-
-			Renderer2D::BeginScene(camera, camTransform.GetTransform());
+			Renderer2D::BeginScene(camera, cameraEntity.GetWorldTransform());
 
 			for (auto& particle : m_ParticlePool)
 			{

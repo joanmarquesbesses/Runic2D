@@ -57,7 +57,8 @@ namespace Runic2D {
 		void SetRotationLocked(bool locked);
 		bool IsRotationLocked() const { return m_RotationLocked; }
 
-		void ResetDrag() { m_IsDragging = false; }
+		void ResetDrag();
+		bool IsFlyMode() const { return m_IsFlyMode; }
 
 		ProjectionType GetProjectionType() const { return m_ProjectionType; }
 		void SetProjectionType(ProjectionType type);
@@ -93,11 +94,13 @@ namespace Runic2D {
 		float m_Distance = 10.0f;
 		float m_Pitch = 0.0f, m_Yaw = 0.0f;
 
+		bool m_IsDragging = false;
+		bool m_IsFlyMode = false;
+		float m_FlySpeed = 8.0f;
+
 		float m_ViewportWidth = 1280, m_ViewportHeight = 720;
 
 		bool m_RotationLocked = false;
-
-		bool m_IsDragging = false;
 	};
 
 }

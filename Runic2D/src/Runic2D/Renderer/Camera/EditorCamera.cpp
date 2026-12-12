@@ -5,6 +5,8 @@
 #include "Runic2D/Core/Input/KeyCodes.h"
 #include "Runic2D/Core/Input/MouseButtonCodes.h"
 
+#include <algorithm>
+
 #include <glfw/glfw3.h>
 
 #define GLM_ENABLE_EXPERIMENTAL
@@ -80,12 +82,14 @@ namespace Runic2D {
 	void EditorCamera::OnUpdate(Timestep ts)
 	{
 		bool altPressed = Input::IsKeyPressed(KeyCode::LeftAlt);
+		bool rightPressed = Input::IsMouseButtonPressed(MouseButton::Right);
 		bool anyMousePressed = Input::IsMouseButtonPressed(MouseButton::Middle)
 			|| Input::IsMouseButtonPressed(MouseButton::Left)
-			|| Input::IsMouseButtonPressed(MouseButton::Right);
+			|| rightPressed;
 
 		if (altPressed && anyMousePressed)
 		{
+			m_IsFlyMode = false;
 			const glm::vec2& mouse{ Input::GetMouseX(), Input::GetMouseY() };
 			if (!m_IsDragging)
 			{
@@ -102,12 +106,70 @@ namespace Runic2D {
 				if (!m_RotationLocked)
 					MouseRotate(delta);
 			}
-			else if (Input::IsMouseButtonPressed(MouseButton::Right))
+			else if (rightPressed)
 				MouseZoom(delta.y);
+		}
+		else if (!altPressed && rightPressed)
+		{
+			if (!m_IsFlyMode)
+			{
+				m_IsFlyMode = true;
+				m_IsDragging = false;
+				Input::SetCursorMode(CursorMode::Locked);
+			}
+
+			glm::vec2 delta = Input::GetMouseDelta() * 0.003f;
+
+			if (m_ProjectionType == ProjectionType::Perspective && !m_RotationLocked)
+			{
+				glm::vec3 currentPos = m_Position;
+				m_Yaw += delta.x * RotationSpeed();
+				m_Pitch = std::clamp(m_Pitch + delta.y * RotationSpeed(), -glm::radians(89.0f), glm::radians(89.0f));
+				m_FocalPoint = currentPos + GetForwardDirection() * m_Distance;
+			}
+			else
+			{
+				MousePan(delta);
+			}
+
+			glm::vec3 forward = GetForwardDirection();
+			glm::vec3 right = GetRightDirection();
+			glm::vec3 up = { 0.0f, 1.0f, 0.0f };
+
+			glm::vec3 moveDir = { 0.0f, 0.0f, 0.0f };
+			if (m_ProjectionType == ProjectionType::Perspective)
+			{
+				if (Input::IsKeyPressed(KeyCode::W)) moveDir += forward;
+				if (Input::IsKeyPressed(KeyCode::S)) moveDir -= forward;
+				if (Input::IsKeyPressed(KeyCode::D)) moveDir += right;
+				if (Input::IsKeyPressed(KeyCode::A)) moveDir -= right;
+				if (Input::IsKeyPressed(KeyCode::E)) moveDir += up;
+				if (Input::IsKeyPressed(KeyCode::Q)) moveDir -= up;
+			}
+			else
+			{
+				if (Input::IsKeyPressed(KeyCode::W)) moveDir += up;
+				if (Input::IsKeyPressed(KeyCode::S)) moveDir -= up;
+				if (Input::IsKeyPressed(KeyCode::D)) moveDir += right;
+				if (Input::IsKeyPressed(KeyCode::A)) moveDir -= right;
+			}
+
+			float lenSq = glm::dot(moveDir, moveDir);
+			if (lenSq > 1e-6f)
+			{
+				moveDir /= std::sqrt(lenSq);
+				float speed = m_FlySpeed * (Input::IsKeyPressed(KeyCode::LeftShift) ? 2.5f : 1.0f);
+				m_FocalPoint += moveDir * speed * (float)ts;
+			}
 		}
 		else
 		{
 			m_IsDragging = false;
+			if (m_IsFlyMode)
+			{
+				m_IsFlyMode = false;
+				Input::SetCursorMode(CursorMode::Normal);
+			}
 		}
 
 		UpdateView();
@@ -121,6 +183,12 @@ namespace Runic2D {
 
 	bool EditorCamera::OnMouseScroll(MouseScrolledEvent& e)
 	{
+		if (m_IsFlyMode)
+		{
+			m_FlySpeed = std::clamp(m_FlySpeed * (1.0f + e.GetYOffset() * 0.15f), 1.0f, 100.0f);
+			return false;
+		}
+
 		float delta = e.GetYOffset() * 0.1f;
 		MouseZoom(delta);
 		UpdateView();
@@ -194,6 +262,16 @@ namespace Runic2D {
 			m_Pitch = 0.0f;
 			m_Yaw = 0.0f;
 			UpdateView();
+		}
+	}
+
+	void EditorCamera::ResetDrag()
+	{
+		m_IsDragging = false;
+		if (m_IsFlyMode)
+		{
+			m_IsFlyMode = false;
+			Input::SetCursorMode(CursorMode::Normal);
 		}
 	}
 }

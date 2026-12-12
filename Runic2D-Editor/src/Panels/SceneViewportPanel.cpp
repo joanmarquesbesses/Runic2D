@@ -44,11 +44,20 @@ namespace Runic2D {
 		m_ViewportHovered = ImGui::IsWindowHovered();
 
 #ifndef R2D_DIST
-		bool cursorLocked = m_IsPlayMode && (Input::GetCursorMode() == CursorMode::Locked);
+		bool cursorLocked = (Input::GetCursorMode() == CursorMode::Locked);
 		if (cursorLocked)
+		{
 			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
+			if (!m_ViewportFocused)
+			{
+				ImGui::SetWindowFocus();
+				m_ViewportFocused = true;
+			}
+		}
 		else
+		{
 			ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+		}
 
 		Application::Get().GetImGuiLayer()->SetBlockEvents(!m_ViewportFocused && !m_ViewportHovered);
 		InputManager::SetViewportFocused(cursorLocked ? m_ViewportFocused : (m_ViewportFocused && m_ViewportHovered));

@@ -5,7 +5,7 @@
 
 namespace Runic2D {
 
-	class AudioClip : public Asset
+	class RUNIC_API AudioClip : public Asset
 	{
 	public:
 		static Ref<AudioClip> Create(const std::string& filepath);

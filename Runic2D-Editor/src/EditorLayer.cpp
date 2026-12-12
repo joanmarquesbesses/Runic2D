@@ -113,10 +113,17 @@ namespace Runic2D
 			}
 		}
 
-		if (m_SceneState == SceneState::Edit && m_ViewportPanel.IsFocused())
+		bool rightFlyActive = (m_ViewportPanel.IsHovered() || m_EditorCamera.IsFlyMode()) && Input::IsMouseButtonPressed(MouseButton::Right);
+		if (m_SceneState == SceneState::Edit && (m_ViewportPanel.IsFocused() || rightFlyActive))
+		{
+			if (rightFlyActive && !m_ViewportPanel.IsFocused())
+				m_ViewportPanel.RequestFocus();
 			m_EditorCamera.OnUpdate(ts);
+		}
 		else
+		{
 			m_EditorCamera.ResetDrag();
+		}
 
 		m_FrameBuffer->Bind();
 		RenderCommand::SetClearColor({ 0.1f, 0.1f, 0.1f, 1.f });
@@ -298,6 +305,9 @@ namespace Runic2D
 		if (ImGui::GetIO().WantTextInput)
 			return false;
 
+		if (m_EditorCamera.IsFlyMode() || Input::IsMouseButtonPressed(MouseButton::Right))
+			return false;
+
 		bool ctrl = Input::IsKeyPressed(KeyCode::LeftControl) ||
 			Input::IsKeyPressed(KeyCode::RightControl);
 		bool shift = Input::IsKeyPressed(KeyCode::LeftShift) ||
@@ -463,6 +473,7 @@ namespace Runic2D
 	{
 		R2D_CORE_ASSERT(m_EditorScene, "No hi ha escena d'editor!");
 
+		m_EditorCamera.ResetDrag();
 		m_SceneState = SceneState::Play;
 		m_ViewportPanel.SetPlayMode(true);
 		m_ViewportPanel.RequestFocus();

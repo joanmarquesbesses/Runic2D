@@ -159,6 +159,14 @@ namespace Runic2D {
 			WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
 			data.FirstMouse = true;
 			data.MouseDelta = { 0.0f, 0.0f };
+
+			if (!focused && data.CurrentCursorMode == CursorMode::Locked)
+			{
+				data.CurrentCursorMode = CursorMode::Normal;
+				glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+				if (glfwRawMouseMotionSupported())
+					glfwSetInputMode(window, GLFW_RAW_MOUSE_MOTION, GLFW_FALSE);
+			}
 			});
 
 	}

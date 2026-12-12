@@ -63,7 +63,7 @@ namespace Runic2D {
 			{
 				cam.Valid = true;
 				cam.CameraPtr = &cameraEntity.GetComponent<CameraComponent>().Camera;
-				cam.Transform = cameraEntity.GetComponent<TransformComponent>().GetTransform();
+				cam.Transform = cameraEntity.GetWorldTransform();
 			}
 		}
 		return cam;
