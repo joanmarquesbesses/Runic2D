@@ -66,8 +66,8 @@ namespace Survivor {
                 m_CurrentSpeed += m_Acceleration * ts;
 
                 if (HasComponent<Rigidbody2DComponent>()) {
-                    auto& rb = GetComponent<Rigidbody2DComponent>();
-                    b2Body_SetLinearVelocity(rb.RuntimeBody, { dir.x * m_CurrentSpeed, dir.y * m_CurrentSpeed });
+                    if (auto phys2D = GetScene()->GetSystem<Physics2DSystem>())
+                        phys2D->SetLinearVelocity(GetEntity(), { dir.x * m_CurrentSpeed, dir.y * m_CurrentSpeed }, false);
                 }
                 else {
                     myTrans.SetTranslation(myTrans.GetTranslation() + glm::vec3(dir * m_CurrentSpeed * (float)ts, 0.0f));

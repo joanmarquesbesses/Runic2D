@@ -35,6 +35,8 @@ namespace Runic2D {
 		virtual void OnStop(Scene* scene) override;
 		virtual void OnUpdate(Timestep ts, Scene* scene) override;
 		virtual void OnFixedUpdate(Timestep ts, Scene* scene) override;
+		
+		bool HasActiveWorld() const;
 
 		void InstantiatePhysics(Entity entity, Scene* scene);
 		void UpdateEntityColliders(Entity entity);

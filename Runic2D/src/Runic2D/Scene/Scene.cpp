@@ -6,13 +6,13 @@
 
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Scripting/ScriptingSystem.h"
-#include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
 #include "Runic2D/Systems/Core/TransformSystem.h"
 #include "Runic2D/Systems/UI/UISystem.h"
 #include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
-#include "Runic2D/Systems/Render/ParticleSystem.h"
+#include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Motion/Animation2DSystem.h"
 #include "Runic2D/Systems/Motion/Animation3DSystem.h"
@@ -55,7 +55,7 @@ namespace Runic2D {
 		// Lifetime
 		AddSystem(CreateRef<LifetimeSystem>(), { SystemPhase::Logic });
 		// Physiscs
-		AddSystem(CreateRef<PhysicsSystem>(), { SystemPhase::Physics });
+		AddSystem(CreateRef<Physics2DSystem>(), { SystemPhase::Physics });
 		// 3D physics
 		AddSystem(CreateRef<Physics3DSystem>(), { SystemPhase::Physics });
 		// TransformSystem
@@ -67,7 +67,7 @@ namespace Runic2D {
 		// 2D Render
 		AddSystem(CreateRef<Render2DSystem>(), { SystemPhase::Render });
 		// Particles
-		AddSystem(CreateRef<ParticleSystem>(), { SystemPhase::Logic, SystemPhase::Render });
+		AddSystem(CreateRef<Particle2DSystem>(), { SystemPhase::Logic, SystemPhase::Render });
 		// 3D Particles
 		AddSystem(CreateRef<Particle3DSystem>(), { SystemPhase::PostUpdate, SystemPhase::Render });
 		// UI System
@@ -367,8 +367,8 @@ namespace Runic2D {
 		if (auto render2DSystem = GetSystem<Render2DSystem>())
 			render2DSystem->OnRender(this);
 
-		if (auto particleSystem = GetSystem<ParticleSystem>())
-			particleSystem->OnRender(this);
+		if (auto particle2DSystem = GetSystem<Particle2DSystem>())
+			particle2DSystem->OnRender(this);
 
 		if (m_SceneRenderer)
 			m_SceneRenderer->EndScenePass();

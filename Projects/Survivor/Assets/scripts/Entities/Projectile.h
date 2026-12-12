@@ -2,7 +2,7 @@
 #include "Runic2D/Scene/ScriptableEntity.h"
 
 class Runic2D::Texture2D;
-class Runic2D::ParticleSystem;
+class Runic2D::Particle2DSystem;
 
 using namespace Runic2D;
 
@@ -33,7 +33,7 @@ namespace Survivor {
 
         std::vector<Entity> m_HitList;
 
-        ParticleSystem* particleSystem = nullptr;
+        Particle2DSystem* particleSystem = nullptr;
     };
 
 }

@@ -1,6 +1,7 @@
 #include "R2Dpch.h"
-#include "PhysicsSystem.h"
+#include "Physics2DSystem.h"
 
+#include "Runic2D/Scene/Scene.h"
 #include "Runic2D/Scene/Entity.h"
 #include "Runic2D/Scene/Components/CoreComponents.h"
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
@@ -9,9 +10,15 @@
 #include "Runic2D/Core/App/Application.h"
 #include "Runic2D/Core/Threading/JobSystem.h"
 
-#include <box2d/types.h>
+#include <box2d/box2d.h>
 
 namespace Runic2D {
+
+	struct Physics2DWorldData
+	{
+		b2WorldId WorldId = b2_nullWorldId;
+		Scene* ScenePtr = nullptr;
+	};
 
 	static void* Box2D_EnqueueTask(b2TaskCallback* task, int itemCount, int minRange, void* taskContext, void* userContext)
 	{
@@ -34,38 +41,57 @@ namespace Runic2D {
 	{
 		switch (bodyType)
 		{
-			case Rigidbody2DComponent::BodyType::Static:    return b2_staticBody;
-			case Rigidbody2DComponent::BodyType::Dynamic:   return b2_dynamicBody;
-			case Rigidbody2DComponent::BodyType::Kinematic: return b2_kinematicBody;
+		case Rigidbody2DComponent::BodyType::Static:    return b2_staticBody;
+		case Rigidbody2DComponent::BodyType::Dynamic:   return b2_dynamicBody;
+		case Rigidbody2DComponent::BodyType::Kinematic: return b2_kinematicBody;
 		}
 		return b2_staticBody;
 	}
 
-	void PhysicsSystem::OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity)
+	Physics2DSystem::Physics2DSystem() = default;
+
+	Physics2DSystem::~Physics2DSystem()
+	{
+		if (m_World)
+			CleanupWorld(m_World->ScenePtr);
+	}
+
+	bool Physics2DSystem::HasActiveWorld() const
+	{
+		return m_World && B2_IS_NON_NULL(m_World->WorldId);
+	}
+
+	void Physics2DSystem::OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity)
 	{
 		auto& rb2d = registry.get<Rigidbody2DComponent>(entity);
-		if (B2_IS_NON_NULL(rb2d.RuntimeBody)) {
-			b2DestroyBody(rb2d.RuntimeBody);
+		b2BodyId bodyId = b2LoadBodyId(rb2d.RuntimeBodyID);
+		if (B2_IS_NON_NULL(bodyId))
+		{
+			b2DestroyBody(bodyId);
+			rb2d.RuntimeBodyID = 0;
 		}
 	}
 
-	void PhysicsSystem::InstantiatePhysics(Entity entity, Scene* scene)
+	void Physics2DSystem::InstantiatePhysics(Entity entity, Scene* scene)
 	{
+		if (!HasActiveWorld() || !entity.HasComponent<Rigidbody2DComponent>())
+			return;
+
 		auto& transform = entity.GetComponent<TransformComponent>();
 		auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
 
-		glm::mat4 wolrdTransform = entity.GetWorldTransform();
+		glm::mat4 worldTransform = entity.GetWorldTransform();
 
 		b2BodyDef bodyDef = b2DefaultBodyDef();
 		bodyDef.type = Rigidbody2DTypeToBox2D(rb2d.Type);
-		bodyDef.position = { wolrdTransform[3].x, wolrdTransform[3].y };
+		bodyDef.position = { worldTransform[3].x, worldTransform[3].y };
 		bodyDef.rotation = b2MakeRot(transform.GetRotation().z);
 		bodyDef.enableSleep = true;
 		bodyDef.motionLocks.angularZ = rb2d.FixedRotation;
 		bodyDef.gravityScale = rb2d.GravityScale;
 
-		b2BodyId bodyId = b2CreateBody(scene->GetPhysicsWorldID(), &bodyDef);
-		rb2d.RuntimeBody = bodyId;
+		b2BodyId bodyId = b2CreateBody(m_World->WorldId, &bodyDef);
+		rb2d.RuntimeBodyID = b2StoreBodyId(bodyId);
 
 		b2Vec2 spawnPos = b2Body_GetPosition(bodyId);
 		rb2d.PreviousTranslation = { spawnPos.x, spawnPos.y };
@@ -78,7 +104,6 @@ namespace Runic2D {
 
 			b2ShapeDef shapeDef = b2DefaultShapeDef();
 			shapeDef.density = bc2d.Density;
-
 			shapeDef.userData = (void*)(uintptr_t)entity.GetUUID();
 			shapeDef.isSensor = bc2d.IsSensor;
 			shapeDef.filter.categoryBits = bc2d.CategoryBits;
@@ -95,7 +120,7 @@ namespace Runic2D {
 			b2ShapeId shapeId = b2CreatePolygonShape(bodyId, &shapeDef, &boxPolygon);
 			b2Shape_SetFriction(shapeId, bc2d.Friction);
 			b2Shape_SetRestitution(shapeId, bc2d.Restitution);
-			bc2d.RuntimeShape = shapeId;
+			bc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 		}
 
 		if (entity.HasComponent<CircleCollider2DComponent>())
@@ -104,7 +129,6 @@ namespace Runic2D {
 
 			b2ShapeDef shapeDef = b2DefaultShapeDef();
 			shapeDef.density = cc2d.Density;
-
 			shapeDef.userData = (void*)(uintptr_t)entity.GetUUID();
 			shapeDef.isSensor = cc2d.IsSensor;
 			shapeDef.filter.categoryBits = cc2d.CategoryBits;
@@ -123,7 +147,7 @@ namespace Runic2D {
 			b2ShapeId shapeId = b2CreateCircleShape(bodyId, &shapeDef, &circle);
 			b2Shape_SetFriction(shapeId, cc2d.Friction);
 			b2Shape_SetRestitution(shapeId, cc2d.Restitution);
-			cc2d.RuntimeShape = shapeId;
+			cc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 		}
 
 		if (entity.HasComponent<PolygonCollider2DComponent>())
@@ -149,12 +173,12 @@ namespace Runic2D {
 									(pc2d.Vertices[i].y + pc2d.Offset.y) * scale.y };
 				}
 
-				b2Hull hull = b2ComputeHull(b2Points.data(), b2Points.size());
+				b2Hull hull = b2ComputeHull(b2Points.data(), (int)b2Points.size());
 				b2Polygon polygon = b2MakePolygon(&hull, 0.0f);
 				b2ShapeId shapeId = b2CreatePolygonShape(bodyId, &shapeDef, &polygon);
 				b2Shape_SetFriction(shapeId, pc2d.Friction);
 				b2Shape_SetRestitution(shapeId, pc2d.Restitution);
-				pc2d.RuntimeShape = shapeId;
+				pc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 			}
 		}
 
@@ -165,59 +189,27 @@ namespace Runic2D {
 		}
 	}
 
-	void PhysicsSystem::SetCollisionEnabled(Entity entity, bool enabled) {
-
-		if (entity.HasComponent<BoxCollider2DComponent>())
-		{
-			auto& bc2d = entity.GetComponent<BoxCollider2DComponent>();
-			if (b2Shape_IsValid(bc2d.RuntimeShape))
-			{
-				b2Filter filter = b2Shape_GetFilter(bc2d.RuntimeShape);
-				filter.maskBits = enabled ? 0xFFFFFFFF : 0x00000000;
-				b2Shape_SetFilter(bc2d.RuntimeShape, filter);
-			}
-		}
-
-		if (entity.HasComponent<CircleCollider2DComponent>())
-		{
-			auto& cc2d = entity.GetComponent<CircleCollider2DComponent>();
-			if (b2Shape_IsValid(cc2d.RuntimeShape))
-			{
-				b2Filter filter = b2Shape_GetFilter(cc2d.RuntimeShape);
-				filter.maskBits = enabled ? 0xFFFFFFFF : 0x00000000;
-				b2Shape_SetFilter(cc2d.RuntimeShape, filter);
-			}
-		}
-
-		if (entity.HasComponent<PolygonCollider2DComponent>())
-		{
-			auto& pc2d = entity.GetComponent<PolygonCollider2DComponent>();
-			if (b2Shape_IsValid(pc2d.RuntimeShape))
-			{
-				b2Filter filter = b2Shape_GetFilter(pc2d.RuntimeShape);
-				filter.maskBits = enabled ? 0xFFFFFFFF : 0x00000000;
-				b2Shape_SetFilter(pc2d.RuntimeShape, filter);
-			}
-		}
+	void Physics2DSystem::SetCollisionEnabled(Entity entity, bool enabled)
+	{
+		SetFilterMaskBits(entity, enabled ? 0xFFFFFFFFu : 0x00000000u);
 	}
 
-	void PhysicsSystem::UpdateEntityColliders(Entity entity) {
+	void Physics2DSystem::UpdateEntityColliders(Entity entity)
+	{
 		if (!entity.HasComponent<Rigidbody2DComponent>()) return;
 
 		auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
 		auto& transform = entity.GetComponent<TransformComponent>();
 
-		if (B2_IS_NULL(rb2d.RuntimeBody)) return;
-
-		b2BodyId bodyId = rb2d.RuntimeBody;
+		b2BodyId bodyId = b2LoadBodyId(rb2d.RuntimeBodyID);
+		if (B2_IS_NULL(bodyId)) return;
 
 		if (entity.HasComponent<BoxCollider2DComponent>())
 		{
 			auto& bc2d = entity.GetComponent<BoxCollider2DComponent>();
-			if (B2_IS_NON_NULL(bc2d.RuntimeShape))
-			{
-				b2DestroyShape(bc2d.RuntimeShape, false);
-			}
+			b2ShapeId oldShape = b2LoadShapeId(bc2d.RuntimeShapeID);
+			if (B2_IS_NON_NULL(oldShape))
+				b2DestroyShape(oldShape, false);
 
 			b2ShapeDef shapeDef = b2DefaultShapeDef();
 			shapeDef.density = bc2d.Density;
@@ -235,21 +227,17 @@ namespace Runic2D {
 			b2Polygon boxPolygon = b2MakeOffsetBox(hx, hy, { bc2d.Offset.x * transform.GetScale().x, bc2d.Offset.y * transform.GetScale().y }, b2MakeRot(0.0f));
 
 			b2ShapeId shapeId = b2CreatePolygonShape(bodyId, &shapeDef, &boxPolygon);
-
 			b2Shape_SetFriction(shapeId, bc2d.Friction);
 			b2Shape_SetRestitution(shapeId, bc2d.Restitution);
-
-			bc2d.RuntimeShape = shapeId;
+			bc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 		}
 
 		if (entity.HasComponent<CircleCollider2DComponent>())
 		{
 			auto& cc2d = entity.GetComponent<CircleCollider2DComponent>();
-
-			if (B2_IS_NON_NULL(cc2d.RuntimeShape))
-			{
-				b2DestroyShape(cc2d.RuntimeShape, false);
-			}
+			b2ShapeId oldShape = b2LoadShapeId(cc2d.RuntimeShapeID);
+			if (B2_IS_NON_NULL(oldShape))
+				b2DestroyShape(oldShape, false);
 
 			b2ShapeDef shapeDef = b2DefaultShapeDef();
 			shapeDef.density = cc2d.Density;
@@ -269,20 +257,18 @@ namespace Runic2D {
 			circle.radius = radius;
 
 			b2ShapeId shapeId = b2CreateCircleShape(bodyId, &shapeDef, &circle);
-
 			b2Shape_SetFriction(shapeId, cc2d.Friction);
 			b2Shape_SetRestitution(shapeId, cc2d.Restitution);
-
-			cc2d.RuntimeShape = shapeId;
+			cc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 		}
 
 		if (entity.HasComponent<PolygonCollider2DComponent>())
 		{
 			auto& pc2d = entity.GetComponent<PolygonCollider2DComponent>();
-			if (B2_IS_NON_NULL(pc2d.RuntimeShape))
-			{
-				b2DestroyShape(pc2d.RuntimeShape, false);
-			}
+			b2ShapeId oldShape = b2LoadShapeId(pc2d.RuntimeShapeID);
+			if (B2_IS_NON_NULL(oldShape))
+				b2DestroyShape(oldShape, false);
+
 			if (pc2d.Vertices.size() >= 3)
 			{
 				b2ShapeDef shapeDef = b2DefaultShapeDef();
@@ -294,6 +280,7 @@ namespace Runic2D {
 				shapeDef.isSensor = pc2d.IsSensor;
 				shapeDef.enableSensorEvents = pc2d.EnableSensorEvents;
 				shapeDef.enableContactEvents = pc2d.EnableContactEvents;
+
 				glm::vec3 scale = transform.GetScale();
 				std::vector<b2Vec2> b2Points(pc2d.Vertices.size());
 				for (size_t i = 0; i < pc2d.Vertices.size(); i++)
@@ -301,16 +288,16 @@ namespace Runic2D {
 					b2Points[i] = { (pc2d.Vertices[i].x + pc2d.Offset.x) * scale.x,
 									(pc2d.Vertices[i].y + pc2d.Offset.y) * scale.y };
 				}
-				b2Hull hull = b2ComputeHull(b2Points.data(), b2Points.size());
+				b2Hull hull = b2ComputeHull(b2Points.data(), (int)b2Points.size());
 				b2Polygon polygon = b2MakePolygon(&hull, 0.0f);
 				b2ShapeId shapeId = b2CreatePolygonShape(bodyId, &shapeDef, &polygon);
 				b2Shape_SetFriction(shapeId, pc2d.Friction);
 				b2Shape_SetRestitution(shapeId, pc2d.Restitution);
-				pc2d.RuntimeShape = shapeId;
+				pc2d.RuntimeShapeID = b2StoreShapeId(shapeId);
 			}
 			else
 			{
-				pc2d.RuntimeShape = b2_nullShapeId;
+				pc2d.RuntimeShapeID = 0;
 			}
 		}
 
@@ -320,18 +307,21 @@ namespace Runic2D {
 		}
 	}
 
-	void PhysicsSystem::OnStart(Scene* scene)
+	void Physics2DSystem::OnStart(Scene* scene)
 	{
+		CleanupWorld(scene);
+
+		m_World = CreateScope<Physics2DWorldData>();
+		m_World->ScenePtr = scene;
+
 		b2WorldDef worldDef = b2DefaultWorldDef();
 		worldDef.gravity = { 0.0f, -9.8f };
-
-		// Connect JobSystem
 		worldDef.workerCount = JobSystem::GetThreadCount();
 		worldDef.enqueueTask = Box2D_EnqueueTask;
 		worldDef.finishTask = Box2D_FinishTask;
 		worldDef.userTaskContext = scene;
 
-		scene->GetPhysicsWorldID() = b2CreateWorld(&worldDef);
+		m_World->WorldId = b2CreateWorld(&worldDef);
 
 		auto view = scene->GetEntityRegistry().view<Rigidbody2DComponent>();
 		for (auto e : view)
@@ -340,52 +330,50 @@ namespace Runic2D {
 			InstantiatePhysics(entity, scene);
 		}
 
-		scene->GetEntityRegistry().on_destroy<Rigidbody2DComponent>().connect<&PhysicsSystem::OnRigidbodyDestroyed>(this);
+		scene->GetEntityRegistry().on_destroy<Rigidbody2DComponent>().connect<&Physics2DSystem::OnRigidbodyDestroyed>(this);
 	}
 
-	void PhysicsSystem::OnStop(Scene* scene) {
-
-		scene->GetEntityRegistry().on_destroy<Rigidbody2DComponent>().disconnect<&PhysicsSystem::OnRigidbodyDestroyed>(this);
-
-		if (B2_IS_NON_NULL(scene->GetPhysicsWorldID()))
-		{
-			b2WorldId& PhysicsWorld = scene->GetPhysicsWorldID();
-			b2DestroyWorld(PhysicsWorld);
-			PhysicsWorld = b2_nullWorldId;
-		}
-
-		auto view = scene->GetEntityRegistry().view<Rigidbody2DComponent>();
-		for (auto e : view)
-		{
-			Entity entity = { e, scene };
-			auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
-			rb2d.RuntimeBody = b2_nullBodyId;
-
-			if (entity.HasComponent<BoxCollider2DComponent>())
-			{
-				auto& bc2d = entity.GetComponent<BoxCollider2DComponent>();
-				bc2d.RuntimeShape = b2_nullShapeId;
-			}
-
-			if (entity.HasComponent<CircleCollider2DComponent>())
-			{
-				auto& cc2d = entity.GetComponent<CircleCollider2DComponent>();
-				cc2d.RuntimeShape = b2_nullShapeId;
-			}
-
-			if (entity.HasComponent<PolygonCollider2DComponent>())
-			{
-				auto& pc2d = entity.GetComponent<PolygonCollider2DComponent>();
-				pc2d.RuntimeShape = b2_nullShapeId;
-			}
-		}
-	}
-
-	void PhysicsSystem::OnUpdate(Timestep ts, Scene* scene)
+	void Physics2DSystem::CleanupWorld(Scene* scene)
 	{
-		R2D_PROFILE_SCOPE("Physics System: OnUpdate");
+		if (scene)
+		{
+			scene->GetEntityRegistry().on_destroy<Rigidbody2DComponent>().disconnect<&Physics2DSystem::OnRigidbodyDestroyed>(this);
 
-		if (!scene->IsPaused() && B2_IS_NON_NULL(scene->GetPhysicsWorldID()))
+			auto view = scene->GetEntityRegistry().view<Rigidbody2DComponent>();
+			for (auto e : view)
+			{
+				Entity entity = { e, scene };
+				auto& rb2d = entity.GetComponent<Rigidbody2DComponent>();
+				rb2d.RuntimeBodyID = 0;
+				rb2d.InterpolationInitialized = false;
+
+				if (entity.HasComponent<BoxCollider2DComponent>())
+					entity.GetComponent<BoxCollider2DComponent>().RuntimeShapeID = 0;
+				if (entity.HasComponent<CircleCollider2DComponent>())
+					entity.GetComponent<CircleCollider2DComponent>().RuntimeShapeID = 0;
+				if (entity.HasComponent<PolygonCollider2DComponent>())
+					entity.GetComponent<PolygonCollider2DComponent>().RuntimeShapeID = 0;
+			}
+		}
+
+		if (m_World && B2_IS_NON_NULL(m_World->WorldId))
+		{
+			b2DestroyWorld(m_World->WorldId);
+			m_World->WorldId = b2_nullWorldId;
+		}
+		m_World.reset();
+	}
+
+	void Physics2DSystem::OnStop(Scene* scene)
+	{
+		CleanupWorld(scene);
+	}
+
+	void Physics2DSystem::OnUpdate(Timestep ts, Scene* scene)
+	{
+		R2D_PROFILE_SCOPE("Physics2D System: OnUpdate");
+
+		if (!scene->IsPaused() && HasActiveWorld())
 		{
 			float alpha = Application::Get().GetFixedUpdateAlpha();
 			auto& registry = scene->GetEntityRegistry();
@@ -406,10 +394,11 @@ namespace Runic2D {
 						entt::entity entity = entities[i];
 						auto& transform = registry.get<TransformComponent>(entity);
 						auto& rb = registry.get<Rigidbody2DComponent>(entity);
-						if (B2_IS_NON_NULL(rb.RuntimeBody) && rb.Type != Rigidbody2DComponent::BodyType::Static)
+						b2BodyId bodyId = b2LoadBodyId(rb.RuntimeBodyID);
+						if (B2_IS_NON_NULL(bodyId) && rb.Type != Rigidbody2DComponent::BodyType::Static)
 						{
-							b2Vec2 currentPos = b2Body_GetPosition(rb.RuntimeBody);
-							float currentRot = b2Rot_GetAngle(b2Body_GetRotation(rb.RuntimeBody));
+							b2Vec2 currentPos = b2Body_GetPosition(bodyId);
+							float currentRot = b2Rot_GetAngle(b2Body_GetRotation(bodyId));
 
 							float newX = glm::mix(rb.PreviousTranslation.x, currentPos.x, alpha);
 							float newY = glm::mix(rb.PreviousTranslation.y, currentPos.y, alpha);
@@ -428,84 +417,171 @@ namespace Runic2D {
 		}
 	}
 
-	void PhysicsSystem::OnFixedUpdate(Timestep ts, Scene* scene)
+	void Physics2DSystem::OnFixedUpdate(Timestep ts, Scene* scene)
 	{
-		R2D_PROFILE_SCOPE("Physics System: OnFixedUpdate");
+		R2D_PROFILE_SCOPE("Physics2D System: OnFixedUpdate");
 
-		if (B2_IS_NON_NULL(scene->GetPhysicsWorldID()))
+		if (!HasActiveWorld())
+			return;
+
+		b2WorldId physicsWorld = m_World->WorldId;
+
+		auto rbView = scene->GetEntityRegistry().view<Rigidbody2DComponent>();
+		for (auto e : rbView)
 		{
-			b2WorldId& PhysicsWorld = scene->GetPhysicsWorldID();
-			// Store previous state for interpolation before stepping the world
-			auto rbView = scene->GetEntityRegistry().view<Rigidbody2DComponent>();
-			for (auto e : rbView)
+			auto& rb2d = rbView.get<Rigidbody2DComponent>(e);
+			b2BodyId bodyId = b2LoadBodyId(rb2d.RuntimeBodyID);
+			if (B2_IS_NON_NULL(bodyId) && rb2d.InterpolationInitialized)
 			{
-				auto& rb2d = rbView.get<Rigidbody2DComponent>(e);
-				if (B2_IS_NON_NULL(rb2d.RuntimeBody) && rb2d.InterpolationInitialized)
-				{
-					b2Vec2 pos = b2Body_GetPosition(rb2d.RuntimeBody);
-					rb2d.PreviousTranslation = { pos.x, pos.y };
-					rb2d.PreviousRotation = b2Rot_GetAngle(b2Body_GetRotation(rb2d.RuntimeBody));
-				}
+				b2Vec2 pos = b2Body_GetPosition(bodyId);
+				rb2d.PreviousTranslation = { pos.x, pos.y };
+				rb2d.PreviousRotation = b2Rot_GetAngle(b2Body_GetRotation(bodyId));
 			}
+		}
 
-			b2World_Step(PhysicsWorld, ts, 4);
+		b2World_Step(physicsWorld, ts, 4);
 
-			b2ContactEvents events = b2World_GetContactEvents(PhysicsWorld);
+		b2ContactEvents events = b2World_GetContactEvents(physicsWorld);
+		for (int i = 0; i < events.beginCount; ++i)
+		{
+			b2ContactBeginTouchEvent* event = events.beginEvents + i;
 
-			for (int i = 0; i < events.beginCount; ++i)
+			uint64_t uuidA = (uintptr_t)b2Shape_GetUserData(event->shapeIdA);
+			uint64_t uuidB = (uintptr_t)b2Shape_GetUserData(event->shapeIdB);
+
+			Entity entityA = scene->GetEntityByUUID(uuidA);
+			Entity entityB = scene->GetEntityByUUID(uuidB);
+
+			if (entityA && entityA.HasComponent<NativeScriptComponent>())
 			{
-				b2ContactBeginTouchEvent* event = events.beginEvents + i;
-
-				b2ShapeId shapeA = event->shapeIdA;
-				b2ShapeId shapeB = event->shapeIdB;
-
-				uint64_t uuidA = (uintptr_t)b2Shape_GetUserData(shapeA);
-				uint64_t uuidB = (uintptr_t)b2Shape_GetUserData(shapeB);
-
-				Entity entityA = scene->GetEntityByUUID(uuidA);
-				Entity entityB = scene->GetEntityByUUID(uuidB);
-
-				if (entityA && entityA.HasComponent<NativeScriptComponent>())
-				{
-					auto& script = entityA.GetComponent<NativeScriptComponent>();
-					if (script.Instance) script.Instance->OnCollision(entityB);
-				}
-
-				if (entityB && entityB.HasComponent<NativeScriptComponent>())
-				{
-					auto& script = entityB.GetComponent<NativeScriptComponent>();
-					if (script.Instance) script.Instance->OnCollision(entityA);
-				}
+				auto& script = entityA.GetComponent<NativeScriptComponent>();
+				if (script.Instance) script.Instance->OnCollision(entityB);
 			}
-
-			b2SensorEvents sensorEvents = b2World_GetSensorEvents(PhysicsWorld);
-
-			for (int i = 0; i < sensorEvents.beginCount; ++i)
+			if (entityB && entityB.HasComponent<NativeScriptComponent>())
 			{
-				b2SensorBeginTouchEvent* event = sensorEvents.beginEvents + i;
+				auto& script = entityB.GetComponent<NativeScriptComponent>();
+				if (script.Instance) script.Instance->OnCollision(entityA);
+			}
+		}
 
-				b2ShapeId shapeA = event->sensorShapeId;
-				b2ShapeId shapeB = event->visitorShapeId;
+		b2SensorEvents sensorEvents = b2World_GetSensorEvents(physicsWorld);
+		for (int i = 0; i < sensorEvents.beginCount; ++i)
+		{
+			b2SensorBeginTouchEvent* event = sensorEvents.beginEvents + i;
 
-				uint64_t uuidA = (uintptr_t)b2Shape_GetUserData(shapeA);
-				uint64_t uuidB = (uintptr_t)b2Shape_GetUserData(shapeB);
+			uint64_t uuidA = (uintptr_t)b2Shape_GetUserData(event->sensorShapeId);
+			uint64_t uuidB = (uintptr_t)b2Shape_GetUserData(event->visitorShapeId);
 
-				Entity entityA = scene->GetEntityByUUID(uuidA);
-				Entity entityB = scene->GetEntityByUUID(uuidB);
+			Entity entityA = scene->GetEntityByUUID(uuidA);
+			Entity entityB = scene->GetEntityByUUID(uuidB);
 
-				if (entityA && entityA.HasComponent<NativeScriptComponent>())
-				{
-					auto& script = entityA.GetComponent<NativeScriptComponent>();
-					if (script.Instance) script.Instance->OnSensor(entityB);
-				}
-
-				if (entityB && entityB.HasComponent<NativeScriptComponent>())
-				{
-					auto& script = entityB.GetComponent<NativeScriptComponent>();
-					if (script.Instance) script.Instance->OnSensor(entityA);
-				}
+			if (entityA && entityA.HasComponent<NativeScriptComponent>())
+			{
+				auto& script = entityA.GetComponent<NativeScriptComponent>();
+				if (script.Instance) script.Instance->OnSensor(entityB);
+			}
+			if (entityB && entityB.HasComponent<NativeScriptComponent>())
+			{
+				auto& script = entityB.GetComponent<NativeScriptComponent>();
+				if (script.Instance) script.Instance->OnSensor(entityA);
 			}
 		}
 	}
-}
 
+	// =========================================================================
+	// API pública encapsulada
+	// =========================================================================
+
+	static b2BodyId GetValidBody2D(Entity entity)
+	{
+		if (!entity || !entity.HasComponent<Rigidbody2DComponent>())
+			return b2_nullBodyId;
+		b2BodyId id = b2LoadBodyId(entity.GetComponent<Rigidbody2DComponent>().RuntimeBodyID);
+		return b2Body_IsValid(id) ? id : b2_nullBodyId;
+	}
+
+	void Physics2DSystem::SetLinearVelocity(Entity entity, const glm::vec2& velocity, bool wake)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		b2Body_SetLinearVelocity(bodyId, { velocity.x, velocity.y });
+		if (wake) b2Body_SetAwake(bodyId, true);
+	}
+
+	glm::vec2 Physics2DSystem::GetLinearVelocity(Entity entity) const
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return { 0.0f, 0.0f };
+		b2Vec2 vel = b2Body_GetLinearVelocity(bodyId);
+		return { vel.x, vel.y };
+	}
+
+	void Physics2DSystem::ApplyLinearImpulse(Entity entity, const glm::vec2& impulse, const glm::vec2& point, bool wake)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		b2Body_ApplyLinearImpulse(bodyId, { impulse.x, impulse.y }, { point.x, point.y }, wake);
+	}
+
+	void Physics2DSystem::SetTransform(Entity entity, const glm::vec2& position, float angleRadians)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		b2Body_SetTransform(bodyId, { position.x, position.y }, b2MakeRot(angleRadians));
+	}
+
+	float Physics2DSystem::GetRotationAngle(Entity entity) const
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return 0.0f;
+		return b2Rot_GetAngle(b2Body_GetRotation(bodyId));
+	}
+
+	template<typename Fn>
+	static void ForEachBodyShape(b2BodyId bodyId, Fn&& fn)
+	{
+		int shapeCount = b2Body_GetShapeCount(bodyId);
+		if (shapeCount <= 0) return;
+		std::vector<b2ShapeId> shapes(shapeCount);
+		b2Body_GetShapes(bodyId, shapes.data(), shapeCount);
+		for (b2ShapeId shapeId : shapes)
+		{
+			if (b2Shape_IsValid(shapeId))
+				fn(shapeId);
+		}
+	}
+
+	void Physics2DSystem::SetFilterMaskBits(Entity entity, uint32_t maskBits)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		ForEachBodyShape(bodyId, [maskBits](b2ShapeId shapeId) {
+			b2Filter filter = b2Shape_GetFilter(shapeId);
+			filter.maskBits = maskBits;
+			b2Shape_SetFilter(shapeId, filter);
+			});
+	}
+
+	void Physics2DSystem::AddFilterMaskBits(Entity entity, uint32_t bits)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		ForEachBodyShape(bodyId, [bits](b2ShapeId shapeId) {
+			b2Filter filter = b2Shape_GetFilter(shapeId);
+			filter.maskBits |= bits;
+			b2Shape_SetFilter(shapeId, filter);
+			});
+	}
+
+	void Physics2DSystem::RemoveFilterMaskBits(Entity entity, uint32_t bits)
+	{
+		b2BodyId bodyId = GetValidBody2D(entity);
+		if (B2_IS_NULL(bodyId)) return;
+		ForEachBodyShape(bodyId, [bits](b2ShapeId shapeId) {
+			b2Filter filter = b2Shape_GetFilter(shapeId);
+			filter.maskBits &= ~bits;
+			b2Shape_SetFilter(shapeId, filter);
+			});
+	}
+
+}

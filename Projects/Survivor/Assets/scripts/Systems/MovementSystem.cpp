@@ -11,12 +11,14 @@ using namespace Runic2D;
 namespace Survivor {
 	void MovementSystem::OnFixedUpdate(Timestep ts, Scene* scene)
 	{
+		auto phys2D = scene->GetSystem<Physics2DSystem>();
+		if (!phys2D) return;
+
 		auto view = scene->GetEntityRegistry().view<MovementComponent, Rigidbody2DComponent>(entt::exclude<KnockbackComponent, DeadTag>);
 		view.each(
 			[&](auto entity, auto& mv, auto& rb)
 			{
-				b2BodyId bodyId = rb.RuntimeBody;
-				b2Body_SetLinearVelocity(bodyId, { mv.direction.x * mv.speed, mv.direction.y * mv.speed });
+				phys2D->SetLinearVelocity(Entity{ entity, scene }, { mv.direction.x * mv.speed, mv.direction.y * mv.speed }, false);
 			}
 		);
 	}

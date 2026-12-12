@@ -88,7 +88,6 @@ project "Runic2D"
 		"YAML_CPP_STATIC_DEFINE",
 		"MSDFGEN_PUBLIC=",
 		"B2_USE_DEFAULT_ALLOCATOR",
-		"BOX2D_DLL",
 		"JPH_OBJECT_STREAM"
 	}
 
@@ -127,10 +126,6 @@ project "Runic2D"
 		"msdf-atlas-gen"
 	}
 
-	libdirs { 
-        "bin/" .. outputdir .. "/Box2D" 
-    }
-
 	filter "system:windows"
 		systemversion "latest"
 
@@ -143,28 +138,36 @@ project "Runic2D"
 			"opengl32.lib"      
 		}
 
-	postbuildcommands
-    {
-        ("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Runic2D-Editor"),
-        ("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
-    }
-
 	filter "configurations:Debug"
 		defines { "R2D_DEBUG", "JPH_ENABLE_ASSERTS" }
 		runtime "Debug"
 		symbols "on"
 		links { "ImGui" }
+		postbuildcommands
+		{
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Runic2D-Editor"),
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
+		}
 
 	filter "configurations:Release"
 		defines "R2D_RELEASE"
 		runtime "Release"
 		optimize "on"
 		links { "ImGui" }
+		postbuildcommands
+		{
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Runic2D-Editor"),
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
+		}
 
 	filter "configurations:Dist"
 		defines "R2D_DIST"
 		runtime "Release"
 		optimize "on"
+		postbuildcommands
+		{
+			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
+		}
 
 	filter { "system:windows", "configurations:Debug" }
 		buildoptions { "/utf-8", "/bigobj" }
@@ -210,7 +213,6 @@ project "SandBox"
 		"Runic2D/vendor",
 		"%{IncludeDir.glm}",
 		"%{IncludeDir.entt}",
-		"%{IncludeDir.Box2D}",
 		"%{IncludeDir.msdf_atlas_gen}",
 		"Runic2D/vendor/msdf-atlas-gen/msdfgen"
 	}
@@ -286,7 +288,6 @@ project "Runic2D-Editor"
 		"%{IncludeDir.glm}",
 		"%{IncludeDir.entt}",
 		"%{IncludeDir.ImGuizmo}",
-		"%{IncludeDir.Box2D}",
 		"%{IncludeDir.msdf_atlas_gen}",
 		"%{IncludeDir.msdfgen}"
 	}
@@ -310,21 +311,13 @@ project "Runic2D-Editor"
 		optimize "on"
 
 	filter "configurations:Dist"
-		defines "R2D_DIST"
-		kind "WindowedApp"           
-		entrypoint "mainCRTStartup"
-		runtime "Release"
-		optimize "on"
+		kind "None"
 
 	filter { "system:windows", "configurations:Debug" }
 		buildoptions "/utf-8"
 
 	filter { "system:windows", "configurations:Release" }
 		buildoptions "/utf-8"
-
-	filter { "configurations:Dist", "system:windows" }
-		buildoptions "/utf-8"
-        entrypoint "mainCRTStartup"
 
 
 if not isSubmodule and activeGame then
@@ -349,9 +342,7 @@ project (activeGame)
 	defines
     {
         "MSDFGEN_PUBLIC=",
-        "YAML_CPP_STATIC_DEFINE",
-		"B2_USE_DEFAULT_ALLOCATOR",
-		"BOX2D_DLL"
+        "YAML_CPP_STATIC_DEFINE"
     }
 
     includedirs {
@@ -360,7 +351,6 @@ project (activeGame)
 		"Runic2D/vendor/spdlog/include",
         "%{IncludeDir.glm}",
         "%{IncludeDir.entt}",
-        "%{IncludeDir.Box2D}",
 		"%{IncludeDir.yaml_cpp}",
 		"%{IncludeDir.nlohmann}",
 		"%{IncludeDir.msdf_atlas_gen}",
@@ -370,7 +360,7 @@ project (activeGame)
         "Projects/" .. activeGame .. "/Assets/scripts"
     }
 
-    links { "Runic2D", "Box2D", "yaml-cpp" }
+    links { "Runic2D", "yaml-cpp" }
 
     filter "system:windows"
         systemversion "latest"
@@ -379,17 +369,17 @@ project (activeGame)
 	filter "configurations:Debug"
         runtime "Debug"
         symbols "on"
-        defines { "R2D_DEBUG", "B2_USE_DEFAULT_ALLOCATOR" }
+        defines "R2D_DEBUG"
 
     filter "configurations:Release"
         runtime "Release"
         optimize "on"
-        defines { "R2D_RELEASE", "B2_USE_DEFAULT_ALLOCATOR" }
+        defines "R2D_RELEASE"
 
     filter "configurations:Dist"
         runtime "Release"
         optimize "on"
-        defines { "R2D_DIST", "B2_USE_DEFAULT_ALLOCATOR" }
+        defines "R2D_DIST"
 
 	postbuildcommands
     {

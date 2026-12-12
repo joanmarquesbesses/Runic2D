@@ -23,17 +23,15 @@ namespace Survivor {
                     EntityFactory::CreateExperienceGem(target.GetComponent<TransformComponent>().GetTranslation(), stats.XPDrop);
 
                     // Parem el cos físic
-                    if (target.HasComponent<Runic2D::Rigidbody2DComponent>()) {
-                        auto& rb = target.GetComponent<Runic2D::Rigidbody2DComponent>();
-                        if (B2_IS_NON_NULL(rb.RuntimeBody)) b2Body_SetLinearVelocity(rb.RuntimeBody, { 0.0f, 0.0f });
-                    }
+                    if (auto phys2D = target.GetScene()->GetSystem<Runic2D::Physics2DSystem>())
+                        phys2D->SetLinearVelocity(target, { 0.0f, 0.0f }, false);
 
                     // Tallem col·lisions
                     if (target.HasComponent<Runic2D::CircleCollider2DComponent>()) {
                         auto& coll = target.GetComponent<Runic2D::CircleCollider2DComponent>();
                         coll.CategoryBits = 0;
                         coll.MaskBits = 0;
-                        target.GetScene()->GetSystem<Runic2D::PhysicsSystem>()->UpdateEntityColliders(target);
+                        target.GetScene()->GetSystem<Runic2D::Physics2DSystem>()->UpdateEntityColliders(target);
                     }
 
                     if (target.HasComponent<AnimationComponent>()) {
@@ -61,20 +59,9 @@ namespace Survivor {
 
             if (target.HasComponent<Runic2D::Rigidbody2DComponent>()) {
                 auto& rb = target.GetComponent<Runic2D::Rigidbody2DComponent>();
-                if (B2_IS_NON_NULL(rb.RuntimeBody)) {
-                    b2Body_ApplyLinearImpulse(rb.RuntimeBody, { knockbackDir.x * 1.5f, knockbackDir.y * 1.5f }, { 0,0 }, true);
-
-                    // Treure el MaskBit d'enemics perquè no xoqui amb altres (el KnockbackSystem ja el tornarà a posar!)
-                    int shapeCount = b2Body_GetShapeCount(rb.RuntimeBody);
-                    if (shapeCount > 0) {
-                        std::vector<b2ShapeId> shapes(shapeCount);
-                        b2Body_GetShapes(rb.RuntimeBody, shapes.data(), shapeCount);
-                        for (auto shapeId : shapes) {
-                            b2Filter filter = b2Shape_GetFilter(shapeId);
-                            filter.maskBits &= ~PhysicsLayers::Enemy;
-                            b2Shape_SetFilter(shapeId, filter);
-                        }
-                    }
+                if (auto phys2D = target.GetScene()->GetSystem<Runic2D::Physics2DSystem>()) {
+                    phys2D->ApplyLinearImpulse(target, { knockbackDir.x * 1.5f, knockbackDir.y * 1.5f });
+                    phys2D->RemoveFilterMaskBits(target, PhysicsLayers::Enemy);
                 }
             }
 

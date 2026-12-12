@@ -16,6 +16,8 @@
 
 #include "Runic2D/Renderer/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
+#include "Runic2D/Systems/Physics/Physics2DSystem.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include <fstream>
 #include <yaml-cpp/yaml.h>
@@ -518,6 +520,22 @@ namespace Runic2D {
 					tc.SetRotation(oldRotation);
 					tc.SetScale(oldScale);
 				}
+			}
+		}
+
+		auto phys2D = scene->GetSystem<Physics2DSystem>();
+		auto phys3D = scene->GetSystem<Physics3DSystem>();
+		bool init2D = phys2D && phys2D->HasActiveWorld();
+		bool init3D = phys3D && phys3D->HasActiveWorld();
+
+		if (init2D || init3D)
+		{
+			for (auto& [oldUUID, entity] : newEntityMap)
+			{
+				if (init2D && entity.HasComponent<Rigidbody2DComponent>())
+					phys2D->InstantiatePhysics(entity, scene);
+				if (init3D && entity.HasComponent<Rigidbody3DComponent>())
+					phys3D->InstantiatePhysics(entity, scene);
 			}
 		}
 

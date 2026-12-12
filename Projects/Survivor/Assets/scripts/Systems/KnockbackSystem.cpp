@@ -8,6 +8,7 @@ using namespace Runic2D;
 namespace Survivor {
 	void Survivor::KnockbackSystem::OnFixedUpdate(Runic2D::Timestep ts, Runic2D::Scene* scene)
 	{
+		auto phys2D = scene->GetSystem<Runic2D::Physics2DSystem>();
 		auto& registry = scene->GetEntityRegistry();
 		auto view = registry.view<KnockbackComponent, Runic2D::Rigidbody2DComponent>();
 		std::vector<entt::entity> entitiesToRemove;
@@ -16,20 +17,11 @@ namespace Survivor {
 				knockback.TimeRemaining -= ts;
 				if (knockback.TimeRemaining <= 0.0f)
 				{
-					if (B2_IS_NON_NULL(rb.RuntimeBody))
+					if (phys2D)
 					{
-						b2Body_SetLinearVelocity(rb.RuntimeBody, { 0.0f, 0.0f });
-						int shapeCount = b2Body_GetShapeCount(rb.RuntimeBody);
-						if (shapeCount > 0)
-						{
-							std::vector<b2ShapeId> shapes(shapeCount);
-							b2Body_GetShapes(rb.RuntimeBody, shapes.data(), shapeCount);
-							for (auto shapeId : shapes) {
-								b2Filter filter = b2Shape_GetFilter(shapeId);
-								filter.maskBits |= PhysicsLayers::Enemy; // <-- Aquí és on podries fer servir knockback.MaskToRestore
-								b2Shape_SetFilter(shapeId, filter);
-							}
-						}
+						Entity e{ entity, scene };
+						phys2D->SetLinearVelocity(e, { 0.0f, 0.0f }, false);
+						phys2D->AddFilterMaskBits(e, PhysicsLayers::Enemy);
 					}
 					entitiesToRemove.push_back(entity);
 				}

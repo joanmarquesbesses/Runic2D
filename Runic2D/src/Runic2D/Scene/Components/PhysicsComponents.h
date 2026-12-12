@@ -4,7 +4,6 @@
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
-#include <box2d/types.h>
 
 namespace Runic2D {
 
@@ -16,7 +15,7 @@ namespace Runic2D {
 
 		float GravityScale = 1.0f;
 
-		b2BodyId RuntimeBody = b2_nullBodyId;
+		uint64_t RuntimeBodyID = 0;
 
 		glm::vec2 PreviousTranslation = { 0.0f, 0.0f };
 		float PreviousRotation = 0.0f;
@@ -44,7 +43,7 @@ namespace Runic2D {
 		bool EnableContactEvents = true;
 		bool EnableSensorEvents = false;
 
-		b2ShapeId RuntimeShape = b2_nullShapeId;
+		uint64_t RuntimeShapeID = 0;
 
 		BoxCollider2DComponent() = default;
 		BoxCollider2DComponent(const BoxCollider2DComponent&) = default;
@@ -69,7 +68,7 @@ namespace Runic2D {
 		bool EnableContactEvents = true;
 		bool EnableSensorEvents = false;
 
-		b2ShapeId RuntimeShape = b2_nullShapeId;
+		uint64_t RuntimeShapeID = 0;
 
 		CircleCollider2DComponent() = default;
 		CircleCollider2DComponent(const CircleCollider2DComponent&) = default;
@@ -93,7 +92,7 @@ namespace Runic2D {
 		bool EnableContactEvents = true;
 		bool EnableSensorEvents = false;
 
-		b2ShapeId RuntimeShape = b2_nullShapeId;
+		uint64_t RuntimeShapeID = 0;
 
 		PolygonCollider2DComponent() = default;
 		PolygonCollider2DComponent(const PolygonCollider2DComponent&) = default;

@@ -18,11 +18,11 @@ namespace Runic2D {
 		Ref<Texture2D> Texture = nullptr;
     };
 
-    class RUNIC_API ParticleSystem : public System
+    class RUNIC_API Particle2DSystem : public System
     {
     public:
-        ParticleSystem(uint32_t maxParticles = 10000);
-        ~ParticleSystem() {}
+        Particle2DSystem(uint32_t maxParticles = 10000);
+        ~Particle2DSystem() {}
 
         virtual void OnUpdate(Timestep ts, Scene* scene) override;
         virtual void OnRender(Scene* scene) override;

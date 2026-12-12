@@ -74,6 +74,7 @@ namespace Runic2D {
 		for (auto& [id, gpu] : m_Emitters)
 			gpu.SeenThisFrame = false;
 
+		bool anyDispatched = false;
 		auto& registry = scene->GetEntityRegistry();
 		auto view = registry.view<IDComponent, TransformComponent, ParticleEmitter3DComponent>(entt::exclude<RectTransformComponent>);
 		view.each([&](auto entityID, auto& idComp, auto& tc, auto& emitter)
@@ -83,19 +84,6 @@ namespace Runic2D {
 
 				auto& gpu = m_Emitters[uuid];
 				gpu.SeenThisFrame = true;
-
-				if (!gpu.ParticleBuffer || gpu.Capacity != maxParticles)
-				{
-					uint32_t bufferSize = maxParticles * (uint32_t)sizeof(GPUParticleData);
-					gpu.ParticleBuffer = StorageBuffer::Create(bufferSize, 7);
-					std::vector<uint8_t> zeros(bufferSize, 0);
-					gpu.ParticleBuffer->SetData(zeros.data(), bufferSize, 0);
-
-					if (!gpu.ControlBuffer)
-						gpu.ControlBuffer = StorageBuffer::Create(sizeof(uint32_t), 8);
-
-					gpu.Capacity = maxParticles;
-				}
 
 				uint32_t emitCount = 0;
 				if (emitter.PendingBurst > 0)
@@ -113,6 +101,29 @@ namespace Runic2D {
 				}
 
 				emitCount = std::min(emitCount, maxParticles);
+
+				if (emitCount > 0)
+				{
+					float maxLife = std::max(emitter.LifeTimeMax, emitter.LifeTimeMin);
+					gpu.RemainingActiveTime = std::max(gpu.RemainingActiveTime, maxLife + 0.05f);
+				}
+
+				// Si mai ha emès o ja ha expirat l'última partícula, ens estalviem el Compute
+				if (gpu.RemainingActiveTime <= 0.0f)
+					return;
+
+				if (!gpu.ParticleBuffer || gpu.Capacity != maxParticles)
+				{
+					uint32_t bufferSize = maxParticles * (uint32_t)sizeof(GPUParticleData);
+					gpu.ParticleBuffer = StorageBuffer::Create(bufferSize, 7);
+					std::vector<uint8_t> zeros(bufferSize, 0);
+					gpu.ParticleBuffer->SetData(zeros.data(), bufferSize, 0);
+
+					if (!gpu.ControlBuffer)
+						gpu.ControlBuffer = StorageBuffer::Create(sizeof(uint32_t), 8);
+
+					gpu.Capacity = maxParticles;
+				}
 
 				uint32_t zeroSpawned = 0;
 				gpu.ControlBuffer->SetData(&zeroSpawned, sizeof(uint32_t), 0);
@@ -144,9 +155,13 @@ namespace Runic2D {
 
 				uint32_t groups = (maxParticles + 127) / 128;
 				RenderCommand::DispatchCompute(groups, 1, 1);
+				anyDispatched = true;
+
+				gpu.RemainingActiveTime = std::max(0.0f, gpu.RemainingActiveTime - dt);
 			});
 
-		RenderCommand::MemoryBarrier(MemoryBarrierType::ShaderStorage);
+		if (anyDispatched)
+			RenderCommand::MemoryBarrier(MemoryBarrierType::ShaderStorage);
 
 		// Netegem emissors d'entitats eliminades
 		for (auto it = m_Emitters.begin(); it != m_Emitters.end(); )
@@ -186,7 +201,7 @@ namespace Runic2D {
 		view.each([&](auto entityID, auto& idComp, auto& emitter)
 			{
 				auto it = m_Emitters.find((uint64_t)idComp.ID);
-				if (it == m_Emitters.end() || !it->second.ParticleBuffer)
+				if (it == m_Emitters.end() || !it->second.ParticleBuffer || it->second.RemainingActiveTime <= 0.0f)
 					return;
 
 				if (!emitter.Texture && emitter.TextureUUID != 0)
@@ -216,6 +231,17 @@ namespace Runic2D {
 		RenderCommand::SetBlendMode(BlendMode::Alpha);
 		RenderCommand::SetDepthFunc(DepthFunc::Less);
 		RenderCommand::SetDepthMask(true);
+	}
+
+	uint32_t Particle3DSystem::GetActiveEmitterCount() const
+	{
+		uint32_t count = 0;
+		for (const auto& [id, gpu] : m_Emitters)
+		{
+			if (gpu.RemainingActiveTime > 0.0f)
+				count++;
+		}
+		return count;
 	}
 
 }

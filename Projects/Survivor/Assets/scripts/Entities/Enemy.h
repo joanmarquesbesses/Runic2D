@@ -14,13 +14,13 @@ namespace Survivor {
         Entity m_Player;
         float m_TintTime = 0.0f;
         float m_KnockbackTime = 0.0f;
-        PhysicsSystem* m_PhysicsSystem = nullptr;
+        Physics2DSystem* m_PhysicsSystem = nullptr;
 
         bool m_IsDead = false;
 
         virtual void OnCreate() override {
             m_Player = GetScene()->GetEntityWithComponent<PlayerStatsComponent>();
-            m_PhysicsSystem = GetScene()->GetSystem<PhysicsSystem>().get();
+            m_PhysicsSystem = GetScene()->GetSystem<Physics2DSystem>().get();
         }
 
         virtual void OnUpdate(Timestep ts) override {
@@ -55,22 +55,9 @@ namespace Survivor {
             if (m_KnockbackTime > 0.0f) {
                 m_KnockbackTime -= ts;
                 if (m_KnockbackTime <= 0.0f) {
-                    auto& rb = GetComponent<Rigidbody2DComponent>();
-                    if (B2_IS_NON_NULL(rb.RuntimeBody)) {
-                        b2Body_SetLinearVelocity(rb.RuntimeBody, { 0.0f, 0.0f });
-
-                        int shapeCount = b2Body_GetShapeCount(rb.RuntimeBody);
-                        if (shapeCount > 0) {
-                            std::vector<b2ShapeId> shapes(shapeCount);
-                            b2Body_GetShapes(rb.RuntimeBody, shapes.data(), shapeCount);
-
-                            for (auto shapeId : shapes) {
-                                b2Filter filter = b2Shape_GetFilter(shapeId);
-                                filter.maskBits |= PhysicsLayers::Enemy;
-
-                                b2Shape_SetFilter(shapeId, filter);
-                            }
-                        }
+                    if (m_PhysicsSystem) {
+                        m_PhysicsSystem->SetLinearVelocity(GetEntity(), { 0.0f, 0.0f }, false);
+                        m_PhysicsSystem->AddFilterMaskBits(GetEntity(), PhysicsLayers::Enemy);
                     }
                 }
             }
@@ -100,9 +87,8 @@ namespace Survivor {
 
             glm::vec2 direction = glm::normalize(difference);
 
-            auto& rb = GetComponent<Rigidbody2DComponent>();
-            b2BodyId bodyId = rb.RuntimeBody;
-            b2Body_SetLinearVelocity(bodyId, { direction.x * stats.Speed, direction.y * stats.Speed });
+            if (m_PhysicsSystem)
+                m_PhysicsSystem->SetLinearVelocity(GetEntity(), { direction.x * stats.Speed, direction.y * stats.Speed }, false);
 
             if (direction.x < 0) transform.SetScale({ fabs(transform.GetScale().x), transform.GetScale().y, transform.GetScale().z });
             else transform.SetScale({ -fabs(transform.GetScale().x), transform.GetScale().y, transform.GetScale().z });
@@ -123,22 +109,10 @@ namespace Survivor {
             glm::vec2 knockbackDir = glm::normalize(myPos - sourcePos);
 
             auto& rb = GetComponent<Rigidbody2DComponent>();
-            if (B2_IS_NON_NULL(rb.RuntimeBody)) {
+            if (m_PhysicsSystem) {
                 float knockbackForce = 1.5f;
-                b2Body_ApplyLinearImpulse(rb.RuntimeBody, { knockbackDir.x * knockbackForce, knockbackDir.y * knockbackForce }, { 0.0,0.0 }, true);
-
-                int shapeCount = b2Body_GetShapeCount(rb.RuntimeBody);
-                if (shapeCount > 0) {
-                    std::vector<b2ShapeId> shapes(shapeCount);
-                    b2Body_GetShapes(rb.RuntimeBody, shapes.data(), shapeCount);
-
-                    for (auto shapeId : shapes) {
-                        b2Filter filter = b2Shape_GetFilter(shapeId);
-                        filter.maskBits &= ~PhysicsLayers::Enemy;
-
-                        b2Shape_SetFilter(shapeId, filter);
-                    }
-                }
+                m_PhysicsSystem->ApplyLinearImpulse(GetEntity(), { knockbackDir.x * knockbackForce, knockbackDir.y * knockbackForce });
+                m_PhysicsSystem->RemoveFilterMaskBits(GetEntity(), PhysicsLayers::Enemy);
             }
 
             bool isCrit = false;
@@ -163,11 +137,8 @@ namespace Survivor {
                 m_PhysicsSystem->UpdateEntityColliders(GetEntity());
             }
 
-            if (HasComponent<Rigidbody2DComponent>()) {
-                auto& rb = GetComponent<Rigidbody2DComponent>();
-                if (B2_IS_NON_NULL(rb.RuntimeBody)) {
-                    b2Body_SetLinearVelocity(rb.RuntimeBody, { 0.0f, 0.0f });
-                }
+            if (m_PhysicsSystem) {
+                m_PhysicsSystem->SetLinearVelocity(GetEntity(), { 0.0f, 0.0f }, false);
             }
 
             if (HasComponent<AnimationComponent>()) {

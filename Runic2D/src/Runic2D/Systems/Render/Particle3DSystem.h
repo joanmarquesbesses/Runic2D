@@ -19,7 +19,7 @@ namespace Runic2D {
 		virtual void OnUpdate(Timestep ts, Scene* scene) override;
 		virtual void OnRender(Scene* scene) override;
 
-		uint32_t GetActiveEmitterCount() const { return (uint32_t)m_Emitters.size(); }
+		uint32_t GetActiveEmitterCount() const;
 
 	private:
 		void EnsureResources();
@@ -30,6 +30,7 @@ namespace Runic2D {
 			Ref<StorageBuffer> ControlBuffer;
 			uint32_t Capacity = 0;
 			bool SeenThisFrame = true;
+			float RemainingActiveTime = 0.0f;
 		};
 
 	private:

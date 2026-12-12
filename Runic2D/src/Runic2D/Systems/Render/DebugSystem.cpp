@@ -11,7 +11,7 @@
 #include "Runic2D/Renderer/Renderer2D.h"
 #include "Runic2D/Renderer/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
-#include "Runic2D/Systems/Render/ParticleSystem.h"
+#include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
 
@@ -30,7 +30,7 @@ namespace Runic2D {
 		stats.TotalEntities = (uint32_t)scene->GetSizeOfAllEntities();
 		stats.ScriptUpdates = (uint32_t)scene->GetEntityRegistry().view<NativeScriptComponent>().size();
 
-		if (auto particlesSystem = scene->GetSystem<ParticleSystem>()) {
+		if (auto particlesSystem = scene->GetSystem<Particle2DSystem>()) {
 			stats.ActiveParticles = (uint32_t)particlesSystem->GetActiveParticleCount();
 		}
 		return stats;

@@ -29,7 +29,7 @@ namespace Survivor {
                 cc.CategoryBits = PhysicsLayers::Projectile;
                 cc.MaskBits = PhysicsLayers::Enemy;
 
-                GetScene()->GetSystem<PhysicsSystem>()->InstantiatePhysics(GetEntity(), GetScene());
+                GetScene()->GetSystem<Physics2DSystem>()->InstantiatePhysics(GetEntity(), GetScene());
             }
 
             auto& anim = GetEntity().AddComponent<AnimationComponent>();

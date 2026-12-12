@@ -444,10 +444,10 @@
     <ClInclude Include="src\Runic2D\Systems\Motion\TweenSystem.h">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Physics\Physics3DSystem.h">
+    <ClInclude Include="src\Runic2D\Systems\Physics\Physics2DSystem.h">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Physics\PhysicsSystem.h">
+    <ClInclude Include="src\Runic2D\Systems\Physics\Physics3DSystem.h">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Render\DebugSystem.h">
@@ -456,7 +456,7 @@
     <ClInclude Include="src\Runic2D\Systems\Render\Particle3DSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Render\ParticleSystem.h">
+    <ClInclude Include="src\Runic2D\Systems\Render\Particle2DSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Render\Render2DSystem.h">
@@ -1961,10 +1961,10 @@
     <ClCompile Include="src\Runic2D\Systems\Motion\TweenSystem.cpp">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Physics\Physics3DSystem.cpp">
+    <ClCompile Include="src\Runic2D\Systems\Physics\Physics2DSystem.cpp">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Physics\PhysicsSystem.cpp">
+    <ClCompile Include="src\Runic2D\Systems\Physics\Physics3DSystem.cpp">
       <Filter>src\Runic2D\Systems\Physics</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Render\DebugSystem.cpp">
@@ -1973,7 +1973,7 @@
     <ClCompile Include="src\Runic2D\Systems\Render\Particle3DSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Render\ParticleSystem.cpp">
+    <ClCompile Include="src\Runic2D\Systems\Render\Particle2DSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Render\Render2DSystem.cpp">

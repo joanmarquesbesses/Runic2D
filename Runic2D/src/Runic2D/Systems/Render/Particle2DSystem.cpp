@@ -1,5 +1,5 @@
 ﻿#include "R2Dpch.h"
-#include "ParticleSystem.h"
+#include "Particle2DSystem.h"
 
 #include "Runic2D/Scene/Entity.h"
 #include "Runic2D/Scene/Scene.h"
@@ -15,13 +15,13 @@
 
 namespace Runic2D {
 
-	ParticleSystem::ParticleSystem(uint32_t maxParticles)
+	Particle2DSystem::Particle2DSystem(uint32_t maxParticles)
 		: m_PoolIndex(maxParticles - 1)
 	{
 		m_ParticlePool.resize(maxParticles);
 	}
 
-	void ParticleSystem::OnUpdate(Timestep ts, Scene* scene)
+	void Particle2DSystem::OnUpdate(Timestep ts, Scene* scene)
 	{
 		if (scene->IsPaused()) return;
 
@@ -68,7 +68,7 @@ namespace Runic2D {
 			JobSystem::Wait();
 	}
 
-	void ParticleSystem::OnRender(Scene* scene)
+	void Particle2DSystem::OnRender(Scene* scene)
 	{
 		R2D_PROFILE_SCOPE("Particle System: OnRender");
 
@@ -101,7 +101,7 @@ namespace Runic2D {
 		}	
 	}
 
-	void ParticleSystem::Emit(const ParticleProps& particleProps)
+	void Particle2DSystem::Emit(const ParticleProps& particleProps)
 	{
 		Particle& particle = m_ParticlePool[m_PoolIndex];
 
@@ -127,7 +127,7 @@ namespace Runic2D {
 		m_PoolIndex = --m_PoolIndex % m_ParticlePool.size();
 	}
 
-	int ParticleSystem::GetActiveParticleCount() const
+	int Particle2DSystem::GetActiveParticleCount() const
 	{
 		int count = 0;
 		for (const auto& particle : m_ParticlePool)

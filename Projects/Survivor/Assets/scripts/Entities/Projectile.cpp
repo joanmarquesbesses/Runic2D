@@ -25,7 +25,7 @@ namespace Survivor {
             this->LifeTime = data.LifeTime;
         }
 
-        particleSystem = GetScene()->GetSystem<ParticleSystem>().get();
+        particleSystem = GetScene()->GetSystem<Particle2DSystem>().get();
     }
 
     void Projectile::OnUpdate(Timestep ts)
@@ -110,12 +110,12 @@ namespace Survivor {
 
     void Projectile::OnFixedUpdate(Timestep ts)
     {
-        auto& m_Rb = GetComponent<Rigidbody2DComponent>();
-        b2BodyId bodyId = (b2BodyId)m_Rb.RuntimeBody;
-        b2Rot rotation = b2Body_GetRotation(bodyId);
-        glm::vec2 direction = { rotation.c, rotation.s };
-        b2Vec2 vel = { direction.x * Speed, direction.y * Speed };
-        b2Body_SetLinearVelocity(bodyId, vel);
+        if (auto phys2D = GetScene()->GetSystem<Physics2DSystem>())
+        {
+            float angle = phys2D->GetRotationAngle(GetEntity());
+            glm::vec2 direction = { glm::cos(angle), glm::sin(angle) };
+            phys2D->SetLinearVelocity(GetEntity(), direction * Speed, false);
+        }
     }
 
 }

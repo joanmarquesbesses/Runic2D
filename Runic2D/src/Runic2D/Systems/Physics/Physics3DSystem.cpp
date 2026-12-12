@@ -470,6 +470,11 @@ namespace Runic2D {
 		R2D_CORE_INFO("Physics3DSystem: Jolt Physics inicialitzat (v{0}.{1}.{2})", JPH_VERSION_MAJOR, JPH_VERSION_MINOR, JPH_VERSION_PATCH);
 	}
 
+	bool Physics3DSystem::HasActiveWorld() const
+	{
+		return m_World != nullptr;
+	}
+
 	void Physics3DSystem::Shutdown()
 	{
 		if (!s_JoltInitialized)

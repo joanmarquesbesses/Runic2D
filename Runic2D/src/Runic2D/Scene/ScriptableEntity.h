@@ -57,7 +57,7 @@ namespace Runic2D
 	private:
 		Entity m_Entity;
 		friend class ScriptingSystem;
-		friend class PhysicsSystem;
+		friend class Physics2DSystem;
 		friend class Physics3DSystem;
 	};
 }

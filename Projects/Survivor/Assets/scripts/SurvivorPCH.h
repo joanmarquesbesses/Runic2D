@@ -14,5 +14,3 @@
 #include <unordered_set>
 
 #include <Runic2D.h>
-#include <box2d/box2d.h>
-

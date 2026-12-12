@@ -16,7 +16,7 @@
 #include "AudioComponents.h"
 #include "AIComponents.h"
 
-#include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include <yaml-cpp/yaml.h>
@@ -81,7 +81,7 @@ namespace Runic2D {
 	template<typename TComponent>
 	static void DrawCollisionLayersUI(TComponent& component)
 	{
-		const auto& layerNames = PhysicsSystem::GetLayerNames();
+		const auto& layerNames = Physics2DSystem::GetLayerNames();
 		if (layerNames.empty()) return;
 		// 1. Selector de Capa (Category)
 		int currentCategoryIdx = 0;

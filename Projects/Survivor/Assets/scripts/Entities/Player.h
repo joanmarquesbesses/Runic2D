@@ -42,9 +42,9 @@ namespace Survivor {
 
 		bool m_HasFired = false;
 
-		Runic2D::Entity m_OrbitalManager;
+		Physics2DSystem* m_PhysicsSystem = nullptr;
 
-		PhysicsSystem* m_PhysicsSystem = nullptr;
+		Runic2D::Entity m_OrbitalManager;
 	};
 
 }

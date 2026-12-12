@@ -1,8 +1,6 @@
 ﻿#include "SurvivorPCH.h"
 #include "Player.h"
 
-#include <Box2D/box2d.h>
-
 #include "Core/GameComponents.h"
 #include "EntityFactory.h"
 #include "Systems/OrbitalManager.h"
@@ -16,6 +14,8 @@ namespace Survivor {
         if (HasComponent<AnimationComponent>()) {
             GetEntity().GetComponent<AnimationComponent>().CurrentStateName = "";
         }
+
+        m_PhysicsSystem = GetScene()->GetSystem<Physics2DSystem>().get();
 
         if (HasComponent<BoxCollider2DComponent>())
         {
@@ -85,15 +85,8 @@ namespace Survivor {
 
     void Player::OnFixedUpdate(Runic2D::Timestep ts)
     {
-        if (!HasComponent<Rigidbody2DComponent>()) return;
-        auto& rb = GetComponent<Rigidbody2DComponent>();
-        b2BodyId bodyId = (b2BodyId)rb.RuntimeBody;
-
-        if (!b2Body_IsValid(bodyId)) return;
-
-        b2Vec2 newVel = { m_InputVelocity.x, m_InputVelocity.y };
-        b2Body_SetLinearVelocity(bodyId, newVel);
-        b2Body_SetAwake(bodyId, true);
+        if (!HasComponent<Rigidbody2DComponent>() || !m_PhysicsSystem) return;
+        m_PhysicsSystem->SetLinearVelocity(GetEntity(), m_InputVelocity, true);
     }
 
     void Player::HandleAnimation()
@@ -244,14 +237,9 @@ namespace Survivor {
     bool Player::IsMoving()
     {
         auto anim = &GetComponent<AnimationComponent>();
-        auto rb = &GetComponent<Rigidbody2DComponent>();
+        if (!anim || !HasComponent<Rigidbody2DComponent>()) return false;
 
-        if (!anim || !rb) return false;
-        b2BodyId bodyId = (b2BodyId)rb->RuntimeBody;
-        if (!b2Body_IsValid(bodyId)) return false;
-
-        const b2Vec2& vel = b2Body_GetLinearVelocity(bodyId);
-        glm::vec2 velocity = { vel.x, vel.y };
+        glm::vec2 velocity = m_PhysicsSystem ? m_PhysicsSystem->GetLinearVelocity(GetEntity()) : glm::vec2(0.0f);
         float speed = glm::length(velocity);
 
         bool hasInput = InputManager::IsActionPressed("MoveUp", 0) || InputManager::IsActionPressed("MoveDown", 0) ||

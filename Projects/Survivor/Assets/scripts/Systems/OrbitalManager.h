@@ -2,7 +2,6 @@
 #include "Runic2D.h"
 #include "OrbitalProjectile.h"
 #include <vector>
-#include <Box2D/box2d.h>
 
 using namespace Runic2D;
 
@@ -52,12 +51,13 @@ namespace Survivor {
                 bool bodyMoved = false;
 
                 if (orbital.HasComponent<Rigidbody2DComponent>()) {
-                    auto& rb = orbital.GetComponent<Rigidbody2DComponent>();
-                    b2BodyId bodyId = (b2BodyId)rb.RuntimeBody;
-                    if (B2_IS_NON_NULL(bodyId)) {
-                        b2Vec2 newPos = { x, y };
-                        b2Body_SetTransform(bodyId, newPos, b2MakeRot(0.0f));
-                        bodyMoved = true;
+                    bool bodyMoved = false;
+                    if (auto phys2D = GetScene()->GetSystem<Physics2DSystem>()) {
+                        auto& rb = orbital.GetComponent<Rigidbody2DComponent>();
+                        if (rb.RuntimeBodyID != 0) {
+                            phys2D->SetTransform(orbital, { x, y }, 0.0f);
+                            bodyMoved = true;
+                        }
                     }
                     if (!bodyMoved) {
                         tc.SetTranslation({ x, y, 0.1f });

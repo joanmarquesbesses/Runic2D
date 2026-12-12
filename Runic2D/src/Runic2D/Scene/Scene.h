@@ -5,7 +5,6 @@
 #include "Runic2D/Renderer/EditorCamera.h"
 
 #include <entt.hpp>
-#include <box2d/types.h>
 #include <unordered_map>
 #include <typeindex>
 
@@ -101,8 +100,6 @@ namespace Runic2D {
 			return {}; 
 		}
 
-		b2WorldId& GetPhysicsWorldID() { return m_PhysicsWorld;	}
-
 		entt::registry& GetEntityRegistry() { return m_Registry; }
 		const entt::registry& GetEntityRegistry() const { return m_Registry; }
 
@@ -144,8 +141,6 @@ namespace Runic2D {
 		uint32_t m_ViewportWidth = 0, m_ViewportHeight = 0;
 		glm::vec2 m_ViewportBoundsMin = { 0.0f, 0.0f };
 		glm::vec2 m_ViewportBoundsMax = { 0.0f, 0.0f };
-
-		b2WorldId m_PhysicsWorld = b2_nullWorldId;
 
 		Ref<SceneRenderer> m_SceneRenderer;
 
