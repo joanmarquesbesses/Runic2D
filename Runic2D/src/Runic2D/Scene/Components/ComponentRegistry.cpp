@@ -17,6 +17,7 @@
 #include "AIComponents.h"
 
 #include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include <yaml-cpp/yaml.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -76,6 +77,7 @@ namespace Runic2D {
 		return presentComponents;
 	}
 
+#ifndef R2D_DIST
 	template<typename TComponent>
 	static void DrawCollisionLayersUI(TComponent& component)
 	{
@@ -121,6 +123,47 @@ namespace Runic2D {
 			ImGui::TreePop();
 		}
 	}
+
+	static void DrawCollisionLayers3DUI(Rigidbody3DComponent& component)
+	{
+		const auto& layerNames = Physics3DSystem::GetLayerNames();
+		if (layerNames.empty()) return;
+
+		int currentCategoryIdx = 0;
+		for (int i = 0; i < (int)layerNames.size(); i++)
+		{
+			if (component.CategoryBits & (1u << i))
+			{
+				currentCategoryIdx = i;
+				break;
+			}
+		}
+		if (ImGui::BeginCombo("Layer", layerNames[currentCategoryIdx].c_str()))
+		{
+			for (int i = 0; i < (int)layerNames.size(); i++)
+			{
+				bool isSelected = (currentCategoryIdx == i);
+				if (ImGui::Selectable(layerNames[i].c_str(), isSelected))
+					component.CategoryBits = (1u << i);
+				if (isSelected) ImGui::SetItemDefaultFocus();
+			}
+			ImGui::EndCombo();
+		}
+		if (ImGui::TreeNodeEx("Collision Mask", ImGuiTreeNodeFlags_Framed))
+		{
+			for (int i = 0; i < (int)layerNames.size(); i++)
+			{
+				bool isChecked = (component.MaskBits & (1u << i)) != 0;
+				if (ImGui::Checkbox(layerNames[i].c_str(), &isChecked))
+				{
+					if (isChecked) component.MaskBits |= (1u << i);
+					else           component.MaskBits &= ~(1u << i);
+				}
+			}
+			ImGui::TreePop();
+		}
+	}
+#endif
 
 	void ComponentRegistry::InitEngineComponents()
 	{
@@ -2482,6 +2525,322 @@ namespace Runic2D {
 				in.ReadRaw(c.TextureUUID);
 				if (c.TextureUUID != 0) c.Texture = ResourceManager::Get<Texture2D>(c.TextureUUID);
 				e.AddOrReplaceComponent<ParticleEmitter3DComponent>(c);
+			},
+			true
+			}
+		);
+
+		Register({
+			"Rigidbody3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<Rigidbody3DComponent>()) e.AddComponent<Rigidbody3DComponent>(); },
+			[](Entity e) { return e.HasComponent<Rigidbody3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<Rigidbody3DComponent>();
+				const char* bodyTypeStrings[] = { "Static", "Dynamic", "Kinematic" };
+				const char* currentBodyTypeString = bodyTypeStrings[(int)c.Type];
+				if (ImGui::BeginCombo("Body Type", currentBodyTypeString))
+				{
+					for (int i = 0; i < 3; i++)
+					{
+						bool isSelected = (currentBodyTypeString == bodyTypeStrings[i]);
+						if (ImGui::Selectable(bodyTypeStrings[i], isSelected))
+							c.Type = (Rigidbody3DComponent::BodyType)i;
+						if (isSelected) ImGui::SetItemDefaultFocus();
+					}
+					ImGui::EndCombo();
+				}
+
+				if (c.Type == Rigidbody3DComponent::BodyType::Dynamic)
+				{
+					ImGui::DragFloat("Mass", &c.Mass, 0.1f, 0.001f, 10000.0f);
+					ImGui::DragFloat("Linear Damping", &c.LinearDamping, 0.01f, 0.0f, 10.0f);
+					ImGui::DragFloat("Angular Damping", &c.AngularDamping, 0.01f, 0.0f, 10.0f);
+					ImGui::DragFloat("Gravity Factor", &c.GravityFactor, 0.05f, -10.0f, 10.0f);
+					ImGui::Checkbox("Continuous (CCD)", &c.IsContinuous);
+					ImGui::Checkbox("Allow Sleeping", &c.AllowSleeping);
+				}
+
+				if (c.Type != Rigidbody3DComponent::BodyType::Static)
+				{
+					if (ImGui::TreeNode("Constraints"))
+					{
+						ImGui::Text("Freeze Position:");
+						ImGui::SameLine(); ImGui::Checkbox("X##PosX", &c.LockPositionX);
+						ImGui::SameLine(); ImGui::Checkbox("Y##PosY", &c.LockPositionY);
+						ImGui::SameLine(); ImGui::Checkbox("Z##PosZ", &c.LockPositionZ);
+
+						ImGui::Text("Freeze Rotation:");
+						ImGui::SameLine(); ImGui::Checkbox("X##RotX", &c.LockRotationX);
+						ImGui::SameLine(); ImGui::Checkbox("Y##RotY", &c.LockRotationY);
+						ImGui::SameLine(); ImGui::Checkbox("Z##RotZ", &c.LockRotationZ);
+						ImGui::TreePop();
+					}
+				}
+
+				ImGui::Checkbox("Enable Contact Events", &c.EnableContactEvents);
+				ImGui::Checkbox("Enable Sensor Events", &c.EnableSensorEvents);
+				DrawCollisionLayers3DUI(c);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<Rigidbody3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<Rigidbody3DComponent>(src.GetComponent<Rigidbody3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<Rigidbody3DComponent>();
+				out << YAML::Key << "Type" << YAML::Value << (int)c.Type;
+				out << YAML::Key << "Mass" << YAML::Value << c.Mass;
+				out << YAML::Key << "LinearDamping" << YAML::Value << c.LinearDamping;
+				out << YAML::Key << "AngularDamping" << YAML::Value << c.AngularDamping;
+				out << YAML::Key << "GravityFactor" << YAML::Value << c.GravityFactor;
+				out << YAML::Key << "LockPositionX" << YAML::Value << c.LockPositionX;
+				out << YAML::Key << "LockPositionY" << YAML::Value << c.LockPositionY;
+				out << YAML::Key << "LockPositionZ" << YAML::Value << c.LockPositionZ;
+				out << YAML::Key << "LockRotationX" << YAML::Value << c.LockRotationX;
+				out << YAML::Key << "LockRotationY" << YAML::Value << c.LockRotationY;
+				out << YAML::Key << "LockRotationZ" << YAML::Value << c.LockRotationZ;
+				out << YAML::Key << "AllowSleeping" << YAML::Value << c.AllowSleeping;
+				out << YAML::Key << "IsContinuous" << YAML::Value << c.IsContinuous;
+				out << YAML::Key << "CategoryBits" << YAML::Value << c.CategoryBits;
+				out << YAML::Key << "MaskBits" << YAML::Value << c.MaskBits;
+				out << YAML::Key << "EnableContactEvents" << YAML::Value << c.EnableContactEvents;
+				out << YAML::Key << "EnableSensorEvents" << YAML::Value << c.EnableSensorEvents;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<Rigidbody3DComponent>();
+				if (node["Type"]) c.Type = (Rigidbody3DComponent::BodyType)node["Type"].as<int>();
+				if (node["Mass"]) c.Mass = node["Mass"].as<float>();
+				if (node["LinearDamping"]) c.LinearDamping = node["LinearDamping"].as<float>();
+				if (node["AngularDamping"]) c.AngularDamping = node["AngularDamping"].as<float>();
+				if (node["GravityFactor"]) c.GravityFactor = node["GravityFactor"].as<float>();
+				if (node["LockPositionX"]) c.LockPositionX = node["LockPositionX"].as<bool>();
+				if (node["LockPositionY"]) c.LockPositionY = node["LockPositionY"].as<bool>();
+				if (node["LockPositionZ"]) c.LockPositionZ = node["LockPositionZ"].as<bool>();
+				if (node["LockRotationX"]) c.LockRotationX = node["LockRotationX"].as<bool>();
+				if (node["LockRotationY"]) c.LockRotationY = node["LockRotationY"].as<bool>();
+				if (node["LockRotationZ"]) c.LockRotationZ = node["LockRotationZ"].as<bool>();
+				if (node["AllowSleeping"]) c.AllowSleeping = node["AllowSleeping"].as<bool>();
+				if (node["IsContinuous"]) c.IsContinuous = node["IsContinuous"].as<bool>();
+				if (node["CategoryBits"]) c.CategoryBits = node["CategoryBits"].as<uint32_t>();
+				if (node["MaskBits"]) c.MaskBits = node["MaskBits"].as<uint32_t>();
+				if (node["EnableContactEvents"]) c.EnableContactEvents = node["EnableContactEvents"].as<bool>();
+				if (node["EnableSensorEvents"]) c.EnableSensorEvents = node["EnableSensorEvents"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<Rigidbody3DComponent>();
+				out.WriteRaw(c.Type);
+				out.WriteRaw(c.Mass);
+				out.WriteRaw(c.LinearDamping);
+				out.WriteRaw(c.AngularDamping);
+				out.WriteRaw(c.GravityFactor);
+				out.WriteRaw(c.LockPositionX);
+				out.WriteRaw(c.LockPositionY);
+				out.WriteRaw(c.LockPositionZ);
+				out.WriteRaw(c.LockRotationX);
+				out.WriteRaw(c.LockRotationY);
+				out.WriteRaw(c.LockRotationZ);
+				out.WriteRaw(c.AllowSleeping);
+				out.WriteRaw(c.IsContinuous);
+				out.WriteRaw(c.CategoryBits);
+				out.WriteRaw(c.MaskBits);
+				out.WriteRaw(c.EnableContactEvents);
+				out.WriteRaw(c.EnableSensorEvents);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				Rigidbody3DComponent c;
+				in.ReadRaw(c.Type);
+				in.ReadRaw(c.Mass);
+				in.ReadRaw(c.LinearDamping);
+				in.ReadRaw(c.AngularDamping);
+				in.ReadRaw(c.GravityFactor);
+				in.ReadRaw(c.LockPositionX);
+				in.ReadRaw(c.LockPositionY);
+				in.ReadRaw(c.LockPositionZ);
+				in.ReadRaw(c.LockRotationX);
+				in.ReadRaw(c.LockRotationY);
+				in.ReadRaw(c.LockRotationZ);
+				in.ReadRaw(c.AllowSleeping);
+				in.ReadRaw(c.IsContinuous);
+				in.ReadRaw(c.CategoryBits);
+				in.ReadRaw(c.MaskBits);
+				in.ReadRaw(c.EnableContactEvents);
+				in.ReadRaw(c.EnableSensorEvents);
+				e.AddOrReplaceComponent<Rigidbody3DComponent>(c);
+			},
+			true
+			});
+
+		Register({
+			"BoxCollider3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<BoxCollider3DComponent>()) e.AddComponent<BoxCollider3DComponent>(); },
+			[](Entity e) { return e.HasComponent<BoxCollider3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				if (!e.HasComponent<Rigidbody3DComponent>())
+					ImGui::TextDisabled("Afegeix un Rigidbody3DComponent per simular.");
+				auto& c = e.GetComponent<BoxCollider3DComponent>();
+				ImGui::DragFloat3("Offset", glm::value_ptr(c.Offset), 0.05f);
+				ImGui::DragFloat3("Size", glm::value_ptr(c.Size), 0.05f, 0.01f, 1000.0f);
+				ImGui::DragFloat("Friction", &c.Friction, 0.01f, 0.0f, 1.0f);
+				ImGui::DragFloat("Restitution", &c.Restitution, 0.01f, 0.0f, 1.0f);
+				ImGui::Checkbox("Is Trigger", &c.IsTrigger);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<BoxCollider3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<BoxCollider3DComponent>(src.GetComponent<BoxCollider3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<BoxCollider3DComponent>();
+				out << YAML::Key << "Offset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Offset.x << c.Offset.y << c.Offset.z << YAML::EndSeq;
+				out << YAML::Key << "Size" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Size.x << c.Size.y << c.Size.z << YAML::EndSeq;
+				out << YAML::Key << "Friction" << YAML::Value << c.Friction;
+				out << YAML::Key << "Restitution" << YAML::Value << c.Restitution;
+				out << YAML::Key << "IsTrigger" << YAML::Value << c.IsTrigger;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<BoxCollider3DComponent>();
+				if (node["Offset"]) c.Offset = { node["Offset"][0].as<float>(), node["Offset"][1].as<float>(), node["Offset"][2].as<float>() };
+				if (node["Size"]) c.Size = { node["Size"][0].as<float>(), node["Size"][1].as<float>(), node["Size"][2].as<float>() };
+				if (node["Friction"]) c.Friction = node["Friction"].as<float>();
+				if (node["Restitution"]) c.Restitution = node["Restitution"].as<float>();
+				if (node["IsTrigger"]) c.IsTrigger = node["IsTrigger"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<BoxCollider3DComponent>();
+				out.WriteRaw(c.Offset);
+				out.WriteRaw(c.Size);
+				out.WriteRaw(c.Friction);
+				out.WriteRaw(c.Restitution);
+				out.WriteRaw(c.IsTrigger);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				BoxCollider3DComponent c;
+				in.ReadRaw(c.Offset);
+				in.ReadRaw(c.Size);
+				in.ReadRaw(c.Friction);
+				in.ReadRaw(c.Restitution);
+				in.ReadRaw(c.IsTrigger);
+				e.AddOrReplaceComponent<BoxCollider3DComponent>(c);
+			},
+			true
+			});
+
+		Register({
+			"SphereCollider3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<SphereCollider3DComponent>()) e.AddComponent<SphereCollider3DComponent>(); },
+			[](Entity e) { return e.HasComponent<SphereCollider3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				if (!e.HasComponent<Rigidbody3DComponent>())
+					ImGui::TextDisabled("Afegeix un Rigidbody3DComponent per simular.");
+				auto& c = e.GetComponent<SphereCollider3DComponent>();
+				ImGui::DragFloat3("Offset", glm::value_ptr(c.Offset), 0.05f);
+				ImGui::DragFloat("Radius", &c.Radius, 0.05f, 0.01f, 1000.0f);
+				ImGui::DragFloat("Friction", &c.Friction, 0.01f, 0.0f, 1.0f);
+				ImGui::DragFloat("Restitution", &c.Restitution, 0.01f, 0.0f, 1.0f);
+				ImGui::Checkbox("Is Trigger", &c.IsTrigger);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<SphereCollider3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<SphereCollider3DComponent>(src.GetComponent<SphereCollider3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<SphereCollider3DComponent>();
+				out << YAML::Key << "Offset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Offset.x << c.Offset.y << c.Offset.z << YAML::EndSeq;
+				out << YAML::Key << "Radius" << YAML::Value << c.Radius;
+				out << YAML::Key << "Friction" << YAML::Value << c.Friction;
+				out << YAML::Key << "Restitution" << YAML::Value << c.Restitution;
+				out << YAML::Key << "IsTrigger" << YAML::Value << c.IsTrigger;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<SphereCollider3DComponent>();
+				if (node["Offset"]) c.Offset = { node["Offset"][0].as<float>(), node["Offset"][1].as<float>(), node["Offset"][2].as<float>() };
+				if (node["Radius"]) c.Radius = node["Radius"].as<float>();
+				if (node["Friction"]) c.Friction = node["Friction"].as<float>();
+				if (node["Restitution"]) c.Restitution = node["Restitution"].as<float>();
+				if (node["IsTrigger"]) c.IsTrigger = node["IsTrigger"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<SphereCollider3DComponent>();
+				out.WriteRaw(c.Offset);
+				out.WriteRaw(c.Radius);
+				out.WriteRaw(c.Friction);
+				out.WriteRaw(c.Restitution);
+				out.WriteRaw(c.IsTrigger);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				SphereCollider3DComponent c;
+				in.ReadRaw(c.Offset);
+				in.ReadRaw(c.Radius);
+				in.ReadRaw(c.Friction);
+				in.ReadRaw(c.Restitution);
+				in.ReadRaw(c.IsTrigger);
+				e.AddOrReplaceComponent<SphereCollider3DComponent>(c);
+			},
+			true
+			}
+		);
+
+		Register({
+			"CapsuleCollider3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<CapsuleCollider3DComponent>()) e.AddComponent<CapsuleCollider3DComponent>(); },
+			[](Entity e) { return e.HasComponent<CapsuleCollider3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				if (!e.HasComponent<Rigidbody3DComponent>())
+					ImGui::TextDisabled("Afegeix un Rigidbody3DComponent per simular.");
+				auto& c = e.GetComponent<CapsuleCollider3DComponent>();
+				ImGui::DragFloat3("Offset", glm::value_ptr(c.Offset), 0.05f);
+				ImGui::DragFloat("Radius", &c.Radius, 0.05f, 0.01f, 500.0f);
+				ImGui::DragFloat("Height", &c.Height, 0.05f, 0.02f, 1000.0f);
+				ImGui::DragFloat("Friction", &c.Friction, 0.01f, 0.0f, 1.0f);
+				ImGui::DragFloat("Restitution", &c.Restitution, 0.01f, 0.0f, 1.0f);
+				ImGui::Checkbox("Is Trigger", &c.IsTrigger);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<CapsuleCollider3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<CapsuleCollider3DComponent>(src.GetComponent<CapsuleCollider3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<CapsuleCollider3DComponent>();
+				out << YAML::Key << "Offset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Offset.x << c.Offset.y << c.Offset.z << YAML::EndSeq;
+				out << YAML::Key << "Radius" << YAML::Value << c.Radius;
+				out << YAML::Key << "Height" << YAML::Value << c.Height;
+				out << YAML::Key << "Friction" << YAML::Value << c.Friction;
+				out << YAML::Key << "Restitution" << YAML::Value << c.Restitution;
+				out << YAML::Key << "IsTrigger" << YAML::Value << c.IsTrigger;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<CapsuleCollider3DComponent>();
+				if (node["Offset"]) c.Offset = { node["Offset"][0].as<float>(), node["Offset"][1].as<float>(), node["Offset"][2].as<float>() };
+				if (node["Radius"]) c.Radius = node["Radius"].as<float>();
+				if (node["Height"]) c.Height = node["Height"].as<float>();
+				if (node["Friction"]) c.Friction = node["Friction"].as<float>();
+				if (node["Restitution"]) c.Restitution = node["Restitution"].as<float>();
+				if (node["IsTrigger"]) c.IsTrigger = node["IsTrigger"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<CapsuleCollider3DComponent>();
+				out.WriteRaw(c.Offset);
+				out.WriteRaw(c.Radius);
+				out.WriteRaw(c.Height);
+				out.WriteRaw(c.Friction);
+				out.WriteRaw(c.Restitution);
+				out.WriteRaw(c.IsTrigger);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				CapsuleCollider3DComponent c;
+				in.ReadRaw(c.Offset);
+				in.ReadRaw(c.Radius);
+				in.ReadRaw(c.Height);
+				in.ReadRaw(c.Friction);
+				in.ReadRaw(c.Restitution);
+				in.ReadRaw(c.IsTrigger);
+				e.AddOrReplaceComponent<CapsuleCollider3DComponent>(c);
 			},
 			true
 			}

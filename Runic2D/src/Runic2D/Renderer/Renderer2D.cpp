@@ -698,7 +698,7 @@ namespace Runic2D
 		if (s_Data.RecordStats) s_Data.Stats.QuadCount++;
 	}
 
-	void Renderer2D::DrawLine(const glm::vec3& p0, glm::vec3& p1, const glm::vec4& color, int entityID)
+	void Renderer2D::DrawLine(const glm::vec3& p0, const glm::vec3& p1, const glm::vec4& color, int entityID)
 	{
 		CheckPrimitive(FlushReason::PrimitiveChange, PrimitiveType::Line);
 		s_Data.LineVertexBufferPtr->Position = p0;

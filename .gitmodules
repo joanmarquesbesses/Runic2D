@@ -22,3 +22,6 @@
 [submodule "Runic2D/vendor/freetype"]
 	path = Runic2D/vendor/freetype
 	url = https://gitlab.freedesktop.org/freetype/freetype.git
+[submodule "Runic2D/vendor/JoltPhysics"]
+	path = Runic2D/vendor/JoltPhysics
+	url = https://github.com/jrouwe/JoltPhysics.git

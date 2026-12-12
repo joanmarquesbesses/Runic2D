@@ -39,9 +39,9 @@ Entities:
     TagComponent:
       Tag: Camera
     TransformComponent:
-      Translation: [4.6105413, 2.5970607, 8.803818]
-      Rotation: [-0.19057703, 0, 0]
-      Scale: [1, 1, 1]
+      Translation: [4.6105413, 4.3909826, 18.102688]
+      Rotation: [-0.190577, 0, 0]
+      Scale: [1, 0.99999976, 0.99999976]
     RelationshipComponent:
       Parent: 0
     CameraComponent:
@@ -100,7 +100,7 @@ Entities:
       ShadowBias: 0.0111
   - EntityID: 16799221410901440201
     TagComponent:
-      Tag: Empty Entity
+      Tag: terra
     TransformComponent:
       Translation: [1.2860584, -4.5445204, -32.426804]
       Rotation: [0, 0, 0]
@@ -112,6 +112,30 @@ Entities:
       MeshHandle: 0
       Color: [0.08235294, 0.08235294, 0.08235294, 1]
       Visible: true
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
   - EntityID: 2074098430666903863
     TagComponent:
       Tag: 3d point light
@@ -615,3 +639,117 @@ Entities:
       MeshHandle: 17224169627823196244
       Color: [1, 1, 1, 1]
       Visible: true
+  - EntityID: 6488851408432074772
+    TagComponent:
+      Tag: Caixa boxcollider
+    TransformComponent:
+      Translation: [2.101171, -3.6144097, 0.17268556]
+      Rotation: [0, 0, 2.044143e-08]
+      Scale: [0.9999999, 0.99999976, 0.9999994]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0.63
+      IsTrigger: false
+  - EntityID: 3225278401771908091
+    TagComponent:
+      Tag: Caixa spherecollider
+    TransformComponent:
+      Translation: [2.2198005, 2.7413712, -0.7384304]
+      Rotation: [-0.47123873, 0.32114092, -1.5704014e-08]
+      Scale: [0.99999976, 0.9999997, 0.99999976]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    SphereCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.75
+      Friction: 0.5
+      Restitution: 0.35
+      IsTrigger: false
+  - EntityID: 14058277543176363085
+    TagComponent:
+      Tag: Caixa boxcollider
+    TransformComponent:
+      Translation: [1.4901161e-08, 2.7413712, 5.806999e-08]
+      Rotation: [-0.5305799, 0.75398225, 2.044143e-08]
+      Scale: [0.9999999, 0.99999976, 0.9999994]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [1, 1, 1, 1]
+      Visible: true
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0.63
+      IsTrigger: false

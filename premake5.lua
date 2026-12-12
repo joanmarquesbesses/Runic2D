@@ -44,6 +44,7 @@ IncludeDir["lz4"] = EngineRoot .. "/Runic2D/vendor/lz4"
 IncludeDir["nlohmann"] = EngineRoot .. "/Runic2D/vendor/nlohmann"
 IncludeDir["cgltf"] = EngineRoot .. "/Runic2D/vendor/cgltf"
 IncludeDir["tinyobjloader"] = EngineRoot .. "/Runic2D/vendor/tinyobjloader"
+IncludeDir["Jolt"] = EngineRoot .. "/Runic2D/vendor/JoltPhysics"
 -- Include the vendor libraries
 
 group "Dependencies"
@@ -53,6 +54,7 @@ group "Dependencies"
 	include "Runic2D/vendor/Premake/yaml-cpp.lua"
 	include "Runic2D/vendor/Premake/box2d.lua"
 	include "Runic2D/vendor/Premake/msdf-atlas-gen.lua"
+	include "Runic2D/vendor/Premake/jolt.lua"
 group ""
 
 project "Runic2D"
@@ -86,7 +88,8 @@ project "Runic2D"
 		"YAML_CPP_STATIC_DEFINE",
 		"MSDFGEN_PUBLIC=",
 		"B2_USE_DEFAULT_ALLOCATOR",
-		"BOX2D_DLL"
+		"BOX2D_DLL",
+		"JPH_OBJECT_STREAM"
 	}
 
 	includedirs
@@ -109,12 +112,14 @@ project "Runic2D"
 		"%{IncludeDir.lz4}",
 		"%{IncludeDir.nlohmann}",
 		"%{IncludeDir.cgltf}",
-		"%{IncludeDir.tinyobjloader}"
+		"%{IncludeDir.tinyobjloader}",
+		"%{IncludeDir.Jolt}"
 	}
 
 	links
 	{
 		"Box2D",
+		"Jolt",
 		"GLFW",
 		"Glad",
 		"ImGui",
@@ -146,7 +151,7 @@ project "Runic2D"
     }
 
 	filter "configurations:Debug"
-		defines "R2D_DEBUG"
+		defines { "R2D_DEBUG", "JPH_ENABLE_ASSERTS" }
 		runtime "Debug"
 		symbols "on"
 

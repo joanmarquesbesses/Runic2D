@@ -7,6 +7,7 @@
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Scripting/ScriptingSystem.h"
 #include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 #include "Runic2D/Systems/Core/TransformSystem.h"
 #include "Runic2D/Systems/UI/UISystem.h"
 #include "Runic2D/Systems/Render/Render3DSystem.h"
@@ -55,6 +56,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<LifetimeSystem>(), { SystemPhase::Logic });
 		// Physiscs
 		AddSystem(CreateRef<PhysicsSystem>(), { SystemPhase::Physics });
+		// 3D physics
+		AddSystem(CreateRef<Physics3DSystem>(), { SystemPhase::Physics });
 		// TransformSystem
 		AddSystem(CreateRef<TransformSystem>(), { SystemPhase::PostUpdate });
 		// Audio System
@@ -178,6 +181,10 @@ namespace Runic2D {
 		CopyComponent<PointLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<ParticleEmitter3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<Animator3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<Rigidbody3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<BoxCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<SphereCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<CapsuleCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -615,6 +622,10 @@ namespace Runic2D {
 		CopyComponentIfExists<PointLight3DComponent>(dst, src);
 		CopyComponentIfExists<ParticleEmitter3DComponent>(dst, src);
 		CopyComponentIfExists<Animator3DComponent>(dst, src);
+		CopyComponentIfExists<Rigidbody3DComponent>(dst, src);
+		CopyComponentIfExists<BoxCollider3DComponent>(dst, src);
+		CopyComponentIfExists<SphereCollider3DComponent>(dst, src);
+		CopyComponentIfExists<CapsuleCollider3DComponent>(dst, src);
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()

@@ -17,6 +17,11 @@
 
 #include "Runic2D/Core/App/Application.h"
 
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/matrix_decompose.hpp>
+#include <glm/gtx/quaternion.hpp>
+#include <glm/gtc/constants.hpp>
+
 namespace Runic2D {
 
 	DebugStats DebugSystem::GetStats(Scene* scene) const
@@ -92,6 +97,144 @@ namespace Runic2D {
 						Renderer2D::DrawLine(p0, p1, greenColor);
 					}
 				});
+
+			// =================================================================
+			// 3D Physics Colliders (Wireframe)
+			// =================================================================
+			auto decomposeWorldTRS = [](const glm::mat4& world, glm::vec3& outPos, glm::quat& outRot, glm::vec3& outScale)
+				{
+					glm::vec3 skew;
+					glm::vec4 perspective;
+					glm::decompose(world, outScale, outRot, outPos, skew, perspective);
+					outRot = glm::normalize(outRot);
+					outScale = glm::max(glm::abs(outScale), glm::vec3(0.001f));
+				};
+
+			auto drawArc = [](const glm::vec3& center, const glm::vec3& axisU, const glm::vec3& axisV,
+				float radius, float startAngle, float endAngle, int segments, const glm::vec4& color)
+				{
+					float step = (endAngle - startAngle) / (float)segments;
+					glm::vec3 prev = center + (axisU * std::cos(startAngle) + axisV * std::sin(startAngle)) * radius;
+					for (int i = 1; i <= segments; i++)
+					{
+						float angle = startAngle + step * (float)i;
+						glm::vec3 next = center + (axisU * std::cos(angle) + axisV * std::sin(angle)) * radius;
+						Renderer2D::DrawLine(prev, next, color);
+						prev = next;
+					}
+				};
+
+			auto getColliderColor = [](bool isTrigger) -> glm::vec4
+				{
+					return isTrigger ? glm::vec4(0.2f, 1.0f, 0.8f, 1.0f) : glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);
+				};
+
+			auto viewBox3D = registry.view<TransformComponent, BoxCollider3DComponent>();
+			viewBox3D.each([&](auto entityID, auto&, auto& bc3d)
+				{
+					Entity e{ entityID, scene };
+					glm::vec3 worldPos, absScale;
+					glm::quat worldRot;
+					decomposeWorldTRS(e.GetWorldTransform(), worldPos, worldRot, absScale);
+
+					glm::vec3 halfExtents = glm::max(glm::abs(bc3d.Size) * absScale * 0.5f, glm::vec3(0.01f));
+					glm::vec3 scaledOffset = bc3d.Offset * absScale;
+					glm::mat4 rotMat = glm::toMat4(worldRot);
+					glm::mat4 colliderMat = glm::translate(glm::mat4(1.0f), worldPos)
+						* rotMat
+						* glm::translate(glm::mat4(1.0f), scaledOffset);
+
+					glm::vec3 corners[8] = {
+						{ -halfExtents.x, -halfExtents.y, -halfExtents.z },
+						{  halfExtents.x, -halfExtents.y, -halfExtents.z },
+						{  halfExtents.x,  halfExtents.y, -halfExtents.z },
+						{ -halfExtents.x,  halfExtents.y, -halfExtents.z },
+						{ -halfExtents.x, -halfExtents.y,  halfExtents.z },
+						{  halfExtents.x, -halfExtents.y,  halfExtents.z },
+						{  halfExtents.x,  halfExtents.y,  halfExtents.z },
+						{ -halfExtents.x,  halfExtents.y,  halfExtents.z }
+					};
+					for (int i = 0; i < 8; i++)
+						corners[i] = glm::vec3(colliderMat * glm::vec4(corners[i], 1.0f));
+
+					glm::vec4 color = getColliderColor(bc3d.IsTrigger);
+					Renderer2D::DrawLine(corners[0], corners[1], color); Renderer2D::DrawLine(corners[1], corners[2], color);
+					Renderer2D::DrawLine(corners[2], corners[3], color); Renderer2D::DrawLine(corners[3], corners[0], color);
+
+					Renderer2D::DrawLine(corners[4], corners[5], color); Renderer2D::DrawLine(corners[5], corners[6], color);
+					Renderer2D::DrawLine(corners[6], corners[7], color); Renderer2D::DrawLine(corners[7], corners[4], color);
+
+					Renderer2D::DrawLine(corners[0], corners[4], color); Renderer2D::DrawLine(corners[1], corners[5], color);
+					Renderer2D::DrawLine(corners[2], corners[6], color); Renderer2D::DrawLine(corners[3], corners[7], color);
+				}
+			);
+
+			auto viewSphere3D = registry.view<TransformComponent, SphereCollider3DComponent>();
+			viewSphere3D.each([&](auto entityID, auto&, auto& sc3d)
+				{
+					Entity e{ entityID, scene };
+					glm::vec3 worldPos, absScale;
+					glm::quat worldRot;
+					decomposeWorldTRS(e.GetWorldTransform(), worldPos, worldRot, absScale);
+
+					float maxScale = std::max({ absScale.x, absScale.y, absScale.z });
+					float radius = std::max(std::abs(sc3d.Radius) * maxScale, 0.01f);
+					glm::vec3 center = worldPos + worldRot * (sc3d.Offset * absScale);
+
+					glm::vec3 axisX = worldRot * glm::vec3(1.0f, 0.0f, 0.0f);
+					glm::vec3 axisY = worldRot * glm::vec3(0.0f, 1.0f, 0.0f);
+					glm::vec3 axisZ = worldRot * glm::vec3(0.0f, 0.0f, 1.0f);
+
+					glm::vec4 color = getColliderColor(sc3d.IsTrigger);
+					constexpr int kSegments = 24;
+					const float twoPi = glm::two_pi<float>();
+					drawArc(center, axisX, axisY, radius, 0.0f, twoPi, kSegments, color);
+					drawArc(center, axisX, axisZ, radius, 0.0f, twoPi, kSegments, color);
+					drawArc(center, axisY, axisZ, radius, 0.0f, twoPi, kSegments, color);
+				}
+			);
+
+			auto viewCapsule3D = registry.view<TransformComponent, CapsuleCollider3DComponent>();
+			viewCapsule3D.each([&](auto entityID, auto&, auto& cc3d)
+				{
+					Entity e{ entityID, scene };
+					glm::vec3 worldPos, absScale;
+					glm::quat worldRot;
+					decomposeWorldTRS(e.GetWorldTransform(), worldPos, worldRot, absScale);
+
+					float radialScale = std::max(absScale.x, absScale.z);
+					float radius = std::max(std::abs(cc3d.Radius) * radialScale, 0.01f);
+					float totalHeight = std::max(std::abs(cc3d.Height) * absScale.y, radius * 2.0f + 0.002f);
+					float halfCyl = std::max((totalHeight * 0.5f) - radius, 0.001f);
+
+					glm::vec3 center = worldPos + worldRot * (cc3d.Offset * absScale);
+					glm::vec3 axisX = worldRot * glm::vec3(1.0f, 0.0f, 0.0f);
+					glm::vec3 axisY = worldRot * glm::vec3(0.0f, 1.0f, 0.0f);
+					glm::vec3 axisZ = worldRot * glm::vec3(0.0f, 0.0f, 1.0f);
+
+					glm::vec3 topCenter = center + axisY * halfCyl;
+					glm::vec3 bottomCenter = center - axisY * halfCyl;
+
+					glm::vec4 color = getColliderColor(cc3d.IsTrigger);
+					constexpr int kRingSegments = 20;
+					constexpr int kArcSegments = 10;
+					const float pi = glm::pi<float>();
+					const float twoPi = glm::two_pi<float>();
+
+					drawArc(topCenter, axisX, axisZ, radius, 0.0f, twoPi, kRingSegments, color);
+					drawArc(bottomCenter, axisX, axisZ, radius, 0.0f, twoPi, kRingSegments, color);
+
+					Renderer2D::DrawLine(bottomCenter + axisX * radius, topCenter + axisX * radius, color);
+					Renderer2D::DrawLine(bottomCenter - axisX * radius, topCenter - axisX * radius, color);
+					Renderer2D::DrawLine(bottomCenter + axisZ * radius, topCenter + axisZ * radius, color);
+					Renderer2D::DrawLine(bottomCenter - axisZ * radius, topCenter - axisZ * radius, color);
+
+					drawArc(topCenter, axisX, axisY, radius, 0.0f, pi, kArcSegments, color);
+					drawArc(topCenter, axisZ, axisY, radius, 0.0f, pi, kArcSegments, color);
+					drawArc(bottomCenter, axisX, axisY, radius, pi, twoPi, kArcSegments, color);
+					drawArc(bottomCenter, axisZ, axisY, radius, pi, twoPi, kArcSegments, color);
+				}
+			);
 
 			Renderer2D::EndScene();
         }

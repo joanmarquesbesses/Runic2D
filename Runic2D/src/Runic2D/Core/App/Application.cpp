@@ -13,6 +13,8 @@
 #include "Runic2D/Scene/Components/ComponentRegistry.h"
 #include "Runic2D/Scene/SceneManager.h"
 
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
+
 #include "Runic2D/Core/Input/Input.h"
 
 #include <GLFW/glfw3.h>
@@ -35,6 +37,7 @@ namespace Runic2D {
 		ComponentRegistry::InitEngineComponents();
 		Random::Init();
 		Renderer::Init();
+		Physics3DSystem::Init();
 		AudioEngine::Init();
 		JobSystem::Init();
 		BackgroundTaskSystem::Init();
@@ -56,6 +59,7 @@ namespace Runic2D {
 		JobSystem::Shutdown();
 		BackgroundTaskSystem::Shutdown();
 		Renderer::Shutdown();
+		Physics3DSystem::Shutdown();
 		AudioEngine::Shutdown();
 		ResourceManager::Clear();
 	}

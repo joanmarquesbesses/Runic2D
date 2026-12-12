@@ -35,6 +35,7 @@
 
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Physics/PhysicsSystem.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 #include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Render/ParticleSystem.h"
