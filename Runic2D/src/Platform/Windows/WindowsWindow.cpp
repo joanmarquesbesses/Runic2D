@@ -138,9 +138,28 @@ namespace Runic2D {
 
 		glfwSetCursorPosCallback(m_Window, [](GLFWwindow* window, double xPos, double yPos) {
 			WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
-			MouseMovedEvent event((float)xPos, (float)yPos);
+
+			glm::vec2 currentPos = { static_cast<float>(xPos), static_cast<float>(yPos) };
+			if (data.FirstMouse)
+			{
+				data.LastMousePos = currentPos;
+				data.FirstMouse = false;
+			}
+			else
+			{
+				data.MouseDelta += (currentPos - data.LastMousePos);
+				data.LastMousePos = currentPos;
+			}
+
+			MouseMovedEvent event(currentPos.x, currentPos.y);
 			data.EventCallback(event);
-		});
+			});
+
+		glfwSetWindowFocusCallback(m_Window, [](GLFWwindow* window, int focused) {
+			WindowData& data = *(WindowData*)glfwGetWindowUserPointer(window);
+			data.FirstMouse = true;
+			data.MouseDelta = { 0.0f, 0.0f };
+			});
 
 	}
 
@@ -161,6 +180,7 @@ namespace Runic2D {
 	{
 		R2D_PROFILE_SCOPE("Window: OnUpdate");
 
+		m_Data.MouseDelta = { 0.0f, 0.0f };
 		glfwPollEvents();
 		m_Context->SwapBuffers();
 	}
@@ -183,6 +203,25 @@ namespace Runic2D {
 	void WindowsWindow::SetTitle(const std::string& title)
 	{
 		glfwSetWindowTitle(m_Window, title.c_str());
+	}
+
+	void WindowsWindow::SetCursorMode(CursorMode mode)
+	{
+		if (m_Data.CurrentCursorMode == mode)
+			return;
+
+		m_Data.CurrentCursorMode = mode;
+		glfwSetInputMode(m_Window, GLFW_CURSOR,
+			mode == CursorMode::Locked ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+
+		if (glfwRawMouseMotionSupported())
+		{
+			glfwSetInputMode(m_Window, GLFW_RAW_MOUSE_MOTION,
+				mode == CursorMode::Locked ? GLFW_TRUE : GLFW_FALSE);
+		}
+
+		m_Data.FirstMouse = true;
+		m_Data.MouseDelta = { 0.0f, 0.0f };
 	}
 
 }

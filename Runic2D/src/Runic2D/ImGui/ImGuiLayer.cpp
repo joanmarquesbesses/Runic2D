@@ -80,9 +80,15 @@ namespace Runic2D
 
 	void ImGuiLayer::OnEvent(Event& e)
 	{
+		ImGuiIO& io = ImGui::GetIO();
+		if (e.IsInCategory(EventCategoryKeyboard) && io.WantTextInput)
+		{
+			e.SetHandled(true);
+			return;
+		}
+
 		if (m_BlockEvents)
 		{
-			ImGuiIO& io = ImGui::GetIO();
 			if (e.IsInCategory(EventCategoryMouse) && io.WantCaptureMouse)
 				e.SetHandled(true);
 			if (e.IsInCategory(EventCategoryKeyboard) && io.WantCaptureKeyboard)

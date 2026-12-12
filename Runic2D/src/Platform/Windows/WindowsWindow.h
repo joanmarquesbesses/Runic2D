@@ -25,6 +25,10 @@ namespace Runic2D {
 
 		virtual void SetTitle(const std::string& title) override;
 
+		void SetCursorMode(CursorMode mode) override;
+		CursorMode GetCursorMode() const override { return m_Data.CurrentCursorMode; }
+		glm::vec2 GetMouseDelta() const override { return m_Data.MouseDelta; }
+
 		inline virtual void* GetNativeWindow() const override { return m_Window; }
 
 	private:
@@ -40,6 +44,11 @@ namespace Runic2D {
 			std::string Title;
 			unsigned int Width, Height;
 			bool VSync;
+
+			CursorMode CurrentCursorMode = CursorMode::Normal;
+			glm::vec2 LastMousePos = { 0.0f, 0.0f };
+			glm::vec2 MouseDelta = { 0.0f, 0.0f };
+			bool FirstMouse = true;
 
 			EventCallbackFn EventCallback;
 		};

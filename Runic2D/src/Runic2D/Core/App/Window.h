@@ -3,6 +3,7 @@
 #include "R2Dpch.h"
 
 #include "Runic2D/Core/Base/Core.h"
+#include "Runic2D/Core/Input/Input.h"
 #include "Runic2D/Events/Event.h"
 
 namespace Runic2D {
@@ -36,6 +37,10 @@ namespace Runic2D {
 		virtual bool IsVSync() const = 0;
 
 		virtual void SetTitle(const std::string& title) = 0;
+
+		virtual void SetCursorMode(CursorMode mode) = 0;
+		virtual CursorMode GetCursorMode() const = 0;
+		virtual glm::vec2 GetMouseDelta() const = 0;
 
 		virtual void* GetNativeWindow() const = 0;
 

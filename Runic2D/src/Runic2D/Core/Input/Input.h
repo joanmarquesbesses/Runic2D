@@ -8,6 +8,12 @@
 
 namespace Runic2D
 {
+	enum class CursorMode
+	{
+		Normal = 0,
+		Locked = 1
+	};
+
 	class RUNIC_API Input
 	{
 	public:
@@ -17,6 +23,9 @@ namespace Runic2D
 		static glm::vec2 GetMousePosition();
 		static float GetMouseX();
 		static float GetMouseY();
+
+		static glm::vec2 GetMouseDelta();
+		static void SetCursorMode(CursorMode mode);
+		static CursorMode GetCursorMode();
 	};
 }
-

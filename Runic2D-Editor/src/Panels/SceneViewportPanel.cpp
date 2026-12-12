@@ -28,6 +28,12 @@ namespace Runic2D {
 		ImGui::SetNextWindowClass(&window_class);
 		ImGui::Begin("Viewport");
 
+		if (m_FocusNextFrame)
+		{
+			ImGui::SetWindowFocus();
+			m_FocusNextFrame = false;
+		}
+
 		auto viewportMinRegion = ImGui::GetWindowContentRegionMin();
 		auto viewportMaxRegion = ImGui::GetWindowContentRegionMax();
 		auto viewportOffset = ImGui::GetWindowPos();
@@ -38,8 +44,14 @@ namespace Runic2D {
 		m_ViewportHovered = ImGui::IsWindowHovered();
 
 #ifndef R2D_DIST
+		bool cursorLocked = m_IsPlayMode && (Input::GetCursorMode() == CursorMode::Locked);
+		if (cursorLocked)
+			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouse;
+		else
+			ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+
 		Application::Get().GetImGuiLayer()->SetBlockEvents(!m_ViewportFocused && !m_ViewportHovered);
-		InputManager::SetViewportFocused(m_ViewportFocused && m_ViewportHovered);
+		InputManager::SetViewportFocused(cursorLocked ? m_ViewportFocused : (m_ViewportFocused && m_ViewportHovered));
 #endif
 
 		ImVec2 viewportSize = ImGui::GetContentRegionAvail();

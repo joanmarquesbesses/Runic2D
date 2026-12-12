@@ -18,10 +18,8 @@ if not isSubmodule then
 			"MultiProcessorCompile"
 		}
 
-		activeGame = "Survivor" 
+		activeGames = { "Survivor", "Test3D" }
 		-- local activeGame = "Arkanoid"
-		
-		local gameSourcePath = "Projects/" .. activeGame .. "/Assets/scripts"
 end
 
 outputdir = "%{cfg.buildcfg}-%{cfg.system}-%{cfg.architecture}"
@@ -320,9 +318,10 @@ project "Runic2D-Editor"
 		buildoptions "/utf-8"
 
 
-if not isSubmodule and activeGame then
-project (activeGame)
-    location ("Projects/" .. activeGame)
+if not isSubmodule and activeGames then
+for _, gameName in ipairs(activeGames) do
+project (gameName)
+    location ("Projects/" .. gameName)
     kind "SharedLib" 
     language "C++"
     cppdialect "C++20"
@@ -332,12 +331,12 @@ project (activeGame)
     objdir ("bin-int/" .. outputdir .. "/%{prj.name}")
 
     files {
-        "Projects/" .. activeGame .. "/Assets/scripts/**.h",
-        "Projects/" .. activeGame .. "/Assets/scripts/**.cpp"
+        "Projects/" .. gameName .. "/Assets/scripts/**.h",
+        "Projects/" .. gameName .. "/Assets/scripts/**.cpp"
     }
 
-	pchheader (activeGame .. "PCH.h")
-	pchsource ("Projects/" .. activeGame .. "/Assets/scripts/" .. activeGame .. "PCH.cpp")
+	pchheader (gameName .. "PCH.h")
+	pchsource ("Projects/" .. gameName .. "/Assets/scripts/" .. gameName .. "PCH.cpp")
 
 	defines
     {
@@ -357,7 +356,7 @@ project (activeGame)
 		"%{IncludeDir.msdfgen}",
         EngineRoot .. "/Runic2D/vendor/msdf-atlas-gen/msdfgen/include",
         EngineRoot .. "/Runic2D/vendor/msdf-atlas-gen/msdfgen/core",
-        "Projects/" .. activeGame .. "/Assets/scripts"
+        "Projects/" .. gameName .. "/Assets/scripts"
     }
 
     links { "Runic2D", "yaml-cpp" }
@@ -385,4 +384,7 @@ project (activeGame)
     {
         ("{COPY} ../../bin/" .. outputdir .. "/Runic2D/Runic2D.dll %{cfg.buildtarget.directory}")
     }
+
+	filter {}
+end
 end

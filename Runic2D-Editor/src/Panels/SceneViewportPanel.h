@@ -22,6 +22,7 @@ namespace Runic2D {
 		bool IsHovered() const { return m_ViewportHovered; }
 
 		void SetPlayMode(bool playMode) { m_IsPlayMode = playMode; }
+		void RequestFocus() { m_FocusNextFrame = true; }
 
 		// Callback per quan arrosseguem un fitxer (Drag & Drop)
 		void SetOnSceneOpenCallback(const std::function<void(const std::string&)>& callback) { m_OnSceneOpenCallback = callback; }
@@ -36,5 +37,6 @@ namespace Runic2D {
 		std::function<void(const std::string&)> m_OnSceneOpenCallback;
 
 		bool m_IsPlayMode = false;
+		bool m_FocusNextFrame = false;
 	};
 }

@@ -284,6 +284,20 @@ namespace Runic2D
 	{
 		if (e.GetRepeatCount() > 0) return false;
 
+		if (m_SceneState == SceneState::Play)
+		{
+			if (e.GetKeyCode() == KeyCode::Escape && Input::GetCursorMode() == CursorMode::Locked)
+			{
+				Input::SetCursorMode(CursorMode::Normal);
+				ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+				return true;
+			}
+			return false;
+		}
+
+		if (ImGui::GetIO().WantTextInput)
+			return false;
+
 		bool ctrl = Input::IsKeyPressed(KeyCode::LeftControl) ||
 			Input::IsKeyPressed(KeyCode::RightControl);
 		bool shift = Input::IsKeyPressed(KeyCode::LeftShift) ||
@@ -451,6 +465,7 @@ namespace Runic2D
 
 		m_SceneState = SceneState::Play;
 		m_ViewportPanel.SetPlayMode(true);
+		m_ViewportPanel.RequestFocus();
 
 		// CÃ²pia de l'escena perquÃ¨ el runtime no modifiqui l'original
 		Ref<Scene> runtimeScene = Scene::Copy(m_EditorScene);
@@ -480,6 +495,8 @@ namespace Runic2D
 	{
 		m_SceneState = SceneState::Edit;
 		m_ViewportPanel.SetPlayMode(false);
+		Input::SetCursorMode(CursorMode::Normal);
+		ImGui::GetIO().ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
 
 		// Parar el runtime (fÃ­sica, scripts, etc.)
 		SceneManager::StopActiveScene();

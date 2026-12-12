@@ -1,5 +1,5 @@
 Project:
   Name: Test3D
-  StartScene: scenes/Test3D.r2dscene
+  StartScene: scenes/testmodel.r2dscene
   AssetDirectory: Assets
-  ScriptModulePath: 
+  ScriptModulePath: Test3D.dll

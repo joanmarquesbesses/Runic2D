@@ -25,6 +25,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "SandBox", "SandBox\SandBox.
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Survivor", "Projects\Survivor\Survivor.vcxproj", "{D50EE855-C1DB-4261-EAF4-3009D62078EF}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Test3D", "Projects\Test3D\Test3D.vcxproj", "{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -97,6 +99,12 @@ Global
 		{D50EE855-C1DB-4261-EAF4-3009D62078EF}.Dist|x64.Build.0 = Dist|x64
 		{D50EE855-C1DB-4261-EAF4-3009D62078EF}.Release|x64.ActiveCfg = Release|x64
 		{D50EE855-C1DB-4261-EAF4-3009D62078EF}.Release|x64.Build.0 = Release|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Debug|x64.ActiveCfg = Debug|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Debug|x64.Build.0 = Debug|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Dist|x64.ActiveCfg = Dist|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Dist|x64.Build.0 = Dist|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Release|x64.ActiveCfg = Release|x64
+		{5C0835D3-48AA-5FA9-3165-73FD1DA6E6F9}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

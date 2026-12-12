@@ -1,7 +1,9 @@
 ﻿#include "R2Dpch.h"
-#include "Runic2D/Core/Input/Input.h"
 
+#include "Runic2D/Core/Input/Input.h"
+#include "Runic2D/Core/Input/InputManager.h"
 #include "Runic2D/Core/App/Application.h"
+
 #include <glm/glm.hpp>
 
 #include <GLFW/glfw3.h>
@@ -39,5 +41,24 @@ namespace Runic2D
 	float Input::GetMouseY()
 	{
 		return GetMousePosition().y;
+	}
+
+	glm::vec2 Input::GetMouseDelta()
+	{
+#ifndef R2D_DIST
+		if (!InputManager::IsViewportFocused())
+			return { 0.0f, 0.0f };
+#endif
+		return Application::Get().GetWindow().GetMouseDelta();
+	}
+
+	void Input::SetCursorMode(CursorMode mode)
+	{
+		Application::Get().GetWindow().SetCursorMode(mode);
+	}
+
+	CursorMode Input::GetCursorMode()
+	{
+		return Application::Get().GetWindow().GetCursorMode();
 	}
 } // namespace Runic2D
