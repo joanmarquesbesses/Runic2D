@@ -12,9 +12,9 @@
 
 #include "Runic2D/Assets/ResourceManager.h"
 
-#include "Runic2D/Renderer/RenderCommand.h"
-#include "Runic2D/Renderer/SceneRenderer.h"
-#include "Runic2D/Renderer/Renderer3D.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+#include "Runic2D/Renderer/3D/Renderer3D.h"
 
 #include "Runic2D/Math/Frustum.h"
 
@@ -278,7 +278,7 @@ namespace Runic2D {
 
 		if (!m_VisibleRenderItems.empty())
 		{
-			// Ordenem sempre Opaque -> AlphaMasked -> Translucent (i per VAO/Material si instancing està actiu)
+			// Ordenem sempre Opaque -> AlphaMasked -> Translucent (i per VAO/Material si instancing estï¿½ actiu)
 			std::sort(m_VisibleRenderItems.begin(), m_VisibleRenderItems.end(), [&](const RenderCandidate& a, const RenderCandidate& b)
 				{
 					MaterialDepthMode modeA = GetMaterialDepthMode(a.Mat, a.Color);
@@ -292,7 +292,7 @@ namespace Runic2D {
 					return false;
 				});
 
-			// 1. Depth Pre-Pass (només per a opacs)
+			// 1. Depth Pre-Pass (nomï¿½s per a opacs)
 			if (m_DepthPrepassEnabled)
 			{
 				R2D_PROFILE_SCOPE("Render3D: Depth Pre-Pass");
@@ -458,7 +458,7 @@ namespace Runic2D {
 
 		Renderer3D::EndScene();
 
-		// Alliberem les referències d'aquest frame conservant la capacitat dels buffers
+		// Alliberem les referï¿½ncies d'aquest frame conservant la capacitat dels buffers
 		m_RenderCandidates.clear();
 		m_PointLights.clear();
 		m_VisibleRenderItems.clear();
@@ -499,7 +499,7 @@ namespace Runic2D {
 				m_EntityBoneOffsets[(uint32_t)entityID] = offset;
 			});
 
-		// 2. Models amb esquelet però sense Animator3DComponent (Bind Pose compartida per Mesh)
+		// 2. Models amb esquelet perï¿½ sense Animator3DComponent (Bind Pose compartida per Mesh)
 		auto meshOnlyView = registry.view<MeshComponent>(entt::exclude<Animator3DComponent>);
 		meshOnlyView.each([&](auto entityID, auto& mesh)
 			{
@@ -586,7 +586,7 @@ namespace Runic2D {
 		if (!m_HasActiveShadows)
 			return;
 
-		// Obtenim la càmera activa (Editor o Joc) per ajustar-hi les 4 cascades
+		// Obtenim la cï¿½mera activa (Editor o Joc) per ajustar-hi les 4 cascades
 		glm::mat4 camView(1.0f);
 		glm::mat4 camProj(1.0f);
 		glm::vec3 camPos(0.0f);

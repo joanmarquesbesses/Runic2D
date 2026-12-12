@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Runic2D/Renderer/StorageBuffer.h"
+#include "Runic2D/Renderer/Core/StorageBuffer.h"
 
 namespace Runic2D {
 

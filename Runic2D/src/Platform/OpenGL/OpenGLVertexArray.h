@@ -1,6 +1,6 @@
-﻿#pragma once
+#pragma once
 
-#include "Runic2D/Renderer/VertexArray.h"
+#include "Runic2D/Renderer/Core/VertexArray.h"
 
 namespace Runic2D {
 

@@ -7,9 +7,9 @@
 #include "Runic2D/Core/Threading/JobSystem.h"
 #include "Runic2D/Core/Threading/BackgroundTaskSystem.h"
 
-#include "Runic2D/Renderer/SceneRenderer.h"
-#include "Runic2D/Renderer/Renderer3D.h"
-#include "Runic2D/Renderer/Renderer2D.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+#include "Runic2D/Renderer/3D/Renderer3D.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
 
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"

@@ -8,8 +8,8 @@
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Scene/Components/UIComponents.h"
 
-#include "Runic2D/Renderer/Renderer2D.h"
-#include "Runic2D/Renderer/SceneRenderer.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"

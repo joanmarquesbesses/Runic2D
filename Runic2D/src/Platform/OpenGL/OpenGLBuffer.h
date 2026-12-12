@@ -1,6 +1,6 @@
-﻿#pragma once
+#pragma once
 
-#include "Runic2D/Renderer/Buffer.h"
+#include "Runic2D/Renderer/Core/Buffer.h"
 
 namespace Runic2D {
 

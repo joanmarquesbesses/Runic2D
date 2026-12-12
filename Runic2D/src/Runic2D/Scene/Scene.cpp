@@ -1,8 +1,8 @@
 #include "R2Dpch.h"
 #include "Scene.h"
 
-#include "Runic2D/Renderer/SceneRenderer.h"
-#include "Runic2D/Renderer/RenderCommand.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
 
 #include "Runic2D/Systems/System.h"
 #include "Runic2D/Systems/Scripting/ScriptingSystem.h"

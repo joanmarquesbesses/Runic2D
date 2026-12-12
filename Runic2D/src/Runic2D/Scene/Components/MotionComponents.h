@@ -1,7 +1,7 @@
-﻿#pragma once
+#pragma once
 
 #include "Runic2D/Math/Easing.h"
-#include "Runic2D/Renderer/Animation2D.h"
+#include "Runic2D/Renderer/2D/Animation2D.h"
 
 namespace Runic2D {
 

@@ -1,6 +1,6 @@
-﻿#pragma once
+#pragma once
 
-#include "Runic2D/Renderer/GraphicsContext.h"
+#include "Runic2D/Renderer/Core/GraphicsContext.h"
 
 struct GLFWwindow;
 

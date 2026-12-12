@@ -1,4 +1,4 @@
-﻿#include "R2Dpch.h"
+#include "R2Dpch.h"
 #include "Particle2DSystem.h"
 
 #include "Runic2D/Scene/Entity.h"
@@ -8,7 +8,7 @@
 #include "Runic2D/Core/Threading/JobSystem.h"
 #include "Runic2D/Utils/Random.h"
 
-#include "Runic2D/Renderer/Renderer2D.h" 
+#include "Runic2D/Renderer/2D/Renderer2D.h" 
 
 #define GLM_ENABLE_EXPERIMENTAL
 #include <glm/gtx/compatibility.hpp> 

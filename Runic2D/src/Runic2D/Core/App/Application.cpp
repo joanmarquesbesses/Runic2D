@@ -1,11 +1,11 @@
-﻿#include "R2Dpch.h"
+#include "R2Dpch.h"
 #include "Application.h"
 
 #include "Runic2D/Core/Base/Core.h"
 #include "Runic2D/Core/Threading/JobSystem.h"
 #include "Runic2D/Core/Threading/BackgroundTaskSystem.h"
 
-#include "Runic2D/Renderer/Renderer.h"
+#include "Runic2D/Renderer/Core/Renderer.h"
 #include "Runic2D/Assets/ResourceManager.h"
 #include "Runic2D/Audio/AudioEngine.h"
 #include "Runic2D/Utils/Random.h"

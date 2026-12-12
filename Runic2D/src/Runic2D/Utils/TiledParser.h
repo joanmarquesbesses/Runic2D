@@ -1,8 +1,8 @@
-﻿#pragma once
+#pragma once
 
 #include "Runic2D/Core/Base/Core.h"
 #include "Runic2D/Scene/Scene.h"
-#include "Runic2D/Renderer/TiledMapAsset.h"
+#include "Runic2D/Renderer/2D/TiledMapAsset.h"
 
 #include <string>
 

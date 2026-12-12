@@ -14,7 +14,7 @@
 #include "Runic2D/Assets/ResourceManager.h"
 #include "Runic2D/Scripting/ScriptEngine.h"
 
-#include "Runic2D/Renderer/SceneRenderer.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"

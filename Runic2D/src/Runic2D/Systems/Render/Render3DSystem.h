@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Runic2D/Systems/System.h"
-#include "Runic2D/Renderer/Renderer3D.h"
+#include "Runic2D/Renderer/3D/Renderer3D.h"
 
 #include <glm/glm.hpp>
 
@@ -101,7 +101,7 @@ namespace Runic2D {
 
 		bool m_DepthPrepassEnabled = true;
 
-		// Buffers persistents per evitar reserves de memòria per frame
+		// Buffers persistents per evitar reserves de memï¿½ria per frame
 		std::vector<RenderCandidate> m_RenderCandidates;
 		std::vector<RenderCandidate> m_VisibleRenderItems;
 		std::vector<LoadingPlaceholder> m_LoadingPlaceholders;

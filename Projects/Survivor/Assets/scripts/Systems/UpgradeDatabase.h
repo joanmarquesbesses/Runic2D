@@ -1,10 +1,10 @@
-﻿#pragma once
+#pragma once
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
 #include "Runic2D/Utils/Random.h" 
 #include <algorithm> 
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
 using namespace Runic2D;
 

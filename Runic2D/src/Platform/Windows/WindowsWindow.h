@@ -1,7 +1,7 @@
-﻿#pragma once
+#pragma once
 
 #include "Runic2D/Core/App/Window.h"
-#include "Runic2D/Renderer/GraphicsContext.h"
+#include "Runic2D/Renderer/Core/GraphicsContext.h"
 
 #include <GLFW/glfw3.h>
 

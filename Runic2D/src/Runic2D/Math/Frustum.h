@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Runic2D/Renderer/Mesh.h"
+#include "Runic2D/Renderer/3D/Mesh.h"
 #include <glm/glm.hpp>
 #include <array>
 #include <cmath>

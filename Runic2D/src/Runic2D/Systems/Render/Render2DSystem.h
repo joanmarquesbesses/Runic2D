@@ -1,12 +1,12 @@
-﻿#pragma once
+#pragma once
 #include "Runic2D/Systems/System.h"
 
 #include "glm/glm.hpp"
 
-#include "Runic2D/Renderer/FrameBuffer.h"
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Core/FrameBuffer.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
-#include "Runic2D/Renderer/Camera.h"
+#include "Runic2D/Renderer/Camera/Camera.h"
 
 namespace Runic2D {
 	class RUNIC_API Render2DSystem : public System

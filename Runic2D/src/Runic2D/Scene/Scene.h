@@ -2,7 +2,7 @@
 
 #include "Runic2D/Core/Base/Timestep.h"
 #include "Runic2D/Core/Base/UUID.h"
-#include "Runic2D/Renderer/EditorCamera.h"
+#include "Runic2D/Renderer/Camera/EditorCamera.h"
 
 #include <entt.hpp>
 #include <unordered_map>

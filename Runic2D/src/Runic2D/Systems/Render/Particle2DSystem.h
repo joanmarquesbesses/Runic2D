@@ -1,7 +1,7 @@
-﻿#pragma once
+#pragma once
 
 #include "Runic2D/Systems/System.h"
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
 #include <vector>
 #include <glm/glm.hpp>

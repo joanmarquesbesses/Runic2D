@@ -1,6 +1,6 @@
-﻿#pragma once
+#pragma once
 
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
 #include <glad/glad.h>
 #include <atomic>

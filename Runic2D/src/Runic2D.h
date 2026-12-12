@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 // For use in Runic2D applications
 #include "Runic2D/Core/App/Application.h"
@@ -56,22 +56,22 @@
 #include "Runic2D/Audio/AudioEngine.h"
 
 // Renderer
-#include "Runic2D/Renderer/Renderer.h"
-#include "Runic2D/Renderer/RenderCommand.h"
-#include "Runic2D/Renderer/SceneRenderer.h"
-#include "Runic2D/Renderer/Renderer2D.h"
-#include "Runic2D/Renderer/Mesh.h"
-#include "Runic2D/Renderer/Material.h"
-#include "Runic2D/Renderer/Renderer3D.h"
+#include "Runic2D/Renderer/Core/Renderer.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
+#include "Runic2D/Renderer/3D/Mesh.h"
+#include "Runic2D/Renderer/3D/Material.h"
+#include "Runic2D/Renderer/3D/Renderer3D.h"
 
-#include "Runic2D/Renderer/Buffer.h"
-#include "Runic2D/Renderer/VertexArray.h"
-#include "Runic2D/Renderer/Shader.h"
-#include "Runic2D/Renderer/FrameBuffer.h"
-#include "Runic2D/Renderer/StorageBuffer.h"
-#include "Runic2D/Renderer/Texture.h"
-#include "Runic2D/Renderer/SubTexture2D.h"
-#include "Runic2D/Renderer/Animation2D.h"
+#include "Runic2D/Renderer/Core/Buffer.h"
+#include "Runic2D/Renderer/Core/VertexArray.h"
+#include "Runic2D/Renderer/Core/Shader.h"
+#include "Runic2D/Renderer/Core/FrameBuffer.h"
+#include "Runic2D/Renderer/Core/StorageBuffer.h"
+#include "Runic2D/Renderer/Core/Texture.h"
+#include "Runic2D/Renderer/2D/SubTexture2D.h"
+#include "Runic2D/Renderer/2D/Animation2D.h"
 // --------
 
 

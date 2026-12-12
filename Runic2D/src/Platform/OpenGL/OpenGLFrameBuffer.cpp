@@ -1,7 +1,7 @@
-﻿#include "R2Dpch.h"
+#include "R2Dpch.h"
 
 #include "OpenGLFrameBuffer.h"
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
 #include <glad/glad.h>
 

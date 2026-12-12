@@ -1,6 +1,6 @@
-﻿#pragma once
+#pragma once
 
-#include "Runic2D/Renderer/Camera.h"
+#include "Runic2D/Renderer/Camera/Camera.h"
 
 namespace Runic2D
 {

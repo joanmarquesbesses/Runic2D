@@ -8,11 +8,11 @@
 #include "Runic2D/Scene/Components/UIComponents.h"
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
 
-#include "Runic2D/Renderer/Renderer2D.h"
-#include "Runic2D/Renderer/RenderCommand.h"
-#include "Runic2D/Renderer/PostProcessing.h"
-#include "Runic2D/Renderer/SceneRenderer.h"
-#include "Runic2D/Renderer/TiledMapAsset.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
+#include "Runic2D/Renderer/Pipeline/PostProcessing.h"
+#include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+#include "Runic2D/Renderer/2D/TiledMapAsset.h"
 
 #include "Runic2D/Assets/ResourceManager.h"
 

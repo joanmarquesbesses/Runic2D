@@ -1,9 +1,9 @@
 #pragma once
 
 #include "Runic2D/Systems/System.h"
-#include "Runic2D/Renderer/Shader.h"
-#include "Runic2D/Renderer/VertexArray.h"
-#include "Runic2D/Renderer/StorageBuffer.h"
+#include "Runic2D/Renderer/Core/Shader.h"
+#include "Runic2D/Renderer/Core/VertexArray.h"
+#include "Runic2D/Renderer/Core/StorageBuffer.h"
 
 #include <unordered_map>
 #include <cstdint>

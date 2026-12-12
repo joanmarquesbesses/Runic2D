@@ -1,4 +1,4 @@
-﻿#include "R2Dpch.h"
+#include "R2Dpch.h"
 #include "UISystem.h"
 
 #include "Runic2D/Scene/Components/CoreComponents.h"
@@ -8,8 +8,8 @@
 #include "Runic2D/Core/Input/Input.h"
 #include "Runic2D/Scene/Tween.h"
 
-#include "Runic2D/Renderer/RenderCommand.h"
-#include "Runic2D/Renderer/Renderer2D.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
 
 namespace Runic2D {
 

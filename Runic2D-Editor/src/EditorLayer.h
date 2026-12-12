@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <Runic2D.h>
 #include "Panels/SceneHierarchyPanel.h"
@@ -7,7 +7,7 @@
 #include "Panels/ToolbarPanel.h"
 #include "Panels/SceneViewportPanel.h"
 
-#include "Runic2D/Renderer/EditorCamera.h"
+#include "Runic2D/Renderer/Camera/EditorCamera.h"
 
 namespace Runic2D {
 	

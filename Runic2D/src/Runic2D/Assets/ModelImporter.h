@@ -1,8 +1,8 @@
 #pragma once
 
 #include "Runic2D/Core/Base/Core.h"
-#include "Runic2D/Renderer/Mesh.h"
-#include "Runic2D/Renderer/Texture.h"
+#include "Runic2D/Renderer/3D/Mesh.h"
+#include "Runic2D/Renderer/Core/Texture.h"
 
 #include <glm/glm.hpp>
 #include <vector>

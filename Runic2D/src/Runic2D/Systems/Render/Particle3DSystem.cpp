@@ -8,9 +8,9 @@
 #include "Runic2D/Scene/Components/UIComponents.h"
 
 #include "Runic2D/Assets/ResourceManager.h"
-#include "Runic2D/Renderer/Buffer.h"
-#include "Runic2D/Renderer/RenderCommand.h"
-#include "Runic2D/Renderer/Renderer3D.h"
+#include "Runic2D/Renderer/Core/Buffer.h"
+#include "Runic2D/Renderer/Core/RenderCommand.h"
+#include "Runic2D/Renderer/3D/Renderer3D.h"
 
 #include <algorithm>
 #include <vector>
@@ -108,7 +108,7 @@ namespace Runic2D {
 					gpu.RemainingActiveTime = std::max(gpu.RemainingActiveTime, maxLife + 0.05f);
 				}
 
-				// Si mai ha emès o ja ha expirat l'última partícula, ens estalviem el Compute
+				// Si mai ha emï¿½s o ja ha expirat l'ï¿½ltima partï¿½cula, ens estalviem el Compute
 				if (gpu.RemainingActiveTime <= 0.0f)
 					return;
 

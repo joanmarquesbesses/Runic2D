@@ -11,7 +11,7 @@
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Assets/AssetRegistry.h"
 #include "Runic2D/Assets/ResourceManager.h"
-#include "Runic2D/Renderer/Mesh.h"
+#include "Runic2D/Renderer/3D/Mesh.h"
 
 #include <imgui/imgui.h>
 #include "ImGuizmo.h"

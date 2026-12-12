@@ -1,5 +1,5 @@
-﻿#pragma once
-#include "Runic2D/Renderer/Texture.h"
+#pragma once
+#include "Runic2D/Renderer/Core/Texture.h"
 #include <functional>
 
 namespace Runic2D {

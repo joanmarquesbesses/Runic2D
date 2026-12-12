@@ -61,11 +61,29 @@
     <Filter Include="src\Runic2D\Renderer">
       <UniqueIdentifier>{F9D00935-E55F-93FE-8E7E-A7F97AECA3A4}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\Runic2D\Renderer\2D">
+      <UniqueIdentifier>{FE280177-6A60-490E-736A-AD31DF207007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Runic2D\Renderer\3D">
+      <UniqueIdentifier>{1F290177-8B60-490E-946A-AD3100217007}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Runic2D\Renderer\Camera">
+      <UniqueIdentifier>{51733B1F-BD80-6905-4667-65F0B27335BC}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Runic2D\Renderer\Core">
+      <UniqueIdentifier>{F178F93B-5D3B-2DC6-A6EB-BB5212ED05A4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Runic2D\Renderer\Pipeline">
+      <UniqueIdentifier>{3EA10B4A-AAB9-F273-7366-820DDF3D870D}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\Runic2D\Scene">
       <UniqueIdentifier>{50C332BD-BCD9-3053-0551-BC7471A601DB}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\Runic2D\Scene\Components">
       <UniqueIdentifier>{65F64CE3-51B1-3C8F-FA68-B5D9E602871F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\Runic2D\Scene\Components\Registry">
+      <UniqueIdentifier>{4D51067F-B915-056F-827B-3539EEFEA0A4}</UniqueIdentifier>
     </Filter>
     <Filter Include="src\Runic2D\Scripting">
       <UniqueIdentifier>{B5AC97B2-2119-53AD-EA0C-EB0A56387515}</UniqueIdentifier>
@@ -288,77 +306,77 @@
     <ClInclude Include="src\Runic2D\Project\ProjectSerializer.h">
       <Filter>src\Runic2D\Project</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Animation2D.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\2D\Animation2D.h">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Animation3D.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\2D\Font.h">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Buffer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\2D\Renderer2D.h">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Camera.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\2D\SubTexture2D.h">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\EditorCamera.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\2D\TiledMapAsset.h">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Font.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\3D\Animation3D.h">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\FrameBuffer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\3D\Material.h">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\GraphicsContext.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\3D\Mesh.h">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Material.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\3D\Renderer3D.h">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Mesh.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Camera\Camera.h">
+      <Filter>src\Runic2D\Renderer\Camera</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\PostProcessing.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Camera\EditorCamera.h">
+      <Filter>src\Runic2D\Renderer\Camera</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\RenderCommand.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\Buffer.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Renderer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\FrameBuffer.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Renderer2D.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\GraphicsContext.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Renderer3D.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\RenderCommand.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\RendererAPI.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\Renderer.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\SceneRenderer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\RendererAPI.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Shader.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\Shader.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\StorageBuffer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\StorageBuffer.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\SubTexture2D.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\Texture.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\Texture.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\UniformBuffer.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\TiledMapAsset.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Core\VertexArray.h">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\UniformBuffer.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Pipeline\PostProcessing.h">
+      <Filter>src\Runic2D\Renderer\Pipeline</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Renderer\VertexArray.h">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClInclude Include="src\Runic2D\Renderer\Pipeline\SceneRenderer.h">
+      <Filter>src\Runic2D\Renderer\Pipeline</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Scene\Components\AIComponents.h">
       <Filter>src\Runic2D\Scene\Components</Filter>
@@ -380,6 +398,9 @@
     </ClInclude>
     <ClInclude Include="src\Runic2D\Scene\Components\PhysicsComponents.h">
       <Filter>src\Runic2D\Scene\Components</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Runic2D\Scene\Components\Registry\ComponentRegistryInternal.h">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Scene\Components\RenderComponents.h">
       <Filter>src\Runic2D\Scene\Components</Filter>
@@ -453,10 +474,10 @@
     <ClInclude Include="src\Runic2D\Systems\Render\DebugSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Render\Particle3DSystem.h">
+    <ClInclude Include="src\Runic2D\Systems\Render\Particle2DSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Render\Particle2DSystem.h">
+    <ClInclude Include="src\Runic2D\Systems\Render\Particle3DSystem.h">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Render\Render2DSystem.h">
@@ -1847,71 +1868,89 @@
     <ClCompile Include="src\Runic2D\Project\ProjectSerializer.cpp">
       <Filter>src\Runic2D\Project</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Animation2D.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\2D\Animation2D.cpp">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Buffer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\2D\Font.cpp">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\EditorCamera.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\2D\Renderer2D.cpp">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Font.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\2D\SubTexture2D.cpp">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\FrameBuffer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\2D\TiledMapAsset.cpp">
+      <Filter>src\Runic2D\Renderer\2D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Material.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\3D\Material.cpp">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Mesh.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\3D\Mesh.cpp">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\PostProcessing.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\3D\Renderer3D.cpp">
+      <Filter>src\Runic2D\Renderer\3D</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\RenderCommand.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Camera\EditorCamera.cpp">
+      <Filter>src\Runic2D\Renderer\Camera</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Renderer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\Buffer.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Renderer2D.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\FrameBuffer.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Renderer3D.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\RenderCommand.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\RendererAPI.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\Renderer.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\SceneRenderer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\RendererAPI.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Shader.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\Shader.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\StorageBuffer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\StorageBuffer.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\SubTexture2D.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\Texture.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\Texture.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\UniformBuffer.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\TiledMapAsset.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Core\VertexArray.cpp">
+      <Filter>src\Runic2D\Renderer\Core</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\UniformBuffer.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Pipeline\PostProcessing.cpp">
+      <Filter>src\Runic2D\Renderer\Pipeline</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Renderer\VertexArray.cpp">
-      <Filter>src\Runic2D\Renderer</Filter>
+    <ClCompile Include="src\Runic2D\Renderer\Pipeline\SceneRenderer.cpp">
+      <Filter>src\Runic2D\Renderer\Pipeline</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Scene\Components\ComponentRegistry.cpp">
       <Filter>src\Runic2D\Scene\Components</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\CoreComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\GameplayComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\MotionComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\PhysicsComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\Render2DComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Scene\Components\Registry\Render3DComponentsRegistry.cpp">
+      <Filter>src\Runic2D\Scene\Components\Registry</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Scene\Entity.cpp">
       <Filter>src\Runic2D\Scene</Filter>
@@ -1970,10 +2009,10 @@
     <ClCompile Include="src\Runic2D\Systems\Render\DebugSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Render\Particle3DSystem.cpp">
+    <ClCompile Include="src\Runic2D\Systems\Render\Particle2DSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Render\Particle2DSystem.cpp">
+    <ClCompile Include="src\Runic2D\Systems\Render\Particle3DSystem.cpp">
       <Filter>src\Runic2D\Systems\Render</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Render\Render2DSystem.cpp">

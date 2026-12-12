@@ -12,7 +12,7 @@
 
 #include "Runic2D/Scene/Components/CoreComponents.h"
 
-#include "Runic2D/Renderer/Renderer2D.h"
+#include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Project/Project.h"
 #include "Runic2D/Scripting/ScriptEngine.h"
 #include "Runic2D/Assets/ResourceManager.h"
