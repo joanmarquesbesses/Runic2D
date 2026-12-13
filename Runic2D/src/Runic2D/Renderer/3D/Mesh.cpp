@@ -120,6 +120,7 @@ namespace Runic2D {
 							sub.LocalTransform = subData.LocalTransform;
 							sub.BoundingBox = subData.BoundingBox;
 							sub.IsSkinned = subData.IsSkinned;
+							sub.NodeIndex = subData.NodeIndex;
 
 							sub.VAO = VertexArray::Create();
 							Ref<VertexBuffer> vb = VertexBuffer::Create(

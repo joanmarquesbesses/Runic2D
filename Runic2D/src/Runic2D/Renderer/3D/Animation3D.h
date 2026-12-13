@@ -61,7 +61,7 @@ namespace Runic2D {
 		std::vector<glm::mat4> BindPoseMatrices;
 		std::vector<AnimationClip> Clips;
 
-		bool IsValid() const { return !Bones.empty() && !Nodes.empty(); }
+		bool IsValid() const { return !Nodes.empty() && (!Bones.empty() || !Clips.empty()); }
 		bool HasClips() const { return !Clips.empty(); }
 	};
 

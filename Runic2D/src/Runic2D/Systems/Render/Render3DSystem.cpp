@@ -238,16 +238,21 @@ namespace Runic2D {
 							const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
 							const auto& materials = mesh.MeshAsset->GetMaterials();
 							int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
+							const Animator3DComponent* animComp = registry.try_get<Animator3DComponent>(entityID);
 							for (const auto& sub : submeshes)
 							{
 								Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
 								int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
+								glm::mat4 subLocalTx = sub.LocalTransform;
+								if (!sub.IsSkinned && animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
+									subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
+
 								AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
 								m_RenderCandidates.push_back(
 									{
 										sub.VAO,
 										mat,
-										worldTransform * sub.LocalTransform,
+										worldTransform * subLocalTx,
 										mesh.Color,
 										id,
 										sub.VertexCount,
@@ -666,7 +671,7 @@ namespace Runic2D {
 
 			float splitDistances[SHADOW_CASCADE_COUNT + 1];
 			splitDistances[0] = camNear;
-			constexpr float lambda = 0.60f;
+			constexpr float lambda = 0.85f;
 			for (uint32_t i = 1; i <= SHADOW_CASCADE_COUNT; ++i)
 			{
 				float p = (float)i / (float)SHADOW_CASCADE_COUNT;
@@ -733,7 +738,7 @@ namespace Runic2D {
 		auto meshView = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
 		meshView.each([&](auto entityID, auto& tc, auto& mesh)
 			{
-				if (!mesh.Visible)
+				if (!mesh.Visible || !mesh.CastShadows)
 					return;
 
 				Entity e{ entityID, scene };
@@ -754,12 +759,17 @@ namespace Runic2D {
 						const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
 						const auto& materials = mesh.MeshAsset->GetMaterials();
 						int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
+						const Animator3DComponent* animComp = registry.try_get<Animator3DComponent>(entityID);
 						for (const auto& sub : submeshes)
 						{
 							Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
 							int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
+							glm::mat4 subLocalTx = sub.LocalTransform;
+							if (!sub.IsSkinned && animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
+								subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
+
 							AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
-							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * sub.LocalTransform, mat ? mat->TwoSided : false, bounds, subBoneOffset });
+							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * subLocalTx, mat ? mat->TwoSided : false, bounds, subBoneOffset });
 						}
 					}
 					break;

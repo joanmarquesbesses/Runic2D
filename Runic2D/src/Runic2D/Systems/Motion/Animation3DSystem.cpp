@@ -48,6 +48,50 @@ namespace Runic2D {
 		return glm::normalize(glm::slerp(keys[k0].Value, keys[k1].Value, factor));
 	}
 
+	static int ResolveClipIndex(const SkeletonData& skeleton, int clipIndex, const std::string& clipName)
+	{
+		if (skeleton.Clips.empty())
+			return -1;
+
+		if (!clipName.empty())
+		{
+			for (size_t i = 0; i < skeleton.Clips.size(); ++i)
+			{
+				if (skeleton.Clips[i].Name == clipName)
+					return (int)i;
+			}
+		}
+
+		return std::clamp(clipIndex, 0, (int)skeleton.Clips.size() - 1);
+	}
+
+	static void AdvanceClipTime(const AnimationClip& clip, float dt, float speed, bool loop, float& inOutTime, bool& inOutPlaying)
+	{
+		if (!inOutPlaying || clip.Duration <= 0.0001f)
+			return;
+
+		inOutTime += dt * speed;
+		if (loop)
+		{
+			inOutTime = std::fmod(inOutTime, clip.Duration);
+			if (inOutTime < 0.0f)
+				inOutTime += clip.Duration;
+		}
+		else
+		{
+			if (speed >= 0.0f && inOutTime >= clip.Duration)
+			{
+				inOutTime = clip.Duration;
+				inOutPlaying = false;
+			}
+			else if (speed < 0.0f && inOutTime <= 0.0f)
+			{
+				inOutTime = 0.0f;
+				inOutPlaying = false;
+			}
+		}
+	}
+
 	static void EvaluateAnimator(Animator3DComponent& anim, const SkeletonData& skeleton, float dt, bool paused)
 	{
 		if (!skeleton.IsValid())
@@ -56,54 +100,125 @@ namespace Runic2D {
 		const AnimationClip* activeClip = nullptr;
 		if (!skeleton.Clips.empty())
 		{
-			if (!anim.ClipName.empty())
-			{
-				for (size_t i = 0; i < skeleton.Clips.size(); ++i)
-				{
-					if (skeleton.Clips[i].Name == anim.ClipName)
-					{
-						anim.ClipIndex = (int)i;
-						break;
-					}
-				}
-			}
-
-			anim.ClipIndex = std::clamp(anim.ClipIndex, 0, (int)skeleton.Clips.size() - 1);
+			anim.ClipIndex = ResolveClipIndex(skeleton, anim.ClipIndex, anim.ClipName);
 			activeClip = &skeleton.Clips[anim.ClipIndex];
 
-			if (anim.Playing && !paused && activeClip->Duration > 0.0001f)
+			if (!paused)
+				AdvanceClipTime(*activeClip, dt, anim.Speed, anim.Loop, anim.CurrentTime, anim.Playing);
+		}
+
+		bool isBlending = anim.IsBlending() && !skeleton.Clips.empty();
+		const AnimationClip* prevClip = nullptr;
+		if (isBlending)
+		{
+			if (!paused)
+				anim.BlendElapsed += dt;
+
+			if (anim.BlendElapsed >= anim.BlendDuration)
 			{
-				anim.CurrentTime += dt * anim.Speed;
-				if (anim.Loop)
+				anim.ClearBlend();
+				isBlending = false;
+			}
+			else
+			{
+				int prevIdx = ResolveClipIndex(skeleton, anim.PrevClipIndex, anim.PrevClipName);
+				if (prevIdx >= 0 && prevIdx < (int)skeleton.Clips.size())
 				{
-					anim.CurrentTime = std::fmod(anim.CurrentTime, activeClip->Duration);
-					if (anim.CurrentTime < 0.0f)
-						anim.CurrentTime += activeClip->Duration;
+					anim.PrevClipIndex = prevIdx;
+					prevClip = &skeleton.Clips[prevIdx];
+					if (!paused)
+						AdvanceClipTime(*prevClip, dt, anim.PrevSpeed, anim.PrevLoop, anim.PrevTime, anim.PrevPlaying);
 				}
 				else
 				{
-					if (anim.Speed >= 0.0f && anim.CurrentTime >= activeClip->Duration)
-					{
-						anim.CurrentTime = activeClip->Duration;
-						anim.Playing = false;
-					}
-					else if (anim.Speed < 0.0f && anim.CurrentTime <= 0.0f)
-					{
-						anim.CurrentTime = 0.0f;
-						anim.Playing = false;
-					}
+					anim.ClearBlend();
+					isBlending = false;
 				}
 			}
 		}
 
+		struct NodeTRS
+		{
+			glm::vec3 Translation{ 0.0f };
+			glm::quat Rotation{ 1.0f, 0.0f, 0.0f, 0.0f };
+			glm::vec3 Scale{ 1.0f };
+			uint8_t Touched = 0;
+		};
+
+		// Buffers scratch per fil del JobSystem (zero allocs en estat estacionari)
+		thread_local std::vector<glm::mat4> t_LocalTransforms;
+		thread_local std::vector<glm::mat4> t_GlobalTransforms;
+		thread_local std::vector<NodeTRS> t_CurrPose;
+		thread_local std::vector<NodeTRS> t_PrevPose;
+
 		size_t nodeCount = skeleton.Nodes.size();
-		std::vector<glm::mat4> localTransforms(nodeCount);
-		std::vector<glm::mat4> globalTransforms(nodeCount, glm::mat4(1.0f));
+		t_LocalTransforms.resize(nodeCount);
+		t_GlobalTransforms.resize(nodeCount);
+		std::fill_n(t_GlobalTransforms.begin(), nodeCount, glm::mat4(1.0f));
 
 		for (size_t i = 0; i < nodeCount; ++i)
-			localTransforms[i] = skeleton.Nodes[i].DefaultLocalMatrix;
+			t_LocalTransforms[i] = skeleton.Nodes[i].DefaultLocalMatrix;
 
-		if (activeClip)
+		if (isBlending && activeClip && prevClip)
+		{
+			t_CurrPose.resize(nodeCount);
+			t_PrevPose.resize(nodeCount);
+			for (size_t i = 0; i < nodeCount; ++i)
+			{
+				const SkeletonNode& node = skeleton.Nodes[i];
+				t_CurrPose[i] = { node.DefaultTranslation, node.DefaultRotation, node.DefaultScale, 0 };
+				t_PrevPose[i] = { node.DefaultTranslation, node.DefaultRotation, node.DefaultScale, 0 };
+			}
+
+			for (const auto& ch : prevClip->Channels)
+			{
+				if (ch.TargetNodeIndex < 0 || ch.TargetNodeIndex >= (int)nodeCount)
+					continue;
+
+				const SkeletonNode& node = skeleton.Nodes[ch.TargetNodeIndex];
+				auto& dst = t_PrevPose[ch.TargetNodeIndex];
+				dst.Translation = SampleVec3Channel(ch.Translations, anim.PrevTime, node.DefaultTranslation);
+				dst.Rotation = SampleQuatChannel(ch.Rotations, anim.PrevTime, node.DefaultRotation);
+				dst.Scale = SampleVec3Channel(ch.Scales, anim.PrevTime, node.DefaultScale);
+				dst.Touched = 1;
+			}
+
+			for (const auto& ch : activeClip->Channels)
+			{
+				if (ch.TargetNodeIndex < 0 || ch.TargetNodeIndex >= (int)nodeCount)
+					continue;
+
+				const SkeletonNode& node = skeleton.Nodes[ch.TargetNodeIndex];
+				auto& dst = t_CurrPose[ch.TargetNodeIndex];
+				dst.Translation = SampleVec3Channel(ch.Translations, anim.CurrentTime, node.DefaultTranslation);
+				dst.Rotation = SampleQuatChannel(ch.Rotations, anim.CurrentTime, node.DefaultRotation);
+				dst.Scale = SampleVec3Channel(ch.Scales, anim.CurrentTime, node.DefaultScale);
+				dst.Touched = 1;
+			}
+
+			float w = std::clamp(anim.BlendElapsed / anim.BlendDuration, 0.0f, 1.0f);
+			w = w * w * (3.0f - 2.0f * w); // Smoothstep
+
+			for (size_t i = 0; i < nodeCount; ++i)
+			{
+				if (!t_PrevPose[i].Touched && !t_CurrPose[i].Touched)
+					continue;
+
+				glm::vec3 t = glm::mix(t_PrevPose[i].Translation, t_CurrPose[i].Translation, w);
+				glm::quat rPrev = t_PrevPose[i].Rotation;
+				glm::quat rCurr = t_CurrPose[i].Rotation;
+				if (glm::dot(rPrev, rCurr) < 0.0f)
+					rCurr = -rCurr;
+				glm::quat r = glm::normalize(glm::slerp(rPrev, rCurr, w));
+				glm::vec3 s = glm::mix(t_PrevPose[i].Scale, t_CurrPose[i].Scale, w);
+
+				t_LocalTransforms[i] =
+					glm::translate(glm::mat4(1.0f), t)
+					* glm::mat4_cast(r)
+					* glm::scale(glm::mat4(1.0f), s);
+			}
+		}
+		else if (activeClip)
 		{
 			for (const auto& ch : activeClip->Channels)
 			{
@@ -115,7 +230,7 @@ namespace Runic2D {
 				glm::quat r = SampleQuatChannel(ch.Rotations, anim.CurrentTime, node.DefaultRotation);
 				glm::vec3 s = SampleVec3Channel(ch.Scales, anim.CurrentTime, node.DefaultScale);
 
-				localTransforms[ch.TargetNodeIndex] =
+				t_LocalTransforms[ch.TargetNodeIndex] =
 					glm::translate(glm::mat4(1.0f), t)
 					* glm::mat4_cast(r)
 					* glm::scale(glm::mat4(1.0f), s);
@@ -126,9 +241,9 @@ namespace Runic2D {
 		{
 			int parentIdx = skeleton.Nodes[nodeIdx].ParentIndex;
 			if (parentIdx >= 0 && parentIdx < (int)nodeCount)
-				globalTransforms[nodeIdx] = globalTransforms[parentIdx] * localTransforms[nodeIdx];
+				t_GlobalTransforms[nodeIdx] = t_GlobalTransforms[parentIdx] * t_LocalTransforms[nodeIdx];
 			else
-				globalTransforms[nodeIdx] = localTransforms[nodeIdx];
+				t_GlobalTransforms[nodeIdx] = t_LocalTransforms[nodeIdx];
 		}
 
 		size_t boneCount = skeleton.Bones.size();
@@ -137,10 +252,15 @@ namespace Runic2D {
 		{
 			int nodeIdx = skeleton.Bones[b].NodeIndex;
 			if (nodeIdx >= 0 && nodeIdx < (int)nodeCount)
-				anim.BoneMatrices[b] = globalTransforms[nodeIdx] * skeleton.Bones[b].InverseBindMatrix;
+				anim.BoneMatrices[b] = t_GlobalTransforms[nodeIdx] * skeleton.Bones[b].InverseBindMatrix;
 			else
 				anim.BoneMatrices[b] = glm::mat4(1.0f);
 		}
+
+		// Còpia preservant capacitat (evitem std::move perquè no destrueixi el buffer thread_local)
+		anim.NodeGlobalTransforms.resize(nodeCount);
+		if (nodeCount > 0)
+			std::copy_n(t_GlobalTransforms.data(), nodeCount, anim.NodeGlobalTransforms.data());
 	}
 
 	void Animation3DSystem::OnUpdate(Timestep ts, Scene* scene)

@@ -78,6 +78,7 @@ namespace Runic2D {
 	private:
 		Scope<Physics3DWorldData> m_World;
 		glm::vec3 m_Gravity = { 0.0f, -9.81f, 0.0f };
+		std::vector<entt::entity> m_SyncEntities;
 
 		inline static std::vector<std::string> s_LayerNames;
 	};

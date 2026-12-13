@@ -825,20 +825,23 @@ namespace Runic2D {
 		auto& registry = scene->GetEntityRegistry();
 
 		auto view = registry.view<TransformComponent, Rigidbody3DComponent>();
-		std::vector<entt::entity> entities(view.begin(), view.end());
-		uint32_t count = (uint32_t)entities.size();
+		m_SyncEntities.clear();
+		for (auto e : view)
+			m_SyncEntities.push_back(e);
+
+		uint32_t count = (uint32_t)m_SyncEntities.size();
 		if (count == 0) return;
 
 		const auto& bodyInterface = m_World->PhysicsSystem.GetBodyInterface();
 		const uint32_t groupSize = 64;
 
-		auto stats = JobSystem::Dispatch(count, groupSize, [&registry, &entities, &bodyInterface, alpha, scene](uint32_t start, uint32_t end)
+		auto stats = JobSystem::Dispatch(count, groupSize, [&registry, this, &bodyInterface, alpha, scene](uint32_t start, uint32_t end)
 			{
 				R2D_PROFILE_SCOPE("Physics3D Sync Job");
 
 				for (uint32_t i = start; i < end; i++)
 				{
-					entt::entity e = entities[i];
+					entt::entity e = m_SyncEntities[i];
 					auto& rb = registry.get<Rigidbody3DComponent>(e);
 					if (rb.RuntimeBodyID == INVALID_BODY_3D_ID || rb.Type != Rigidbody3DComponent::BodyType::Dynamic)
 						continue;

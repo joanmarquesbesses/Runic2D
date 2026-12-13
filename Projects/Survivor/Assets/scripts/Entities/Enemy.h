@@ -26,7 +26,7 @@ namespace Survivor {
         virtual void OnUpdate(Timestep ts) override {
 
             if (m_IsDead) {
-                auto& anim = GetComponent<AnimationComponent>();
+                auto& anim = GetComponent<Animation2DComponent>();
                 if (anim.IsFinished()) {
                     Destroy();
                 }
@@ -141,8 +141,8 @@ namespace Survivor {
                 m_PhysicsSystem->SetLinearVelocity(GetEntity(), { 0.0f, 0.0f }, false);
             }
 
-            if (HasComponent<AnimationComponent>()) {
-                auto& ac = GetComponent<AnimationComponent>();
+            if (HasComponent<Animation2DComponent>()) {
+                auto& ac = GetComponent<Animation2DComponent>();
                 ac.Play("Death");
             }
         }

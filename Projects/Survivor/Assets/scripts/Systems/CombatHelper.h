@@ -34,8 +34,8 @@ namespace Survivor {
                         target.GetScene()->GetSystem<Runic2D::Physics2DSystem>()->UpdateEntityColliders(target);
                     }
 
-                    if (target.HasComponent<AnimationComponent>()) {
-                        auto& ac = target.GetComponent<AnimationComponent>();
+                    if (target.HasComponent<Animation2DComponent>()) {
+                        auto& ac = target.GetComponent<Animation2DComponent>();
                         ac.Play("Death");
                     }
                     return;

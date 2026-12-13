@@ -11,8 +11,8 @@ namespace Survivor {
 
     void Player::OnCreate()
     {
-        if (HasComponent<AnimationComponent>()) {
-            GetEntity().GetComponent<AnimationComponent>().CurrentStateName = "";
+        if (HasComponent<Animation2DComponent>()) {
+            GetEntity().GetComponent<Animation2DComponent>().CurrentStateName = "";
         }
 
         m_PhysicsSystem = GetScene()->GetSystem<Physics2DSystem>().get();
@@ -126,7 +126,7 @@ namespace Survivor {
             }
         }
 
-        auto anim = &GetComponent<AnimationComponent>();
+        auto anim = &GetComponent<Animation2DComponent>();
 
         switch (m_State)
         {
@@ -236,7 +236,7 @@ namespace Survivor {
 
     bool Player::IsMoving()
     {
-        auto anim = &GetComponent<AnimationComponent>();
+        auto anim = &GetComponent<Animation2DComponent>();
         if (!anim || !HasComponent<Rigidbody2DComponent>()) return false;
 
         glm::vec2 velocity = m_PhysicsSystem ? m_PhysicsSystem->GetLinearVelocity(GetEntity()) : glm::vec2(0.0f);
@@ -259,7 +259,7 @@ namespace Survivor {
     void Player::TryAttack()
     {
         m_State = State::Attack;
-        auto anim = &GetComponent<AnimationComponent>();
+        auto anim = &GetComponent<Animation2DComponent>();
         anim->Play("Attack");
         m_HasFired = false;
 

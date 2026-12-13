@@ -47,6 +47,7 @@ namespace Runic2D {
 		glm::mat4 LocalTransform = glm::mat4(1.0f);
 		AABB BoundingBox;
 		bool IsSkinned = false;
+		int NodeIndex = -1;
 	};
 
 	struct ImportedModelData

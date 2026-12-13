@@ -294,6 +294,14 @@ namespace Runic2D {
 					matData.AlbedoTextureIndex = getOrLoadTexture(pbr.base_color_texture);
 					matData.MetallicRoughnessTextureIndex = getOrLoadTexture(pbr.metallic_roughness_texture);
 				}
+				else if (mat->has_pbr_specular_glossiness)
+				{
+					const auto& sg = mat->pbr_specular_glossiness;
+					matData.AlbedoColor = { sg.diffuse_factor[0], sg.diffuse_factor[1], sg.diffuse_factor[2], sg.diffuse_factor[3] };
+					matData.Metallic = 0.0f;
+					matData.Roughness = std::clamp(1.0f - sg.glossiness_factor, 0.05f, 1.0f);
+					matData.AlbedoTextureIndex = getOrLoadTexture(sg.diffuse_texture);
+				}
 
 				matData.NormalTextureIndex = getOrLoadTexture(mat->normal_texture);
 				matData.EmissiveTextureIndex = getOrLoadTexture(mat->emissive_texture);
@@ -307,7 +315,7 @@ namespace Runic2D {
 				return matIdx;
 			};
 
-		auto processMesh = [&](const cgltf_mesh* mesh, const glm::mat4& worldMatrix, const std::string& nodeName, bool isSkinned)
+		auto processMesh = [&](const cgltf_mesh* mesh, const glm::mat4& worldMatrix, const std::string& nodeName, bool isSkinned, int nodeIndex)
 			{
 				for (cgltf_size p = 0; p < mesh->primitives_count; ++p)
 				{
@@ -345,6 +353,7 @@ namespace Runic2D {
 					ImportedSubmeshData submesh;
 					submesh.Name = mesh->name ? mesh->name : nodeName;
 					submesh.IsSkinned = isSkinned && (jointsAcc != nullptr && weightsAcc != nullptr);
+					submesh.NodeIndex = nodeIndex;
 					submesh.LocalTransform = submesh.IsSkinned ? glm::mat4(1.0f) : worldMatrix;
 					submesh.MaterialIndex = getOrCreateMaterial(prim.material);
 					submesh.Vertices.resize(posAcc->count);
@@ -425,17 +434,17 @@ namespace Runic2D {
 				glm::mat4 worldTransform(1.0f);
 				cgltf_node_transform_world(node, glm::value_ptr(worldTransform));
 				std::string nodeName = node->name ? node->name : ("Node_" + std::to_string(n));
-				processMesh(node->mesh, worldTransform, nodeName, node->skin != nullptr);
+				processMesh(node->mesh, worldTransform, nodeName, node->skin != nullptr, (int)n);
 			}
 		}
 		else
 		{
 			for (cgltf_size m = 0; m < data->meshes_count; ++m)
-				processMesh(&data->meshes[m], glm::mat4(1.0f), "Mesh_" + std::to_string(m), false);
+				processMesh(&data->meshes[m], glm::mat4(1.0f), "Mesh_" + std::to_string(m), false, -1);
 		}
 
 		// Carreguem jerarquia de nodes, skin i clips d'animació si el glTF en té
-		if (data->skins_count > 0 && data->nodes_count > 0)
+		if (data->nodes_count > 0 && (data->skins_count > 0 || data->animations_count > 0))
 		{
 			auto nodeToIndex = [&](const cgltf_node* node) -> int
 				{
@@ -478,45 +487,48 @@ namespace Runic2D {
 			for (int i = 0; i < (int)data->nodes_count; ++i)
 				visitNode(i);
 
-			const cgltf_skin* skin = &data->skins[0];
-			if (skin->joints_count > MAX_BONES_3D)
-				R2D_CORE_WARN("ModelImporter: '{0}' té {1} ossos (màxim suportat {2})", filepath, skin->joints_count, MAX_BONES_3D);
-
-			cgltf_size boneCount = std::min<cgltf_size>(skin->joints_count, MAX_BONES_3D);
-			result.Skeleton.Bones.resize(boneCount);
-			for (cgltf_size b = 0; b < boneCount; ++b)
+			if (data->skins_count > 0)
 			{
-				result.Skeleton.Bones[b].NodeIndex = nodeToIndex(skin->joints[b]);
-				if (skin->inverse_bind_matrices && b < skin->inverse_bind_matrices->count)
+				const cgltf_skin* skin = &data->skins[0];
+				if (skin->joints_count > MAX_BONES_3D)
+					R2D_CORE_WARN("ModelImporter: '{0}' té {1} ossos (màxim suportat {2})", filepath, skin->joints_count, MAX_BONES_3D);
+
+				cgltf_size boneCount = std::min<cgltf_size>(skin->joints_count, MAX_BONES_3D);
+				result.Skeleton.Bones.resize(boneCount);
+				for (cgltf_size b = 0; b < boneCount; ++b)
 				{
-					cgltf_accessor_read_float(
-						skin->inverse_bind_matrices,
-						b,
-						glm::value_ptr(result.Skeleton.Bones[b].InverseBindMatrix),
-						16
-					);
+					result.Skeleton.Bones[b].NodeIndex = nodeToIndex(skin->joints[b]);
+					if (skin->inverse_bind_matrices && b < skin->inverse_bind_matrices->count)
+					{
+						cgltf_accessor_read_float(
+							skin->inverse_bind_matrices,
+							b,
+							glm::value_ptr(result.Skeleton.Bones[b].InverseBindMatrix),
+							16
+						);
+					}
 				}
-			}
 
-			// Precalculem la Bind Pose per defecte (per pintar correctament sense Animator3DComponent)
-			std::vector<glm::mat4> globalBindTransforms(data->nodes_count, glm::mat4(1.0f));
-			for (int nodeIdx : result.Skeleton.TopologicalOrder)
-			{
-				int parentIdx = result.Skeleton.Nodes[nodeIdx].ParentIndex;
-				if (parentIdx >= 0 && parentIdx < (int)data->nodes_count)
-					globalBindTransforms[nodeIdx] = globalBindTransforms[parentIdx] * result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
-				else
-					globalBindTransforms[nodeIdx] = result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
-			}
+				// Precalculem la Bind Pose per defecte (per pintar correctament sense Animator3DComponent)
+				std::vector<glm::mat4> globalBindTransforms(data->nodes_count, glm::mat4(1.0f));
+				for (int nodeIdx : result.Skeleton.TopologicalOrder)
+				{
+					int parentIdx = result.Skeleton.Nodes[nodeIdx].ParentIndex;
+					if (parentIdx >= 0 && parentIdx < (int)data->nodes_count)
+						globalBindTransforms[nodeIdx] = globalBindTransforms[parentIdx] * result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
+					else
+						globalBindTransforms[nodeIdx] = result.Skeleton.Nodes[nodeIdx].DefaultLocalMatrix;
+				}
 
-			result.Skeleton.BindPoseMatrices.resize(boneCount);
-			for (size_t b = 0; b < boneCount; ++b)
-			{
-				int nodeIdx = result.Skeleton.Bones[b].NodeIndex;
-				if (nodeIdx >= 0 && nodeIdx < (int)data->nodes_count)
-					result.Skeleton.BindPoseMatrices[b] = globalBindTransforms[nodeIdx] * result.Skeleton.Bones[b].InverseBindMatrix;
-				else
-					result.Skeleton.BindPoseMatrices[b] = glm::mat4(1.0f);
+				result.Skeleton.BindPoseMatrices.resize(boneCount);
+				for (size_t b = 0; b < boneCount; ++b)
+				{
+					int nodeIdx = result.Skeleton.Bones[b].NodeIndex;
+					if (nodeIdx >= 0 && nodeIdx < (int)data->nodes_count)
+						result.Skeleton.BindPoseMatrices[b] = globalBindTransforms[nodeIdx] * result.Skeleton.Bones[b].InverseBindMatrix;
+					else
+						result.Skeleton.BindPoseMatrices[b] = glm::mat4(1.0f);
+				}
 			}
 
 			// Clips d'animació

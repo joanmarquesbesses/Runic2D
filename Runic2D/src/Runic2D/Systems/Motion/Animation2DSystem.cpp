@@ -10,7 +10,7 @@ namespace Runic2D {
 
 	void Runic2D::Animation2DSystem::OnStart(Scene* scene)
 	{
-		scene->GetEntityRegistry().view<AnimationComponent>().each([=](auto entity, auto& anim)
+		scene->GetEntityRegistry().view<Animation2DComponent>().each([=](auto entity, auto& anim)
 			{
 				anim.Animations.clear();
 
@@ -68,11 +68,11 @@ namespace Runic2D {
 
 		struct AnimEntry
 		{
-			AnimationComponent* Anim;
+			Animation2DComponent* Anim;
 			SpriteRendererComponent* Sprite;
 		};
 
-		auto view = scene->GetEntityRegistry().view<AnimationComponent, SpriteRendererComponent>();
+		auto view = scene->GetEntityRegistry().view<Animation2DComponent, SpriteRendererComponent>();
 		std::vector<AnimEntry> entries;
 		entries.reserve(view.size_hint());
 

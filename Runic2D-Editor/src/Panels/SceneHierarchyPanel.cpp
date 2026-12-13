@@ -468,13 +468,17 @@ namespace Runic2D
 			
 			if (!engineCategories.empty()) {
 				ImGui::TextDisabled("-- Engine Components --");
+				ImGui::PushID("EngineCategories");
 				DrawCategoryMenus(engineCategories);
+				ImGui::PopID();
 			}
-			
+
 			if (!gameCategories.empty()) {
 				if (!engineCategories.empty()) ImGui::Separator();
 				ImGui::TextDisabled("-- Game Components --");
+				ImGui::PushID("GameCategories");
 				DrawCategoryMenus(gameCategories);
+				ImGui::PopID();
 			}
 			
 			ImGui::EndPopup();

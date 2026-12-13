@@ -163,7 +163,7 @@ namespace Runic2D {
 		CopyComponent<RelationshipComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<CircleCollider2DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<TextComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
-		CopyComponent<AnimationComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<Animation2DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<RectTransformComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<ButtonComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<AudioSourceComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
@@ -605,7 +605,7 @@ namespace Runic2D {
 		CopyComponentIfExists<BoxCollider2DComponent>(dst, src);
 		CopyComponentIfExists<CircleCollider2DComponent>(dst, src);
 		CopyComponentIfExists<TextComponent>(dst, src);
-		CopyComponentIfExists<AnimationComponent>(dst, src);
+		CopyComponentIfExists<Animation2DComponent>(dst, src);
 		CopyComponentIfExists<RectTransformComponent>(dst, src);
 		CopyComponentIfExists<ButtonComponent>(dst, src);
 		CopyComponentIfExists<AmbientLightComponent>(dst, src);
@@ -626,6 +626,17 @@ namespace Runic2D {
 		CopyComponentIfExists<BoxCollider3DComponent>(dst, src);
 		CopyComponentIfExists<SphereCollider3DComponent>(dst, src);
 		CopyComponentIfExists<CapsuleCollider3DComponent>(dst, src);
+		CopyComponentIfExists<AudioSourceComponent>(dst, src);
+
+		for (const auto& desc : ComponentRegistry::GetAll())
+		{
+			if (desc.IsEngineComponent) continue;
+
+			if (desc.HasOnEntity(src) && desc.CopyComponent)
+			{
+				desc.CopyComponent(src, dst);
+			}
+		}
 	}
 
 	Entity Scene::GetPrimaryCameraEntity()

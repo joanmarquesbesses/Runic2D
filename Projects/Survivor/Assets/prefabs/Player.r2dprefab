@@ -38,7 +38,7 @@ Entities:
       IsSensor: true
       EnableContactEvents: false
       EnableSensorEvents: true
-    AnimationComponent:
+    Animation2DComponent:
       Playing: false
       Loop: true
       Profiles:

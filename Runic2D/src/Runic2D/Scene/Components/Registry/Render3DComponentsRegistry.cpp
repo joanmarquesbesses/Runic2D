@@ -29,6 +29,8 @@ namespace Runic2D {
 			[](Entity e) {
 				auto& component = e.GetComponent<MeshComponent>();
 				ImGui::Checkbox("Visible", &component.Visible);
+				ImGui::SameLine();
+				ImGui::Checkbox("Cast Shadows", &component.CastShadows);
 
 				const char* typeStrings[] = { "Cube", "Model" };
 				const char* currentType = typeStrings[(int)component.Type];
@@ -148,6 +150,7 @@ namespace Runic2D {
 				out << YAML::Key << "MeshHandle" << YAML::Value << (uint64_t)c.MeshHandle;
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << c.Color.a << YAML::EndSeq;
 				out << YAML::Key << "Visible" << YAML::Value << c.Visible;
+				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<MeshComponent>();
@@ -166,6 +169,7 @@ namespace Runic2D {
 					c.Color.a = node["Color"][3].as<float>();
 				}
 				if (node["Visible"]) c.Visible = node["Visible"].as<bool>();
+				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<MeshComponent>();
@@ -173,6 +177,7 @@ namespace Runic2D {
 				out.WriteRaw((uint64_t)c.MeshHandle);
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Visible);
+				out.WriteRaw(c.CastShadows);
 			},
 			[](BufferStreamReader& in, Entity e) {
 				MeshComponent c;
@@ -184,6 +189,7 @@ namespace Runic2D {
 					c.MeshAsset = ResourceManager::Get<Mesh>(uuid);
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Visible);
+				in.ReadRaw(c.CastShadows);
 				e.AddOrReplaceComponent<MeshComponent>(c);
 			},
 			true

@@ -27,7 +27,7 @@ namespace Runic2D {
 		bool Loop = true;
 	};
 
-	struct RUNIC_API AnimationComponent
+	struct RUNIC_API Animation2DComponent
 	{
 		std::vector<AnimationProfile> Profiles;
 
@@ -40,8 +40,8 @@ namespace Runic2D {
 		bool Loop = true; 
 		bool Playing = true;
 
-		AnimationComponent() = default;
-		AnimationComponent(const AnimationComponent&) = default;
+		Animation2DComponent() = default;
+		Animation2DComponent(const Animation2DComponent&) = default;
 
 		bool IsFinished() const
 		{
@@ -114,11 +114,41 @@ namespace Runic2D {
 		bool Playing = true;
 		bool Loop = true;
 
-		// Matrius finals d'ossos calculades cada frame per Animation3DSystem
+		// Estat de crossfade en runtime (no es serialitza)
+		int PrevClipIndex = -1;
+		std::string PrevClipName = "";
+		float PrevTime = 0.0f;
+		float PrevSpeed = 1.0f;
+		bool PrevLoop = true;
+		bool PrevPlaying = false;
+		float BlendElapsed = 0.0f;
+		float BlendDuration = 0.0f;
+
+		// Matrius finals d'ossos i transformacions globals de nodes calculades cada frame per Animation3DSystem
 		std::vector<glm::mat4> BoneMatrices;
+		std::vector<glm::mat4> NodeGlobalTransforms;
 
 		Animator3DComponent() = default;
 		Animator3DComponent(const Animator3DComponent&) = default;
+
+		bool IsBlending() const
+		{
+			return (PrevClipIndex >= 0 || !PrevClipName.empty())
+				&& BlendDuration > 0.0f
+				&& BlendElapsed < BlendDuration;
+		}
+
+		void ClearBlend()
+		{
+			PrevClipIndex = -1;
+			PrevClipName.clear();
+			PrevTime = 0.0f;
+			PrevSpeed = 1.0f;
+			PrevLoop = true;
+			PrevPlaying = false;
+			BlendElapsed = 0.0f;
+			BlendDuration = 0.0f;
+		}
 
 		void Play(int clipIdx, bool resetTime = true)
 		{
@@ -127,6 +157,7 @@ namespace Runic2D {
 			ClipIndex = clipIdx;
 			ClipName.clear();
 			Playing = true;
+			ClearBlend();
 		}
 
 		void Play(const std::string& clipName, bool resetTime = true)
@@ -134,6 +165,87 @@ namespace Runic2D {
 			if (ClipName != clipName || resetTime)
 				CurrentTime = 0.0f;
 			ClipName = clipName;
+			Playing = true;
+			ClearBlend();
+		}
+
+		void Crossfade(int clipIdx, float duration = 0.15f, bool loop = true, float speed = 1.0f, bool restartIfSame = false)
+		{
+			const bool sameClip = ClipName.empty() && (ClipIndex == clipIdx);
+			if (sameClip && !restartIfSame)
+			{
+				Loop = loop;
+				Speed = speed;
+				Playing = true;
+				return;
+			}
+
+			if (duration <= 0.0001f)
+			{
+				ClipIndex = clipIdx;
+				ClipName.clear();
+				CurrentTime = 0.0f;
+				Loop = loop;
+				Speed = speed;
+				Playing = true;
+				ClearBlend();
+				return;
+			}
+
+			PrevClipIndex = ClipIndex;
+			PrevClipName = ClipName;
+			PrevTime = CurrentTime;
+			PrevSpeed = Speed;
+			PrevLoop = Loop;
+			PrevPlaying = Playing;
+
+			BlendElapsed = 0.0f;
+			BlendDuration = duration;
+
+			ClipIndex = clipIdx;
+			ClipName.clear();
+			CurrentTime = 0.0f;
+			Loop = loop;
+			Speed = speed;
+			Playing = true;
+		}
+
+		void Crossfade(const std::string& clipName, float duration = 0.15f, bool loop = true, float speed = 1.0f, bool restartIfSame = false)
+		{
+			const bool sameClip = (ClipName == clipName);
+			if (sameClip && !restartIfSame)
+			{
+				Loop = loop;
+				Speed = speed;
+				Playing = true;
+				return;
+			}
+
+			if (duration <= 0.0001f)
+			{
+				ClipName = clipName;
+				CurrentTime = 0.0f;
+				Loop = loop;
+				Speed = speed;
+				Playing = true;
+				ClearBlend();
+				return;
+			}
+
+			PrevClipIndex = ClipIndex;
+			PrevClipName = ClipName;
+			PrevTime = CurrentTime;
+			PrevSpeed = Speed;
+			PrevLoop = Loop;
+			PrevPlaying = Playing;
+
+			BlendElapsed = 0.0f;
+			BlendDuration = duration;
+
+			ClipName = clipName;
+			CurrentTime = 0.0f;
+			Loop = loop;
+			Speed = speed;
 			Playing = true;
 		}
 	};

@@ -22,6 +22,8 @@ namespace Test3D
 		if (!scene || scene->IsPaused())
 			return;
 
+		bool relockedThisFrame = false;
+
 		// Si el cursor s'ha alliberat (p. ex. amb ESC a l'editor), el tornem a bloquejar en clicar al viewport
 		if (Runic2D::Input::GetCursorMode() == Runic2D::CursorMode::Normal)
 		{
@@ -30,7 +32,10 @@ namespace Test3D
 			canLock = Runic2D::InputManager::IsViewportFocused();
 #endif
 			if (canLock && Runic2D::Input::IsMouseButtonPressed(Runic2D::MouseButton::Left))
+			{
 				Runic2D::Input::SetCursorMode(Runic2D::CursorMode::Locked);
+				relockedThisFrame = true;
+			}
 		}
 
 		const bool cursorLocked = (Runic2D::Input::GetCursorMode() == Runic2D::CursorMode::Locked);
@@ -48,6 +53,13 @@ namespace Test3D
 				input.MoveAxis = { 0.0f, 0.0f };
 				input.SprintHeld = false;
 				input.JumpWasDown = false;
+				input.FireHeld = false;
+				input.FirePressed = false;
+				input.FireWasDown = false;
+				input.ReloadPressed = false;
+				input.ReloadWasDown = false;
+				input.InteractPressed = false;
+				input.InteractWasDown = false;
 				continue;
 			}
 
@@ -77,11 +89,39 @@ namespace Test3D
 
 			input.SprintHeld = Runic2D::InputManager::IsActionPressed("Sprint");
 
-			// 3. Salt per flanc de pujada (evita perdre tocs entre OnUpdate i OnFixedUpdate)
+			// 3. Salt per flanc de pujada
 			bool jumpDown = Runic2D::InputManager::IsActionPressed("Jump");
 			if (jumpDown && !input.JumpWasDown)
 				input.JumpQueued = true;
 			input.JumpWasDown = jumpDown;
+
+			// 4. Tret (ignorant el clic que només ha servit per re-bloquejar el cursor)
+			if (relockedThisFrame)
+			{
+				input.FireHeld = false;
+				input.FirePressed = false;
+				input.FireWasDown = true;
+			}
+			else
+			{
+				bool fireDown = Runic2D::InputManager::IsActionPressed("Fire");
+				if (fireDown && !input.FireWasDown)
+					input.FirePressed = true;
+				input.FireHeld = fireDown;
+				input.FireWasDown = fireDown;
+			}
+
+			// 5. Recàrrega
+			bool reloadDown = Runic2D::InputManager::IsActionPressed("Reload");
+			if (reloadDown && !input.ReloadWasDown)
+				input.ReloadPressed = true;
+			input.ReloadWasDown = reloadDown;
+
+			// 6. Interacció (E)
+			bool interactDown = Runic2D::InputManager::IsActionPressed("Interact");
+			if (interactDown && !input.InteractWasDown)
+				input.InteractPressed = true;
+			input.InteractWasDown = interactDown;
 		}
 	}
 }

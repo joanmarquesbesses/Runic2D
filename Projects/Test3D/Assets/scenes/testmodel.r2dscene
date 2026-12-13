@@ -35,6 +35,7 @@ Entities:
       MeshHandle: 16701687052758235385
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 14674274910296420481
     TagComponent:
       Tag: Player
@@ -78,6 +79,10 @@ Entities:
       AirControl: 0.35
       MaxPitchDeg: 89
       GroundCheckMargin: 0.12
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: false
   - EntityID: 2773982976124101791
     TagComponent:
       Tag: DamagedHelmet
@@ -92,6 +97,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 9591740994949459125
     TagComponent:
       Tag: 3d point light
@@ -119,13 +125,13 @@ Entities:
       Color: [1, 1, 1]
       Intensity: 25.6
       CastShadows: true
-      ShadowDistance: 58
-      ShadowBias: 0.0111
+      ShadowDistance: 42
+      ShadowBias: 0.0044
   - EntityID: 16799221410901440201
     TagComponent:
       Tag: terra
     TransformComponent:
-      Translation: [1.2860584, -4.5445204, -32.426804]
+      Translation: [1.2860584, -4.7355986, -32.426804]
       Rotation: [0, 0, 0]
       Scale: [83.98344, 0.70388097, 75.1396]
     RelationshipComponent:
@@ -159,6 +165,7 @@ Entities:
       MeshHandle: 0
       Color: [0.08235294, 0.08235294, 0.08235294, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 2074098430666903863
     TagComponent:
       Tag: 3d point light
@@ -187,6 +194,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 6809834947958582385
     TagComponent:
       Tag: DamagedHelmet
@@ -201,6 +209,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 8136316194511201098
     TagComponent:
       Tag: DamagedHelmet
@@ -215,6 +224,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 10086436644172522813
     TagComponent:
       Tag: DamagedHelmet
@@ -229,6 +239,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 17614383264897640296
     TagComponent:
       Tag: DamagedHelmet
@@ -243,6 +254,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 4241917676216162183
     TagComponent:
       Tag: DamagedHelmet
@@ -257,6 +269,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 6357199311141381208
     TagComponent:
       Tag: DamagedHelmet
@@ -271,6 +284,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 11766052946558506326
     TagComponent:
       Tag: DamagedHelmet
@@ -285,6 +299,7 @@ Entities:
       MeshHandle: 2508447345513873779
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 5146492795584970640
     TagComponent:
       Tag: Cube
@@ -299,6 +314,7 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 11012278361049069596
     TagComponent:
       Tag: Cube alpha
@@ -313,6 +329,7 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 0.38431373]
       Visible: true
+      CastShadows: true
   - EntityID: 3490305894238125353
     TagComponent:
       Tag: Cube
@@ -327,6 +344,7 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 2867773730208730422
     TagComponent:
       Tag: ice_cube
@@ -341,6 +359,7 @@ Entities:
       MeshHandle: 16041324035274007610
       Color: [1, 1, 1, 0.6156863]
       Visible: true
+      CastShadows: true
   - EntityID: 7988104159552498887
     TagComponent:
       Tag: Empty Entity
@@ -642,6 +661,7 @@ Entities:
       MeshHandle: 11946614066784725946
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 11942877887341829152
     TagComponent:
       Tag: anaconda_-_stylized_3d_model
@@ -662,11 +682,12 @@ Entities:
       MeshHandle: 17224169627823196244
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
   - EntityID: 6488851408432074772
     TagComponent:
       Tag: Caixa boxcollider
     TransformComponent:
-      Translation: [2.101171, -3.6144097, 0.17268556]
+      Translation: [-2.907038, -3.6144097, 0.12851453]
       Rotation: [0, 0, 2.044143e-08]
       Scale: [0.9999999, 0.99999976, 0.9999994]
     RelationshipComponent:
@@ -700,6 +721,15 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
+    Interactable:
+      Type: 1
+      Cost: 500
+      InteractRange: 3.2
+      UnlockZoneID: 1
+      AmmoAmount: 90
+      PromptLabel: Buy Ammo
+      DestroyOnUse: true
   - EntityID: 3225278401771908091
     TagComponent:
       Tag: Caixa spherecollider
@@ -738,6 +768,11 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: true
   - EntityID: 14058277543176363085
     TagComponent:
       Tag: Caixa boxcollider
@@ -776,6 +811,11 @@ Entities:
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: true
   - EntityID: 12306292853946456139
     TagComponent:
       Tag: LevelManager
@@ -787,6 +827,18 @@ Entities:
       Parent: 0
     NativeScriptComponent:
       ClassName: Test3DLevelManager
+    Round Manager:
+      ZombiePrefabPath: prefabs/zombi/Zombie.r2dprefab
+      StartingZombies: 6
+      ZombiesPerRoundIncrement: 4
+      MaxAliveZombies: 24
+      SpawnInterval: 1.5
+      RoundBreakTime: 4
+      ZombieBaseHealth: 100
+      ZombieHealthPerRound: 50
+      ZombieBaseSpeed: 3
+      ZombieSpeedPerRound: 0.25
+      MaxZombieSpeed: 6
   - EntityID: 12806045014201173917
     TagComponent:
       Tag: PlayerCamera
@@ -811,13 +863,247 @@ Entities:
     TagComponent:
       Tag: WeaponPlaceholder
     TransformComponent:
-      Translation: [0.28, -0.22, -0.45]
+      Translation: [0, 0, 0]
       Rotation: [0, -0, 0]
-      Scale: [0.08, 0.1, 0.45]
+      Scale: [1, 1, 1]
     RelationshipComponent:
       Parent: 12806045014201173917
+    Weapon:
+      Damage: 25
+      Range: 100
+      FireRate: 6
+      Automatic: true
+      ClipSize: 30
+      CurrentAmmo: 30
+      ReserveAmmo: 90
+      ReloadTime: 1.4
+      UseProceduralAnim: false
+      RecoilKick: 0.06
+      SpreadDeg: 0.5
+      IdleClipIndex: 0
+      DrawClipIndex: 1
+      FireClipIndex: 4
+      ReloadClipIndex: 5
+      ReloadEmptyClipIndex: 7
+      IdleAnimSpeed: 1
+      DrawAnimSpeed: 1
+      FireAnimSpeed: 1
+      ReloadAnimSpeed: 1
+      SyncReloadToClip: true
+      WalkClipIndex: 2
+      RunClipIndex: 3
+      WalkAnimSpeed: 1
+      RunAnimSpeed: 1
+      FireSoundUUID: 0
+      ReloadSoundUUID: 0
+      EmptySoundUUID: 0
+      SoundVolume: 1
+  - EntityID: 1184824178193204833
+    TagComponent:
+      Tag: Zombie
+    TransformComponent:
+      Translation: [0, -2.6180887, -21.82099]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 70
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: true
+      LockRotationY: true
+      LockRotationZ: true
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.4
+      Height: 2
+      Friction: 0
+      Restitution: 0
+      IsTrigger: false
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: false
+    Zombie:
+      MoveSpeed: 3.2
+      RotationSpeed: 8
+      AttackRange: 1.8
+      AttackDamage: 34
+      AttackCooldown: 1
+      AttackHitDelay: 0.35
+      DeathDespawnTime: 2
+      ModelYawOffsetDeg: 180
+      WalkClipIndex: 2
+      AttackClipIndex: 4
+      DeathClipIndex: 5
+      WalkAnimSpeed: 3
+      AttackAnimSpeed: 1
+      DeathAnimSpeed: 1
+      PointsOnHit: 10
+      PointsOnKill: 100
+  - EntityID: 7196730394588593729
+    TagComponent:
+      Tag: ZombieVisual
+    TransformComponent:
+      Translation: [0, -1, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 1184824178193204833
+    Animator3DComponent:
+      ClipIndex: 0
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 10554668464944742301
+      Color: [1, 1, 1, 1]
+      Visible: true
+      CastShadows: true
+  - EntityID: 11231363686755848247
+    TagComponent:
+      Tag: WeaponVisual
+    TransformComponent:
+      Translation: [0.007115048, -0.45487845, -0.0043287277]
+      Rotation: [-3.1415923, 0, -3.1415923]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 15476516167548790690
+    Animator3DComponent:
+      ClipIndex: 7
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 9124529285058985176
+      Color: [1, 1, 1, 1]
+      Visible: true
+      CastShadows: false
+  - EntityID: 13525693511589531295
+    TagComponent:
+      Tag: SpawnPoint
+    TransformComponent:
+      Translation: [22.209053, -3.4, -51.47584]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Zombie Spawner:
+      ZoneID: 0
+      SpawnRadius: 1
+      Active: true
+  - EntityID: 6117000454002692822
+    TagComponent:
+      Tag: SpawnPoint
+    TransformComponent:
+      Translation: [-16.794048, -3.4, -17.836872]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Zombie Spawner:
+      ZoneID: 0
+      SpawnRadius: 1
+      Active: true
+  - EntityID: 701574376718215513
+    TagComponent:
+      Tag: SpawnPoint
+    TransformComponent:
+      Translation: [-20.112246, -3.4, -1.6480117]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Zombie Spawner:
+      ZoneID: 1
+      SpawnRadius: 1
+      Active: true
+  - EntityID: 11338653190679359588
+    TagComponent:
+      Tag: Caixa boxcollider
+    TransformComponent:
+      Translation: [2.101171, -3.6144097, 0.17268556]
+      Rotation: [0, 0, 2.044143e-08]
+      Scale: [0.9999999, 0.99999976, 0.9999994]
+    RelationshipComponent:
+      Parent: 0
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0.63
+      IsTrigger: false
     MeshComponent:
       Type: 0
       MeshHandle: 0
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
+    Interactable:
+      Type: 0
+      Cost: 750
+      InteractRange: 3.2
+      UnlockZoneID: 1
+      AmmoAmount: 90
+      PromptLabel: Open Door
+      DestroyOnUse: true
+  - EntityID: 6995850501250006225
+    TagComponent:
+      Tag: SpawnPoint
+    TransformComponent:
+      Translation: [-12.519615, -3.4, -49.229656]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Zombie Spawner:
+      ZoneID: 0
+      SpawnRadius: 1
+      Active: true
+  - EntityID: 10215650953096761892
+    TagComponent:
+      Tag: SpawnPoint
+    TransformComponent:
+      Translation: [26.257349, -3.4, -1.6480117]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Zombie Spawner:
+      ZoneID: 1
+      SpawnRadius: 1
+      Active: true

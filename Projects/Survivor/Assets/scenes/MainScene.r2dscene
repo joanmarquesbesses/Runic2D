@@ -7,6 +7,15 @@ RenderSettings:
   BloomIntensity: 2.5
   BloomThreshold: 1
   ShadowBlurIterations: 0
+  Ambient3DColor: [0.15, 0.17, 0.22]
+  Ambient3DIntensity: 1
+  SkyMode: 0
+  SkyZenithColor: [0.12, 0.34, 0.72]
+  SkyHorizonColor: [0.55, 0.72, 0.9]
+  SkyGroundColor: [0.18, 0.16, 0.14]
+  SkyExposure: 1
+  SkyboxHDRHandle: 0
+  IBLIntensity: 1
 Entities:
   - EntityID: 17659946315792279860
     TagComponent:
@@ -39,12 +48,6 @@ Entities:
       Scale: [5, 5, 1]
     RelationshipComponent:
       Parent: 0
-    SpriteRendererComponent:
-      Color: [1, 1, 1, 1]
-      TilingFactor: 1
-      FlipX: false
-      FlipY: false
-      Emission: 1
     NativeScriptComponent:
       ClassName: Player
     Rigidbody2DComponent:
@@ -75,7 +78,7 @@ Entities:
       EnableSensorEvents: true
       CategoryBits: 1
       MaskBits: 4294967295
-    AnimationComponent:
+    Animation2DComponent:
       Playing: false
       Loop: true
       Profiles:
@@ -124,6 +127,12 @@ Entities:
           FramesPerRow: 0
           FrameTime: 0.1
           Loop: false
+    SpriteRendererComponent:
+      Color: [1, 1, 1, 1]
+      TilingFactor: 1
+      FlipX: false
+      FlipY: false
+      Emission: 1
     Player Stats:
       Health: 100
       Speed: 5

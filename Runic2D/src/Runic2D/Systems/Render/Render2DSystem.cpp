@@ -354,6 +354,7 @@ namespace Runic2D {
 	void Render2DSystem::RenderText(Scene* scene, const RenderCamera& camera)
 	{
 		RenderCommand::SetBlendMode(BlendMode::Alpha);
+		RenderCommand::SetDepthMask(false);
 
 		camera.Begin();
 
@@ -367,6 +368,8 @@ namespace Runic2D {
 			});
 
 		Renderer2D::EndScene();
+
+		RenderCommand::SetDepthMask(true);
 	}
 }
 

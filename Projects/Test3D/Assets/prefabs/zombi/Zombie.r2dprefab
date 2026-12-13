@@ -1,0 +1,75 @@
+Prefab: Runic2D Prefab
+Entities:
+  - EntityID: 1184824178193204833
+    TagComponent:
+      Tag: Zombie
+    TransformComponent:
+      Translation: [0, -2.6180887, -21.82099]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 70
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: true
+      LockRotationY: true
+      LockRotationZ: true
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.4
+      Height: 2
+      Friction: 0
+      Restitution: 0
+      IsTrigger: false
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: false
+    Zombie:
+      MoveSpeed: 3.2
+      RotationSpeed: 8
+      AttackRange: 1.8
+      AttackDamage: 34
+      AttackCooldown: 1
+      AttackHitDelay: 0.35
+      DeathDespawnTime: 2
+      ModelYawOffsetDeg: 180
+      WalkClipIndex: 2
+      AttackClipIndex: 4
+      DeathClipIndex: 5
+      WalkAnimSpeed: 3
+      AttackAnimSpeed: 1
+      DeathAnimSpeed: 1
+  - EntityID: 7196730394588593729
+    TagComponent:
+      Tag: ZombieVisual
+    TransformComponent:
+      Translation: [0, -1, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 1184824178193204833
+    Animator3DComponent:
+      ClipIndex: 0
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 10554668464944742301
+      Color: [1, 1, 1, 1]
+      Visible: true

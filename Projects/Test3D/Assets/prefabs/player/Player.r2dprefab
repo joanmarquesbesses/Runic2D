@@ -1,0 +1,129 @@
+Prefab: Runic2D Prefab
+Entities:
+  - EntityID: 14674274910296420481
+    TagComponent:
+      Tag: Player
+    TransformComponent:
+      Translation: [0, -2.5447567, -6.9129972]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    Rigidbody3DComponent:
+      Type: 1
+      Mass: 70
+      LinearDamping: 0
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: true
+      LockRotationY: true
+      LockRotationZ: true
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 4
+      MaskBits: 4294967295
+      EnableContactEvents: true
+      EnableSensorEvents: true
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.4
+      Height: 1.8
+      Friction: 0
+      Restitution: 0
+      IsTrigger: false
+    Player Movement:
+      WalkSpeed: 6
+      SprintSpeed: 9
+      JumpSpeed: 6.5
+      GroundAcceleration: 45
+      GroundDeceleration: 35
+      AirControl: 0.35
+      MaxPitchDeg: 89
+      GroundCheckMargin: 0.12
+    Health:
+      MaxHealth: 100
+      CurrentHealth: 100
+      DestroyOnDeath: false
+  - EntityID: 12806045014201173917
+    TagComponent:
+      Tag: PlayerCamera
+    TransformComponent:
+      Translation: [0, 0.65, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 14674274910296420481
+    CameraComponent:
+      Camera:
+        ProjectionType: 0
+        PerspectiveFOV: 1.2217305
+        PerspectiveNear: 0.05
+        PerspectiveFar: 1000
+        OrthographicSize: 10
+        OrthographicNear: -1
+        OrthographicFar: 1
+      Primary: true
+      FixedAspectRatio: false
+  - EntityID: 15476516167548790690
+    TagComponent:
+      Tag: WeaponPlaceholder
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 12806045014201173917
+    Weapon:
+      Damage: 25
+      Range: 100
+      FireRate: 6
+      Automatic: true
+      ClipSize: 30
+      CurrentAmmo: 30
+      ReserveAmmo: 90
+      ReloadTime: 1.4
+      UseProceduralAnim: false
+      RecoilKick: 0.06
+      SpreadDeg: 0.5
+      IdleClipIndex: 0
+      DrawClipIndex: 1
+      FireClipIndex: 4
+      ReloadClipIndex: 5
+      ReloadEmptyClipIndex: 7
+      IdleAnimSpeed: 1
+      DrawAnimSpeed: 1
+      FireAnimSpeed: 1
+      ReloadAnimSpeed: 1
+      SyncReloadToClip: true
+      WalkClipIndex: 2
+      RunClipIndex: 3
+      WalkAnimSpeed: 1
+      RunAnimSpeed: 1
+      FireSoundUUID: 0
+      ReloadSoundUUID: 0
+      EmptySoundUUID: 0
+      SoundVolume: 1
+  - EntityID: 11231363686755848247
+    TagComponent:
+      Tag: WeaponVisual
+    TransformComponent:
+      Translation: [0.007115048, -0.45487845, -0.0043287277]
+      Rotation: [-3.1415923, 0, -3.1415923]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 15476516167548790690
+    Animator3DComponent:
+      ClipIndex: 7
+      ClipName: ""
+      Speed: 1
+      Playing: true
+      Loop: true
+    MeshComponent:
+      Type: 1
+      MeshHandle: 9124529285058985176
+      Color: [1, 1, 1, 1]
+      Visible: true
+      CastShadows: true

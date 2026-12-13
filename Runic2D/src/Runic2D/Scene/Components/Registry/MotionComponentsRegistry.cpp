@@ -21,12 +21,12 @@ namespace Runic2D {
 	void RegisterMotionComponents()
 	{
 		ComponentRegistry::Register({
-			"AnimationComponent", "Motion",
-			[](Entity e) { if (!e.HasComponent<AnimationComponent>()) e.AddComponent<AnimationComponent>(); },
-			[](Entity e) { return e.HasComponent<AnimationComponent>(); },
+			"Animation2DComponent", "Motion",
+			[](Entity e) { if (!e.HasComponent<Animation2DComponent>()) e.AddComponent<Animation2DComponent>(); },
+			[](Entity e) { return e.HasComponent<Animation2DComponent>(); },
 #ifndef R2D_DIST
 			[](Entity e) {
-				auto& component = e.GetComponent<AnimationComponent>();
+				auto& component = e.GetComponent<Animation2DComponent>();
 				ImGui::Checkbox("Playing", &component.Playing);
 				ImGui::Checkbox("Loop All", &component.Loop);
 
@@ -131,10 +131,10 @@ namespace Runic2D {
 #else
 			nullptr,
 #endif
-			[](Entity e) { e.RemoveComponent<AnimationComponent>(); },
-			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<AnimationComponent>(src.GetComponent<AnimationComponent>()); },
+			[](Entity e) { e.RemoveComponent<Animation2DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<Animation2DComponent>(src.GetComponent<Animation2DComponent>()); },
 			[](YAML::Emitter& out, Entity e) {
-				auto& ac = e.GetComponent<AnimationComponent>();
+				auto& ac = e.GetComponent<Animation2DComponent>();
 				out << YAML::Key << "Playing" << YAML::Value << ac.Playing;
 				out << YAML::Key << "Loop" << YAML::Value << ac.Loop;
 				out << YAML::Key << "Profiles" << YAML::Value << YAML::BeginSeq;
@@ -155,7 +155,7 @@ namespace Runic2D {
 				out << YAML::EndSeq;
 			},
 			[](YAML::Node& node, Entity e) {
-				auto& ac = e.AddComponent<AnimationComponent>();
+				auto& ac = e.AddComponent<Animation2DComponent>();
 				if (node["Playing"]) ac.Playing = node["Playing"].as<bool>();
 				if (node["Loop"]) ac.Loop = node["Loop"].as<bool>();
 
@@ -218,7 +218,7 @@ namespace Runic2D {
 				}
 			},
 			[](BufferStreamWriter& out, Entity e) {
-				auto& ac = e.GetComponent<AnimationComponent>();
+				auto& ac = e.GetComponent<Animation2DComponent>();
 				out.WriteString(ac.CurrentStateName);
 				out.WriteRaw(ac.Playing);
 				out.WriteRaw(ac.Loop);
@@ -239,7 +239,7 @@ namespace Runic2D {
 				}
 			},
 			[](BufferStreamReader& in, Entity e) {
-				AnimationComponent ac;
+				Animation2DComponent ac;
 				in.ReadString(ac.CurrentStateName);
 				in.ReadRaw(ac.Playing);
 				in.ReadRaw(ac.Loop);
@@ -260,7 +260,7 @@ namespace Runic2D {
 					in.ReadRaw(profile.Loop);
 					ac.Profiles.push_back(profile);
 				}
-				e.AddOrReplaceComponent<AnimationComponent>(ac);
+				e.AddOrReplaceComponent<Animation2DComponent>(ac);
 				if (!ac.Profiles.empty())
 				{
 					auto& profile = ac.Profiles[0];

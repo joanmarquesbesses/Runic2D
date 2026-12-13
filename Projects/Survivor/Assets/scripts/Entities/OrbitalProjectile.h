@@ -32,7 +32,7 @@ namespace Survivor {
                 GetScene()->GetSystem<Physics2DSystem>()->InstantiatePhysics(GetEntity(), GetScene());
             }
 
-            auto& anim = GetEntity().AddComponent<AnimationComponent>();
+            auto& anim = GetEntity().AddComponent<Animation2DComponent>();
 
             Runic2D::AnimationProfile spin;
             spin.Name = "Spin";

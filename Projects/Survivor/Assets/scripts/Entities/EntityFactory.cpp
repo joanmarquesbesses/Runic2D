@@ -28,9 +28,9 @@ namespace Survivor {
 
     static void AddAnimationToEntity(Entity entity, const std::string& name, Ref<Texture2D> texture, int startFrame, int frameCount, glm::vec2 tileSize, float frameTime, bool loop)
     {
-        auto& anim = entity.HasComponent<AnimationComponent>() ?
-            entity.GetComponent<AnimationComponent>() :
-            entity.AddComponent<AnimationComponent>();
+        auto& anim = entity.HasComponent<Animation2DComponent>() ?
+            entity.GetComponent<Animation2DComponent>() :
+            entity.AddComponent<Animation2DComponent>();
 
         AnimationProfile profile;
         profile.Name = name;
@@ -114,7 +114,7 @@ namespace Survivor {
         if (s_ProjectileTexture) src.Texture = s_ProjectileTexture;
 
         // 3. Animació
-        auto& anim = entity.AddComponent<Runic2D::AnimationComponent>();
+        auto& anim = entity.AddComponent<Runic2D::Animation2DComponent>();
 
         Runic2D::AnimationProfile travelAnim;
         travelAnim.Name = "Travel";
