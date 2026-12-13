@@ -123,7 +123,7 @@ Entities:
       Parent: 0
     DirectionalLightComponent:
       Color: [1, 1, 1]
-      Intensity: 25.6
+      Intensity: 1.1
       CastShadows: true
       ShadowDistance: 42
       ShadowBias: 0.0044
@@ -978,7 +978,7 @@ Entities:
     TagComponent:
       Tag: WeaponVisual
     TransformComponent:
-      Translation: [0.007115048, -0.45487845, -0.0043287277]
+      Translation: [0.007115051, -0.45487845, -0.0043287277]
       Rotation: [-3.1415923, 0, -3.1415923]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -1107,3 +1107,36 @@ Entities:
       ZoneID: 1
       SpawnRadius: 1
       Active: true
+  - EntityID: 3188992221581100834
+    TagComponent:
+      Tag: FlashLight
+    TransformComponent:
+      Translation: [-4.5991606e-21, -0.077882886, -2.1791983]
+      Rotation: [0, 0, -5.905218e-20]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 12806045014201173917
+    SpotLight3DComponent:
+      Color: [0.19905208, 0.27004218, 0.026206631]
+      Intensity: 174.5
+      Range: 165
+      Falloff: 2.55
+      InnerConeAngle: 1
+      OuterConeAngle: 18.455
+      CastShadows: true
+      ShadowBias: 0.0008
+  - EntityID: 13174470705255363521
+    TagComponent:
+      Tag: Empty Entity
+    TransformComponent:
+      Translation: [0.35821456, -2.1153076, -13.193712]
+      Rotation: [0, 0, 0]
+      Scale: [5.673585, 3.3415692, 1]
+    RelationshipComponent:
+      Parent: 0
+    MeshComponent:
+      Type: 0
+      MeshHandle: 0
+      Color: [0, 0, 0, 1]
+      Visible: true
+      CastShadows: true

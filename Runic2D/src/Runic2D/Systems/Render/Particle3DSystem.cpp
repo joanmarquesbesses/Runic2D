@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <vector>
+#include <cmath>
 
 namespace Runic2D {
 
@@ -180,6 +181,60 @@ namespace Runic2D {
 
 		R2D_PROFILE_SCOPE("Particle3D System: OnRender");
 
+		glm::vec3 cameraPos(0.0f);
+		if (m_UseCustomCameraPos)
+		{
+			cameraPos = m_CustomCameraPos;
+		}
+		else if (Entity camEntity = scene->GetPrimaryCameraEntity())
+		{
+			cameraPos = glm::vec3(camEntity.GetWorldTransform()[3]);
+		}
+
+		auto& registry = scene->GetEntityRegistry();
+		auto view = registry.view<IDComponent, TransformComponent, ParticleEmitter3DComponent>(entt::exclude<RectTransformComponent>);
+
+		m_SortedEmitters.clear();
+		view.each([&](auto entityID, auto& idComp, auto& tc, auto& emitter)
+			{
+				auto it = m_Emitters.find((uint64_t)idComp.ID);
+				if (it == m_Emitters.end() || !it->second.ParticleBuffer || it->second.RemainingActiveTime <= 0.0f)
+					return;
+
+				Entity e{ entityID, scene };
+				glm::vec3 emitterPos = glm::vec3(e.GetWorldTransform()[3]);
+				glm::vec3 diff = emitterPos - cameraPos;
+				float distSq = glm::dot(diff, diff);
+				int distBucket = (int)std::floor(std::sqrt(distSq) * 4.0f); // Buckets de 25 cm per empat net
+
+				m_SortedEmitters.push_back({
+					entityID,
+					(uint64_t)idComp.ID,
+					emitter.SortOrder,
+					distBucket,
+					emitter.AdditiveBlend,
+					distSq
+					});
+			});
+
+		if (m_SortedEmitters.empty())
+			return;
+
+		std::sort(m_SortedEmitters.begin(), m_SortedEmitters.end(), [](const EmitterRenderItem& a, const EmitterRenderItem& b)
+			{
+				if (a.SortOrder != b.SortOrder)
+					return a.SortOrder < b.SortOrder;
+
+				if (a.DistanceBucket != b.DistanceBucket)
+					return a.DistanceBucket > b.DistanceBucket; // Back-to-front
+
+				// Dins el mateix bucket de distància: Alpha (ex. fum) abans que Additive (ex. xispes)
+				if (a.AdditiveBlend != b.AdditiveBlend)
+					return !a.AdditiveBlend;
+
+				return a.DistanceSq > b.DistanceSq;
+			});
+
 		EnsureResources();
 		if (!m_RenderShader || !m_QuadVAO)
 			return;
@@ -196,37 +251,39 @@ namespace Runic2D {
 		const auto& whiteTex = Renderer3D::GetWhiteTexture();
 		int lastBlend = -1;
 
-		auto& registry = scene->GetEntityRegistry();
-		auto view = registry.view<IDComponent, ParticleEmitter3DComponent>(entt::exclude<RectTransformComponent>);
-		view.each([&](auto entityID, auto& idComp, auto& emitter)
+		for (const auto& item : m_SortedEmitters)
+		{
+			auto it = m_Emitters.find(item.UUID);
+			if (it == m_Emitters.end() || !it->second.ParticleBuffer)
+				continue;
+
+			auto& emitter = registry.get<ParticleEmitter3DComponent>(item.EntityID);
+
+			if (!emitter.Texture && emitter.TextureUUID != 0)
+				emitter.Texture = ResourceManager::Get<Texture2D>(emitter.TextureUUID);
+
+			int desiredBlend = emitter.AdditiveBlend ? 1 : 0;
+			if (desiredBlend != lastBlend)
 			{
-				auto it = m_Emitters.find((uint64_t)idComp.ID);
-				if (it == m_Emitters.end() || !it->second.ParticleBuffer || it->second.RemainingActiveTime <= 0.0f)
-					return;
+				RenderCommand::SetBlendMode(emitter.AdditiveBlend ? BlendMode::Additive : BlendMode::Alpha);
+				lastBlend = desiredBlend;
+			}
 
-				if (!emitter.Texture && emitter.TextureUUID != 0)
-					emitter.Texture = ResourceManager::Get<Texture2D>(emitter.TextureUUID);
+			if (emitter.Texture)
+				emitter.Texture->Bind(0);
+			else if (whiteTex)
+				whiteTex->Bind(0);
 
-				int desiredBlend = emitter.AdditiveBlend ? 1 : 0;
-				if (desiredBlend != lastBlend)
-				{
-					RenderCommand::SetBlendMode(emitter.AdditiveBlend ? BlendMode::Additive : BlendMode::Alpha);
-					lastBlend = desiredBlend;
-				}
+			it->second.ParticleBuffer->Bind(7);
 
-				if (emitter.Texture)
-					emitter.Texture->Bind(0);
-				else if (whiteTex)
-					whiteTex->Bind(0);
+			m_RenderShader->SetFloat("u_EmissiveIntensity", emitter.EmissiveIntensity);
+			m_RenderShader->SetInt("u_SoftCircle", (emitter.Texture || !emitter.SoftCircleFallback) ? 0 : 1);
+			m_RenderShader->SetInt("u_EntityID", (int)(uint32_t)item.EntityID);
 
-				it->second.ParticleBuffer->Bind(7);
+			RenderCommand::DrawIndexedInstanced(m_QuadVAO, it->second.Capacity);
+		}
 
-				m_RenderShader->SetFloat("u_EmissiveIntensity", emitter.EmissiveIntensity);
-				m_RenderShader->SetInt("u_SoftCircle", (emitter.Texture || !emitter.SoftCircleFallback) ? 0 : 1);
-				m_RenderShader->SetInt("u_EntityID", (int)(uint32_t)entityID);
-
-				RenderCommand::DrawIndexedInstanced(m_QuadVAO, it->second.Capacity);
-			});
+		m_SortedEmitters.clear();
 
 		RenderCommand::SetBlendMode(BlendMode::Alpha);
 		RenderCommand::SetDepthFunc(DepthFunc::Less);

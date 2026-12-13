@@ -33,10 +33,15 @@ namespace Runic2D {
 
 	static MaterialDepthMode GetMaterialDepthMode(const Ref<Material>& mat, const glm::vec4& instanceColor)
 	{
-		if (instanceColor.a < 0.99f || (mat && mat->AlbedoColor.a < 0.99f))
+		if (instanceColor.a < 0.99f)
 			return MaterialDepthMode::Translucent;
-		if (mat && mat->AlphaCutoff > 0.0f)
-			return MaterialDepthMode::AlphaMasked;
+		if (mat)
+		{
+			if (mat->AlphaMode == MaterialAlphaMode::Blend || mat->AlbedoColor.a < 0.99f)
+				return MaterialDepthMode::Translucent;
+			if (mat->AlphaMode == MaterialAlphaMode::Mask && mat->AlphaCutoff > 0.0f)
+				return MaterialDepthMode::AlphaMasked;
+		}
 		return MaterialDepthMode::Opaque;
 	}
 
@@ -102,7 +107,10 @@ namespace Runic2D {
 		{
 			Entity cameraEntity = scene->GetPrimaryCameraEntity();
 			if (!cameraEntity)
+			{
+				ClearFrameBuffers();
 				return;
+			}
 
 			auto& camera = cameraEntity.GetComponent<CameraComponent>().Camera;
 			glm::mat4 camTransform = cameraEntity.GetWorldTransform();
@@ -155,11 +163,38 @@ namespace Runic2D {
 				m_PointLights.push_back(dst);
 			});
 
+		auto spotLightView = registry.view<TransformComponent, SpotLight3DComponent>();
+		spotLightView.each([&](auto entityID, auto& tc, auto& sl)
+			{
+				if (m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
+					return;
+
+				Entity lightEntity{ entityID, scene };
+				glm::mat4 worldTx = lightEntity.GetWorldTransform();
+				glm::vec3 worldPos = glm::vec3(worldTx[3]);
+				glm::vec3 worldDir = -glm::normalize(glm::vec3(worldTx[2]));
+
+				float outerDeg = std::clamp(sl.OuterConeAngle, 1.0f, 89.0f);
+				float innerDeg = std::clamp(sl.InnerConeAngle, 0.5f, outerDeg);
+				float innerCos = std::cos(glm::radians(innerDeg));
+				float outerCos = std::cos(glm::radians(outerDeg));
+				float castsSpotShadow = (m_HasActiveSpotShadow && (uint32_t)entityID == m_SpotShadowEntity) ? 1.0f : 0.0f;
+
+				PointLight3DData dst;
+				dst.PositionRadius = glm::vec4(worldPos, sl.Range);
+				dst.ColorIntensity = glm::vec4(sl.Color, sl.Intensity);
+				dst.Params = glm::vec4(sl.Falloff, 1.0f, outerCos, castsSpotShadow);
+				dst.DirectionInner = glm::vec4(worldDir, innerCos);
+				m_PointLights.push_back(dst);
+			});
+
 		lighting.PointLightCount = (int)m_PointLights.size();
 		lighting.LightSpaceMatrices = m_CascadeMatrices;
 		lighting.CascadePlaneDistances = m_CascadePlaneDistances;
 		lighting.CascadeBiasScales = m_CascadeBiasScales;
 		lighting.ShadowParams = glm::vec4(m_HasActiveShadows ? 1.0f : 0.0f, m_ShadowBias, 0.0f, 0.0f);
+		lighting.SpotLightSpaceMatrix = m_SpotLightMatrix;
+		lighting.SpotShadowParams = glm::vec4(m_HasActiveSpotShadow ? 1.0f : 0.0f, m_SpotShadowBias, m_SpotShadowRange, 0.0f);
 
 		glm::vec4 clusterParams(-0.1f, -1000.0f, 1280.0f, 720.0f);
 		bool isOrtho = std::abs(projMatrix[3][3]) > 0.5f;
@@ -174,8 +209,8 @@ namespace Runic2D {
 			sceneRenderer->UpdateClusters(viewMatrix, projMatrix, m_PointLights);
 
 			sceneRenderer->BindShadowMap(4);
+			sceneRenderer->BindSpotShadowMap(8);
 			sceneRenderer->BindIBL(5, 6, 7);
-			sceneRenderer->BindClusterBuffers();
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			lighting.ShadowParams.z = sceneRenderer->HasActiveIBL() ? 1.0f : 0.0f;
@@ -204,73 +239,8 @@ namespace Runic2D {
 
 		Renderer3D::BeginScene(viewProj, viewMatrix, cameraPos, lighting, clusterParams, isOrtho);
 
-		PrepareBoneMatrices(scene);
-		m_RenderCandidates.clear();
-		m_LoadingPlaceholders.clear();
-
-		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
-		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
-
-		auto view = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
-		view.each([&](auto entityID, auto& transform, auto& mesh)
-			{
-				if (!mesh.Visible)
-					return;
-
-				Entity e{ entityID, scene };
-				glm::mat4 worldTransform = e.GetWorldTransform();
-				int id = (int)(uint32_t)entityID;
-
-				switch (mesh.Type)
-				{
-				case MeshComponent::PrimitiveType::Cube:
-					m_RenderCandidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds, -1 });
-					break;
-
-				case MeshComponent::PrimitiveType::Model:
-					if (!mesh.MeshAsset && mesh.MeshHandle != 0)
-						mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
-
-					if (mesh.MeshAsset)
-					{
-						if (mesh.MeshAsset->IsLoaded())
-						{
-							const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
-							const auto& materials = mesh.MeshAsset->GetMaterials();
-							int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
-							const Animator3DComponent* animComp = registry.try_get<Animator3DComponent>(entityID);
-							for (const auto& sub : submeshes)
-							{
-								Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
-								int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
-								glm::mat4 subLocalTx = sub.LocalTransform;
-								if (!sub.IsSkinned && animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
-									subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
-
-								AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
-								m_RenderCandidates.push_back(
-									{
-										sub.VAO,
-										mat,
-										worldTransform * subLocalTx,
-										mesh.Color,
-										id,
-										sub.VertexCount,
-										bounds,
-										subBoneOffset
-									}
-								);
-							}
-						}
-						else if (mesh.MeshAsset->IsLoading())
-						{
-							m_LoadingPlaceholders.push_back({ worldTransform, id });
-						}
-					}
-					break;
-				}
-			}
-		);
+		if (!m_FrameDataCollected)
+			CollectRenderData(scene, false);
 
 		uint32_t culledCount = FilterCandidatesByFrustum(
 			viewProj,
@@ -283,12 +253,31 @@ namespace Runic2D {
 
 		if (!m_VisibleRenderItems.empty())
 		{
-			// Ordenem sempre Opaque -> AlphaMasked -> Translucent (i per VAO/Material si instancing est� actiu)
+			for (auto& item : m_VisibleRenderItems)
+			{
+				if (item.DepthMode != (uint8_t)MaterialDepthMode::Translucent)
+					continue;
+
+				glm::vec3 localCenter = item.LocalBounds.IsValid()
+					? (item.LocalBounds.Min + item.LocalBounds.Max) * 0.5f
+					: glm::vec3(0.0f);
+				glm::vec3 worldCenter = glm::vec3(item.WorldTransform * glm::vec4(localCenter, 1.0f));
+				glm::vec3 diff = worldCenter - cameraPos;
+				item.DistanceSq = glm::dot(diff, diff);
+			}
+
+			// Ordenem: Opaque -> AlphaMasked (per VAO/Material per Instancing) -> Translucent (back-to-front)
 			std::sort(m_VisibleRenderItems.begin(), m_VisibleRenderItems.end(), [&](const RenderCandidate& a, const RenderCandidate& b)
 				{
-					MaterialDepthMode modeA = GetMaterialDepthMode(a.Mat, a.Color);
-					MaterialDepthMode modeB = GetMaterialDepthMode(b.Mat, b.Color);
-					if (modeA != modeB) return (int)modeA < (int)modeB;
+					if (a.DepthMode != b.DepthMode)
+						return a.DepthMode < b.DepthMode;
+
+					if (a.DepthMode == (uint8_t)MaterialDepthMode::Translucent)
+					{
+						if (a.DistanceSq != b.DistanceSq)
+							return a.DistanceSq > b.DistanceSq;
+					}
+
 					if (m_InstancingEnabled)
 					{
 						if (a.VAO.get() != b.VAO.get()) return a.VAO.get() < b.VAO.get();
@@ -463,93 +452,220 @@ namespace Runic2D {
 
 		Renderer3D::EndScene();
 
-		// Alliberem les refer�ncies d'aquest frame conservant la capacitat dels buffers
-		m_RenderCandidates.clear();
-		m_PointLights.clear();
-		m_VisibleRenderItems.clear();
-		m_LoadingPlaceholders.clear();
-		m_FrameBoneMatrices.clear(); 
-		m_EntityBoneOffsets.clear();
-		m_MeshBindPoseOffsets.clear();
+		ClearFrameBuffers();
 
 		// Restaurem CullMode::None per no trencar textos ni sprites/ombres 2D
 		RenderCommand::SetCullMode(CullMode::None);
 	}
 
-	void Render3DSystem::PrepareBoneMatrices(Scene* scene)
+	void Render3DSystem::ClearFrameBuffers()
 	{
+		// Alliberem les referències d'aquest frame conservant la capacitat dels buffers
+		m_RenderCandidates.clear();
+		m_LoadingPlaceholders.clear();
+		m_ShadowCandidates.clear();
+		m_VisibleRenderItems.clear();
+		m_VisibleShadowItems.clear();
+		m_PointLights.clear();
 		m_FrameBoneMatrices.clear();
-		m_EntityBoneOffsets.clear();
+		m_MeshBindPoseOffsets.clear();
+		m_FrameDataCollected = false;
+	}
+
+	void Render3DSystem::CollectRenderData(Scene* scene, bool collectShadows)
+	{
+		R2D_PROFILE_SCOPE("Render3D: CollectRenderData");
+
+		m_RenderCandidates.clear();
+		m_LoadingPlaceholders.clear();
+		m_ShadowCandidates.clear();
+		m_FrameBoneMatrices.clear();
 		m_MeshBindPoseOffsets.clear();
 
 		auto& registry = scene->GetEntityRegistry();
+		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
+		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
 
-		// 1. Entitats amb Animator3DComponent actiu
-		auto animView = registry.view<MeshComponent, Animator3DComponent>();
-		animView.each([&](auto entityID, auto& mesh, auto& anim)
+		auto view = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
+		view.each([&](auto entityID, auto& transform, auto& mesh)
 			{
-				if (anim.BoneMatrices.empty())
+				if (!mesh.Visible)
 					return;
 
-				size_t boneCount = std::min<size_t>(anim.BoneMatrices.size(), MAX_BONES_3D);
-				if (m_FrameBoneMatrices.size() + boneCount > MAX_TOTAL_BONE_MATRICES)
-					return;
+				Entity e{ entityID, scene };
+				glm::mat4 worldTransform = e.GetWorldTransform();
+				int id = (int)(uint32_t)entityID;
+				const bool castShadow = collectShadows && mesh.CastShadows;
 
-				int offset = (int)m_FrameBoneMatrices.size();
-				m_FrameBoneMatrices.insert(
-					m_FrameBoneMatrices.end(),
-					anim.BoneMatrices.begin(),
-					anim.BoneMatrices.begin() + boneCount
-				);
-				m_EntityBoneOffsets[(uint32_t)entityID] = offset;
-			});
-
-		// 2. Models amb esquelet per� sense Animator3DComponent (Bind Pose compartida per Mesh)
-		auto meshOnlyView = registry.view<MeshComponent>(entt::exclude<Animator3DComponent>);
-		meshOnlyView.each([&](auto entityID, auto& mesh)
-			{
-				if (!mesh.Visible || mesh.Type != MeshComponent::PrimitiveType::Model)
-					return;
-
-				if (!mesh.MeshAsset && mesh.MeshHandle != 0)
-					mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
-
-				if (!mesh.MeshAsset || !mesh.MeshAsset->IsLoaded() || !mesh.MeshAsset->HasSkeleton())
-					return;
-
-				const Mesh* meshPtr = mesh.MeshAsset.get();
-				auto it = m_MeshBindPoseOffsets.find(meshPtr);
-				if (it != m_MeshBindPoseOffsets.end())
+				switch (mesh.Type)
 				{
-					m_EntityBoneOffsets[(uint32_t)entityID] = it->second;
-					return;
+				case MeshComponent::PrimitiveType::Cube:
+				{
+					uint8_t depthMode = (uint8_t)GetMaterialDepthMode(defaultMat, mesh.Color);
+					m_RenderCandidates.push_back({ cubeVAO, defaultMat, worldTransform, mesh.Color, id, 24, s_CubeBounds, -1, depthMode, 0.0f });
+					if (castShadow)
+						m_ShadowCandidates.push_back({ cubeVAO, worldTransform, false, s_CubeBounds, -1 });
+					break;
 				}
+				case MeshComponent::PrimitiveType::Model:
+					if (!mesh.MeshAsset && mesh.MeshHandle != 0)
+						mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
 
-				const auto& bindPose = meshPtr->GetSkeleton().BindPoseMatrices;
-				if (bindPose.empty())
-					return;
+					if (!mesh.MeshAsset)
+						break;
 
-				size_t boneCount = std::min<size_t>(bindPose.size(), MAX_BONES_3D);
-				if (m_FrameBoneMatrices.size() + boneCount > MAX_TOTAL_BONE_MATRICES)
-					return;
+					if (!mesh.MeshAsset->IsLoaded())
+					{
+						if (mesh.MeshAsset->IsLoading())
+						{
+							glm::mat4 placeholderTx = worldTransform * glm::scale(glm::mat4(1.0f), glm::vec3(0.75f));
+							m_LoadingPlaceholders.push_back({ placeholderTx, id });
+						}
+						break;
+					}
 
-				int offset = (int)m_FrameBoneMatrices.size();
-				m_FrameBoneMatrices.insert(
-					m_FrameBoneMatrices.end(),
-					bindPose.begin(),
-					bindPose.begin() + boneCount
-				);
-				m_MeshBindPoseOffsets[meshPtr] = offset;
-				m_EntityBoneOffsets[(uint32_t)entityID] = offset;
+					int entityBoneOffset = -1;
+					const Animator3DComponent* animComp = registry.try_get<Animator3DComponent>(entityID);
+
+					if (animComp && !animComp->BoneMatrices.empty())
+					{
+						size_t boneCount = std::min<size_t>(animComp->BoneMatrices.size(), MAX_BONES_3D);
+						if (m_FrameBoneMatrices.size() + boneCount <= MAX_TOTAL_BONE_MATRICES)
+						{
+							entityBoneOffset = (int)m_FrameBoneMatrices.size();
+							m_FrameBoneMatrices.insert(
+								m_FrameBoneMatrices.end(),
+								animComp->BoneMatrices.begin(),
+								animComp->BoneMatrices.begin() + boneCount
+							);
+						}
+					}
+					else if (mesh.MeshAsset->HasSkeleton())
+					{
+						const Mesh* meshPtr = mesh.MeshAsset.get();
+						auto it = m_MeshBindPoseOffsets.find(meshPtr);
+						if (it != m_MeshBindPoseOffsets.end())
+						{
+							entityBoneOffset = it->second;
+						}
+						else
+						{
+							const auto& bindPose = meshPtr->GetSkeleton().BindPoseMatrices;
+							size_t boneCount = std::min<size_t>(bindPose.size(), MAX_BONES_3D);
+							if (boneCount > 0 && m_FrameBoneMatrices.size() + boneCount <= MAX_TOTAL_BONE_MATRICES)
+							{
+								entityBoneOffset = (int)m_FrameBoneMatrices.size();
+								m_FrameBoneMatrices.insert(
+									m_FrameBoneMatrices.end(),
+									bindPose.begin(),
+									bindPose.begin() + boneCount
+								);
+								m_MeshBindPoseOffsets[meshPtr] = entityBoneOffset;
+							}
+						}
+					}
+
+					const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
+					const auto& materials = mesh.MeshAsset->GetMaterials();
+					for (const auto& sub : submeshes)
+					{
+						Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
+						int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
+
+						glm::mat4 subLocalTx = sub.LocalTransform;
+						if (!sub.IsSkinned && animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
+							subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
+
+						glm::mat4 finalTransform = worldTransform * subLocalTx;
+						AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
+
+						uint8_t depthMode = (uint8_t)GetMaterialDepthMode(mat, mesh.Color);
+						m_RenderCandidates.push_back({ sub.VAO, mat, finalTransform, mesh.Color, id, sub.VertexCount, bounds, subBoneOffset, depthMode, 0.0f });
+						if (castShadow)
+						{
+							float shadowAlphaCutoff = 0.0f;
+							float shadowAlbedoAlpha = mesh.Color.a;
+							Ref<Texture2D> shadowAlphaMap = nullptr;
+							if (mat)
+							{
+								shadowAlbedoAlpha *= mat->AlbedoColor.a;
+								if (mat->AlphaMode == MaterialAlphaMode::Mask && mat->AlphaCutoff > 0.0f)
+								{
+									shadowAlphaCutoff = mat->AlphaCutoff;
+									shadowAlphaMap = mat->AlbedoMap;
+								}
+								else if (mat->AlphaMode == MaterialAlphaMode::Blend && mat->AlbedoMap)
+								{
+									shadowAlphaCutoff = (mat->AlphaCutoff > 0.0f) ? mat->AlphaCutoff : 0.5f;
+									shadowAlphaMap = mat->AlbedoMap;
+								}
+							}
+							m_ShadowCandidates.push_back({ sub.VAO, finalTransform, mat ? mat->TwoSided : false, bounds, subBoneOffset, shadowAlphaMap, shadowAlphaCutoff, shadowAlbedoAlpha });
+						}
+					}
+					break;
+				}
 			});
 
 		Renderer3D::UploadBoneMatrices(m_FrameBoneMatrices);
+		m_FrameDataCollected = true;
 	}
 
-	int Render3DSystem::GetEntityBoneOffset(uint32_t entityID) const
+	void Render3DSystem::SubmitShadowItems(const Ref<VertexArray>& cubeVAO)
 	{
-		auto it = m_EntityBoneOffsets.find(entityID);
-		return (it != m_EntityBoneOffsets.end()) ? it->second : -1;
+		if (!m_InstancingEnabled)
+		{
+			for (const auto& item : m_VisibleShadowItems)
+			{
+				if (item.VAO == cubeVAO)
+					Renderer3D::DrawShadowCube(item.WorldTransform);
+				else
+					Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset,
+						item.AlphaMap, item.AlphaCutoff, item.AlbedoAlpha);
+			}
+			return;
+		}
+
+		if (m_VisibleShadowItems.empty())
+			return;
+
+		size_t i = 0;
+		while (i < m_VisibleShadowItems.size())
+		{
+			size_t j = i + 1;
+			while (j < m_VisibleShadowItems.size()
+				&& m_VisibleShadowItems[j].VAO.get() == m_VisibleShadowItems[i].VAO.get()
+				&& m_VisibleShadowItems[j].TwoSided == m_VisibleShadowItems[i].TwoSided
+				&& (m_VisibleShadowItems[j].AlphaCutoff > 0.0f) == (m_VisibleShadowItems[i].AlphaCutoff > 0.0f)
+				&& (m_VisibleShadowItems[i].AlphaCutoff <= 0.0f
+					|| (m_VisibleShadowItems[j].AlphaMap.get() == m_VisibleShadowItems[i].AlphaMap.get()
+						&& m_VisibleShadowItems[j].AlphaCutoff == m_VisibleShadowItems[i].AlphaCutoff
+						&& m_VisibleShadowItems[j].AlbedoAlpha == m_VisibleShadowItems[i].AlbedoAlpha))
+				&& m_VisibleShadowItems[i].BoneOffset < 0 && m_VisibleShadowItems[j].BoneOffset < 0)
+			{
+				++j;
+			}
+
+			size_t runCount = j - i;
+			if (runCount == 1)
+			{
+				const auto& item = m_VisibleShadowItems[i];
+				Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset,
+					item.AlphaMap, item.AlphaCutoff, item.AlbedoAlpha);
+			}
+			else
+			{
+				m_InstanceBatch.clear();
+				if (m_InstanceBatch.capacity() < runCount)
+					m_InstanceBatch.reserve(runCount);
+				for (size_t k = i; k < j; ++k)
+					m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
+
+				Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided,
+					m_VisibleShadowItems[i].AlphaMap, m_VisibleShadowItems[i].AlphaCutoff, m_VisibleShadowItems[i].AlbedoAlpha);
+			}
+			i = j;
+		}
 	}
 
 	void Render3DSystem::OnRenderShadowPass(Scene* scene)
@@ -557,6 +673,9 @@ namespace Runic2D {
 		R2D_PROFILE_SCOPE("Render3D System: OnRenderShadowPass");
 
 		m_HasActiveShadows = false;
+		m_HasActiveSpotShadow = false;
+		m_SpotShadowEntity = 0xFFFFFFFFu;
+
 		auto sceneRenderer = scene->GetSceneRenderer();
 		if (!sceneRenderer)
 			return;
@@ -588,278 +707,261 @@ namespace Runic2D {
 				m_ShadowBias = dl.ShadowBias;
 			});
 
-		if (!m_HasActiveShadows)
-			return;
-
-		// Obtenim la c�mera activa (Editor o Joc) per ajustar-hi les 4 cascades
-		glm::mat4 camView(1.0f);
-		glm::mat4 camProj(1.0f);
-		glm::vec3 camPos(0.0f);
-		glm::vec3 camForward(0.0f, 0.0f, -1.0f);
-
-		if (m_UseCustomCamera)
-		{
-			camView = m_CustomView;
-			camProj = m_CustomProj;
-			camPos = m_CustomCameraPos;
-			glm::mat4 invV = glm::inverse(camView);
-			camForward = -glm::normalize(glm::vec3(invV[2]));
-		}
-		else if (Entity camEntity = scene->GetPrimaryCameraEntity())
-		{
-			auto& camera = camEntity.GetComponent<CameraComponent>().Camera;
-			glm::mat4 camTx = camEntity.GetWorldTransform();
-			camPos = glm::vec3(camTx[3]);
-			camForward = -glm::normalize(glm::vec3(camTx[2]));
-			camView = glm::inverse(camTx);
-			camProj = camera.GetProjection();
-		}
-		else
-		{
-			m_HasActiveShadows = false;
-			return;
-		}
-
-		bool isOrtho = std::abs(camProj[3][3]) > 0.5f;
-		glm::mat4 invProj = glm::inverse(camProj);
-		glm::vec4 nearPt = invProj * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f);
-		glm::vec4 farPt = invProj * glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
-		float viewNearZ = nearPt.z / nearPt.w;
-		float viewFarZ = farPt.z / farPt.w;
-
-		glm::vec3 up = (std::abs(glm::dot(lightDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
-			? glm::vec3(0.0f, 0.0f, 1.0f)
-			: glm::vec3(0.0f, 1.0f, 0.0f);
-		glm::mat4 lightRot = glm::lookAt(glm::vec3(0.0f), lightDir, up);
-		glm::mat4 invLightRot = glm::inverse(lightRot);
-
-		float zPullBack = std::max(50.0f, shadowDistance * 1.5f);
-
-		if (isOrtho)
-		{
-			glm::vec3 baseCenter = (m_UseCustomCamera && m_HasCustomFocus)
-				? m_CustomFocusPoint
-				: (camPos + camForward * (shadowDistance * 0.5f));
-
-			const float orthoRatios[SHADOW_CASCADE_COUNT] = { 0.15f, 0.35f, 0.65f, 1.0f };
-			for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+		auto spotLightView = registry.view<TransformComponent, SpotLight3DComponent>();
+		spotLightView.each([&](auto entityID, auto& tc, auto& sl)
 			{
-				float splitDist = shadowDistance * orthoRatios[c];
-				m_CascadePlaneDistances[c] = splitDist;
-
-				float radius = splitDist;
-				float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
-
-				glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(baseCenter, 1.0f));
-				centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-				centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
-				glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
-
-				float zRange = radius * 2.0f + zPullBack * 2.0f;
-				glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
-				glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
-				m_CascadeMatrices[c] = lightProj * lightView;
-				m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
-			}
-		}
-		else
-		{
-			float camNear = std::max(0.05f, -viewNearZ);
-			float camFar = std::max(camNear + 1.0f, -viewFarZ);
-			float maxShadowDist = std::clamp(shadowDistance, camNear + 1.0f, camFar);
-			float splitBaseNear = std::max(camNear, 0.5f);
-
-			float splitDistances[SHADOW_CASCADE_COUNT + 1];
-			splitDistances[0] = camNear;
-			constexpr float lambda = 0.85f;
-			for (uint32_t i = 1; i <= SHADOW_CASCADE_COUNT; ++i)
-			{
-				float p = (float)i / (float)SHADOW_CASCADE_COUNT;
-				float logSplit = splitBaseNear * std::pow(maxShadowDist / splitBaseNear, p);
-				float uniformSplit = splitBaseNear + (maxShadowDist - splitBaseNear) * p;
-				splitDistances[i] = lambda * logSplit + (1.0f - lambda) * uniformSplit;
-				m_CascadePlaneDistances[i - 1] = splitDistances[i];
-			}
-
-			glm::mat4 invViewProj = glm::inverse(camProj * camView);
-			glm::vec3 nearCorners[4];
-			glm::vec3 farCorners[4];
-			const glm::vec2 ndcXY[4] = {
-				{ -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }
-			};
-			for (int i = 0; i < 4; ++i)
-			{
-				glm::vec4 n = invViewProj * glm::vec4(ndcXY[i], -1.0f, 1.0f);
-				glm::vec4 f = invViewProj * glm::vec4(ndcXY[i], 1.0f, 1.0f);
-				nearCorners[i] = glm::vec3(n) / n.w;
-				farCorners[i] = glm::vec3(f) / f.w;
-			}
-
-			for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
-			{
-				float tNear = (splitDistances[c] - camNear) / (camFar - camNear);
-				float tFar = (splitDistances[c + 1] - camNear) / (camFar - camNear);
-
-				glm::vec3 frustumCorners[8];
-				glm::vec3 center(0.0f);
-				for (int i = 0; i < 4; ++i)
-				{
-					frustumCorners[i] = glm::mix(nearCorners[i], farCorners[i], tNear);
-					frustumCorners[i + 4] = glm::mix(nearCorners[i], farCorners[i], tFar);
-					center += frustumCorners[i] + frustumCorners[i + 4];
-				}
-				center /= 8.0f;
-
-				float radius = 0.0f;
-				for (int i = 0; i < 8; ++i)
-					radius = std::max(radius, glm::length(frustumCorners[i] - center));
-				radius = std::ceil(radius * 16.0f) / 16.0f;
-
-				float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
-				glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(center, 1.0f));
-				centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-				centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
-				glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
-
-				float zRange = radius * 2.0f + zPullBack * 2.0f;
-				glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
-				glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
-				m_CascadeMatrices[c] = lightProj * lightView;
-				m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
-			}
-		}
-
-		PrepareBoneMatrices(scene);
-		// Recollim candidats un sol cop per a totes les cascades
-		m_ShadowCandidates.clear();
-		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
-		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
-
-		auto meshView = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
-		meshView.each([&](auto entityID, auto& tc, auto& mesh)
-			{
-				if (!mesh.Visible || !mesh.CastShadows)
+				if (m_HasActiveSpotShadow || !sl.CastShadows)
 					return;
 
-				Entity e{ entityID, scene };
-				glm::mat4 worldTransform = e.GetWorldTransform();
-
-				switch (mesh.Type)
+				Entity lightEntity{ entityID, scene };
+				glm::mat4 worldTx = lightEntity.GetWorldTransform();
+				glm::vec3 spotPos = glm::vec3(worldTx[3]);
+				glm::vec3 spotDir = -glm::normalize(glm::vec3(worldTx[2]));
+				glm::vec3 spotUp = glm::normalize(glm::vec3(worldTx[1]));
+				if (glm::length(spotUp) < 0.001f || std::abs(glm::dot(spotDir, spotUp)) > 0.99f)
 				{
-				case MeshComponent::PrimitiveType::Cube:
-					m_ShadowCandidates.push_back({ cubeVAO, worldTransform, false, s_CubeBounds, -1 });
-					break;
-
-				case MeshComponent::PrimitiveType::Model:
-					if (!mesh.MeshAsset && mesh.MeshHandle != 0)
-						mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
-
-					if (mesh.MeshAsset && mesh.MeshAsset->IsLoaded())
-					{
-						const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
-						const auto& materials = mesh.MeshAsset->GetMaterials();
-						int entityBoneOffset = GetEntityBoneOffset((uint32_t)entityID);
-						const Animator3DComponent* animComp = registry.try_get<Animator3DComponent>(entityID);
-						for (const auto& sub : submeshes)
-						{
-							Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
-							int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
-							glm::mat4 subLocalTx = sub.LocalTransform;
-							if (!sub.IsSkinned && animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
-								subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
-
-							AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
-							m_ShadowCandidates.push_back({ sub.VAO, worldTransform * subLocalTx, mat ? mat->TwoSided : false, bounds, subBoneOffset });
-						}
-					}
-					break;
+					spotUp = (std::abs(glm::dot(spotDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
+						? glm::vec3(0.0f, 0.0f, 1.0f)
+						: glm::vec3(0.0f, 1.0f, 0.0f);
 				}
+
+				float outerDeg = std::clamp(sl.OuterConeAngle, 1.0f, 89.0f);
+				float range = std::max(sl.Range, 0.5f);
+				glm::mat4 spotProj = glm::perspective(glm::radians(outerDeg * 2.0f), 1.0f, 0.05f, range);
+				glm::mat4 spotView = glm::lookAt(spotPos, spotPos + spotDir, spotUp);
+
+				m_SpotLightMatrix = spotProj * spotView;
+				m_SpotShadowBias = sl.ShadowBias;
+				m_SpotShadowRange = range;
+				m_SpotShadowEntity = (uint32_t)entityID;
+				m_HasActiveSpotShadow = true;
 			});
+
+		if (!m_HasActiveShadows && !m_HasActiveSpotShadow)
+			return;
+
+		if (m_HasActiveShadows)
+		{
+			// Obtenim la càmera activa (Editor o Joc) per ajustar-hi les 4 cascades
+			glm::mat4 camView(1.0f);
+			glm::mat4 camProj(1.0f);
+			glm::vec3 camPos(0.0f);
+			glm::vec3 camForward(0.0f, 0.0f, -1.0f);
+
+			if (m_UseCustomCamera)
+			{
+				camView = m_CustomView;
+				camProj = m_CustomProj;
+				camPos = m_CustomCameraPos;
+				glm::mat4 invV = glm::inverse(camView);
+				camForward = -glm::normalize(glm::vec3(invV[2]));
+			}
+			else if (Entity camEntity = scene->GetPrimaryCameraEntity())
+			{
+				auto& camera = camEntity.GetComponent<CameraComponent>().Camera;
+				glm::mat4 camTx = camEntity.GetWorldTransform();
+				camPos = glm::vec3(camTx[3]);
+				camForward = -glm::normalize(glm::vec3(camTx[2]));
+				camView = glm::inverse(camTx);
+				camProj = camera.GetProjection();
+			}
+			else
+			{
+				m_HasActiveShadows = false;
+			}
+
+			if (m_HasActiveShadows)
+			{
+				bool isOrtho = std::abs(camProj[3][3]) > 0.5f;
+				glm::mat4 invProj = glm::inverse(camProj);
+				glm::vec4 nearPt = invProj * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f);
+				glm::vec4 farPt = invProj * glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
+				float viewNearZ = nearPt.z / nearPt.w;
+				float viewFarZ = farPt.z / farPt.w;
+
+				glm::vec3 up = (std::abs(glm::dot(lightDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
+					? glm::vec3(0.0f, 0.0f, 1.0f)
+					: glm::vec3(0.0f, 1.0f, 0.0f);
+				glm::mat4 lightRot = glm::lookAt(glm::vec3(0.0f), lightDir, up);
+				glm::mat4 invLightRot = glm::inverse(lightRot);
+
+				float zPullBack = std::max(50.0f, shadowDistance * 1.5f);
+
+				if (isOrtho)
+				{
+					glm::vec3 baseCenter = (m_UseCustomCamera && m_HasCustomFocus)
+						? m_CustomFocusPoint
+						: (camPos + camForward * (shadowDistance * 0.5f));
+
+					const float orthoRatios[SHADOW_CASCADE_COUNT] = { 0.15f, 0.35f, 0.65f, 1.0f };
+					for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+					{
+						float splitDist = shadowDistance * orthoRatios[c];
+						m_CascadePlaneDistances[c] = splitDist;
+
+						float radius = splitDist;
+						float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
+
+						glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(baseCenter, 1.0f));
+						centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
+						centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
+						glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
+
+						float zRange = radius * 2.0f + zPullBack * 2.0f;
+						glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
+						glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
+						m_CascadeMatrices[c] = lightProj * lightView;
+						m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
+					}
+				}
+				else
+				{
+					float camNear = std::max(0.05f, -viewNearZ);
+					float camFar = std::max(camNear + 1.0f, -viewFarZ);
+					float maxShadowDist = std::clamp(shadowDistance, camNear + 1.0f, camFar);
+					float splitBaseNear = std::max(camNear, 0.5f);
+
+					float splitDistances[SHADOW_CASCADE_COUNT + 1];
+					splitDistances[0] = camNear;
+					constexpr float lambda = 0.85f;
+					for (uint32_t i = 1; i <= SHADOW_CASCADE_COUNT; ++i)
+					{
+						float p = (float)i / (float)SHADOW_CASCADE_COUNT;
+						float logSplit = splitBaseNear * std::pow(maxShadowDist / splitBaseNear, p);
+						float uniformSplit = splitBaseNear + (maxShadowDist - splitBaseNear) * p;
+						splitDistances[i] = lambda * logSplit + (1.0f - lambda) * uniformSplit;
+						m_CascadePlaneDistances[i - 1] = splitDistances[i];
+					}
+
+					glm::mat4 invViewProj = glm::inverse(camProj * camView);
+					glm::vec3 nearCorners[4];
+					glm::vec3 farCorners[4];
+					const glm::vec2 ndcXY[4] = {
+						{ -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }
+					};
+					for (int i = 0; i < 4; ++i)
+					{
+						glm::vec4 n = invViewProj * glm::vec4(ndcXY[i], -1.0f, 1.0f);
+						glm::vec4 f = invViewProj * glm::vec4(ndcXY[i], 1.0f, 1.0f);
+						nearCorners[i] = glm::vec3(n) / n.w;
+						farCorners[i] = glm::vec3(f) / f.w;
+					}
+
+					for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+					{
+						float tNear = (splitDistances[c] - camNear) / (camFar - camNear);
+						float tFar = (splitDistances[c + 1] - camNear) / (camFar - camNear);
+
+						glm::vec3 frustumCorners[8];
+						glm::vec3 center(0.0f);
+						for (int i = 0; i < 4; ++i)
+						{
+							frustumCorners[i] = glm::mix(nearCorners[i], farCorners[i], tNear);
+							frustumCorners[i + 4] = glm::mix(nearCorners[i], farCorners[i], tFar);
+							center += frustumCorners[i] + frustumCorners[i + 4];
+						}
+						center /= 8.0f;
+
+						float radius = 0.0f;
+						for (int i = 0; i < 8; ++i)
+							radius = std::max(radius, glm::length(frustumCorners[i] - center));
+						radius = std::ceil(radius * 16.0f) / 16.0f;
+
+						float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
+						glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(center, 1.0f));
+						centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
+						centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
+						glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
+
+						float zRange = radius * 2.0f + zPullBack * 2.0f;
+						glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
+						glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
+						m_CascadeMatrices[c] = lightProj * lightView;
+						m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
+					}
+				}
+			}
+		}
+
+		if (!m_HasActiveShadows && !m_HasActiveSpotShadow)
+			return;
+
+		CollectRenderData(scene, true);
+		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
 
 		if (m_InstancingEnabled && !m_ShadowCandidates.empty())
 		{
 			std::sort(m_ShadowCandidates.begin(), m_ShadowCandidates.end(), [](const ShadowCandidate& a, const ShadowCandidate& b)
 				{
+					bool aAlpha = a.AlphaCutoff > 0.0f;
+					bool bAlpha = b.AlphaCutoff > 0.0f;
+					if (aAlpha != bAlpha) return aAlpha < bAlpha;
 					if (a.VAO.get() != b.VAO.get()) return a.VAO.get() < b.VAO.get();
-					return a.TwoSided < b.TwoSided;
+					if (a.TwoSided != b.TwoSided) return a.TwoSided < b.TwoSided;
+					if (aAlpha)
+					{
+						if (a.AlphaMap.get() != b.AlphaMap.get()) return a.AlphaMap.get() < b.AlphaMap.get();
+						if (a.AlphaCutoff != b.AlphaCutoff) return a.AlphaCutoff < b.AlphaCutoff;
+						return a.AlbedoAlpha < b.AlbedoAlpha;
+					}
+					return false;
 				});
 		}
 
-		sceneRenderer->BeginShadowPass();
-		RenderCommand::SetDepthTest(true);
-		RenderCommand::SetDepthFunc(DepthFunc::Less);
-		RenderCommand::SetDepthMask(true);
-		Renderer3D::BeginShadowPass();
-
-		for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+		if (m_HasActiveShadows)
 		{
-			sceneRenderer->BindShadowCascadeLayer(c);
-			Renderer3D::SetShadowCascadeMatrix(m_CascadeMatrices[c]);
+			sceneRenderer->BeginShadowPass();
+			RenderCommand::SetDepthTest(true);
+			RenderCommand::SetDepthFunc(DepthFunc::Less);
+			RenderCommand::SetDepthMask(true);
+			Renderer3D::BeginShadowPass();
 
-			uint32_t shadowCulled = FilterCandidatesByFrustum(
-				m_CascadeMatrices[c],
+			for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+			{
+				sceneRenderer->BindShadowCascadeLayer(c);
+				Renderer3D::SetShadowCascadeMatrix(m_CascadeMatrices[c]);
+
+				uint32_t shadowCulled = FilterCandidatesByFrustum(
+					m_CascadeMatrices[c],
+					m_FrustumCullingEnabled,
+					m_ShadowCandidates,
+					m_VisibleFlags,
+					m_VisibleShadowItems
+				);
+				Renderer3D::AddShadowCulledCount(shadowCulled);
+				SubmitShadowItems(cubeVAO);
+			}
+
+			Renderer3D::EndShadowPass();
+			sceneRenderer->EndShadowPass();
+		}
+
+		if (m_HasActiveSpotShadow)
+		{
+			sceneRenderer->BeginSpotShadowPass();
+			RenderCommand::SetDepthTest(true);
+			RenderCommand::SetDepthFunc(DepthFunc::Less);
+			RenderCommand::SetDepthMask(true);
+			Renderer3D::BeginShadowPass(m_SpotLightMatrix);
+
+			uint32_t spotCulled = FilterCandidatesByFrustum(
+				m_SpotLightMatrix,
 				m_FrustumCullingEnabled,
 				m_ShadowCandidates,
 				m_VisibleFlags,
 				m_VisibleShadowItems
 			);
-			Renderer3D::AddShadowCulledCount(shadowCulled);
+			Renderer3D::AddShadowCulledCount(spotCulled);
+			SubmitShadowItems(cubeVAO);
 
-			if (!m_InstancingEnabled)
-			{
-				for (const auto& item : m_VisibleShadowItems)
-				{
-					if (item.VAO == cubeVAO)
-						Renderer3D::DrawShadowCube(item.WorldTransform);
-					else
-						Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset);
-				}
-			}
-			else if (!m_VisibleShadowItems.empty())
-			{
-				size_t i = 0;
-				while (i < m_VisibleShadowItems.size())
-				{
-					size_t j = i + 1;
-					while (j < m_VisibleShadowItems.size()
-						&& m_VisibleShadowItems[j].VAO.get() == m_VisibleShadowItems[i].VAO.get()
-						&& m_VisibleShadowItems[j].TwoSided == m_VisibleShadowItems[i].TwoSided
-						&& m_VisibleShadowItems[i].BoneOffset < 0 && m_VisibleShadowItems[j].BoneOffset < 0)
-					{
-						++j;
-					}
-
-					size_t runCount = j - i;
-					if (runCount == 1)
-					{
-						const auto& item = m_VisibleShadowItems[i];
-						Renderer3D::DrawShadowSubmesh(item.VAO, item.WorldTransform, item.TwoSided, item.BoneOffset);
-					}
-					else
-					{
-						m_InstanceBatch.clear();
-						if (m_InstanceBatch.capacity() < runCount)
-							m_InstanceBatch.reserve(runCount);
-						for (size_t k = i; k < j; ++k)
-							m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
-
-						Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided);
-					}
-					i = j;
-				}
-			}
+			Renderer3D::EndShadowPass();
+			sceneRenderer->EndSpotShadowPass();
 		}
-
-		Renderer3D::EndShadowPass();
 
 		m_ShadowCandidates.clear();
 		m_VisibleShadowItems.clear();
-		m_FrameBoneMatrices.clear(); 
-		m_EntityBoneOffsets.clear();
-		m_MeshBindPoseOffsets.clear();
 
 		RenderCommand::SetCullMode(CullMode::None);
-		sceneRenderer->EndShadowPass();
 	}
 
 }

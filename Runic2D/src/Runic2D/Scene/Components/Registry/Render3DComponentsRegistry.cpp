@@ -128,6 +128,13 @@ namespace Runic2D {
 											ImGui::ColorEdit3("Emissive", glm::value_ptr(mat->EmissiveColor));
 											ImGui::DragFloat("Emissive Intensity", &mat->EmissiveIntensity, 0.1f, 0.0f, 50.0f);
 											ImGui::Checkbox("Two Sided", &mat->TwoSided);
+
+											const char* alphaModes[] = { "Opaque", "Mask", "Blend" };
+											int alphaModeIdx = (int)mat->AlphaMode;
+											if (ImGui::Combo("Alpha Mode", &alphaModeIdx, alphaModes, 3))
+												mat->AlphaMode = (MaterialAlphaMode)alphaModeIdx;
+											if (mat->AlphaMode != MaterialAlphaMode::Opaque)
+												ImGui::SliderFloat("Alpha Cutoff", &mat->AlphaCutoff, 0.01f, 1.0f);
 											ImGui::TreePop();
 										}
 										ImGui::PopID();
@@ -304,6 +311,78 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
+			"SpotLight3DComponent", "Renderer",
+			[](Entity e) { if (!e.HasComponent<SpotLight3DComponent>()) e.AddComponent<SpotLight3DComponent>(); },
+			[](Entity e) { return e.HasComponent<SpotLight3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<SpotLight3DComponent>();
+				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
+				ImGui::DragFloat("Intensity", &c.Intensity, 0.25f, 0.0f, 500.0f);
+				ImGui::DragFloat("Range", &c.Range, 0.25f, 0.5f, 200.0f);
+				ImGui::DragFloat("Falloff", &c.Falloff, 0.05f, 0.1f, 5.0f);
+				if (ImGui::SliderFloat("Inner Cone (deg)", &c.InnerConeAngle, 1.0f, 88.0f))
+					c.OuterConeAngle = std::max(c.OuterConeAngle, c.InnerConeAngle);
+				if (ImGui::SliderFloat("Outer Cone (deg)", &c.OuterConeAngle, 1.0f, 89.0f))
+					c.InnerConeAngle = std::min(c.InnerConeAngle, c.OuterConeAngle);
+				ImGui::Checkbox("Cast Shadows", &c.CastShadows);
+				if (c.CastShadows)
+					ImGui::DragFloat("Shadow Bias", &c.ShadowBias, 0.0001f, 0.0f, 0.02f, "%.5f");
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<SpotLight3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<SpotLight3DComponent>(src.GetComponent<SpotLight3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<SpotLight3DComponent>();
+				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
+				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
+				out << YAML::Key << "Range" << YAML::Value << c.Range;
+				out << YAML::Key << "Falloff" << YAML::Value << c.Falloff;
+				out << YAML::Key << "InnerConeAngle" << YAML::Value << c.InnerConeAngle;
+				out << YAML::Key << "OuterConeAngle" << YAML::Value << c.OuterConeAngle;
+				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
+				out << YAML::Key << "ShadowBias" << YAML::Value << c.ShadowBias;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<SpotLight3DComponent>();
+				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
+				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
+				if (node["Range"]) c.Range = node["Range"].as<float>();
+				if (node["Falloff"]) c.Falloff = node["Falloff"].as<float>();
+				if (node["InnerConeAngle"]) c.InnerConeAngle = node["InnerConeAngle"].as<float>();
+				if (node["OuterConeAngle"]) c.OuterConeAngle = node["OuterConeAngle"].as<float>();
+				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
+				if (node["ShadowBias"]) c.ShadowBias = node["ShadowBias"].as<float>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<SpotLight3DComponent>();
+				out.WriteRaw(c.Color);
+				out.WriteRaw(c.Intensity);
+				out.WriteRaw(c.Range);
+				out.WriteRaw(c.Falloff);
+				out.WriteRaw(c.InnerConeAngle);
+				out.WriteRaw(c.OuterConeAngle);
+				out.WriteRaw(c.CastShadows);
+				out.WriteRaw(c.ShadowBias);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				SpotLight3DComponent c;
+				in.ReadRaw(c.Color);
+				in.ReadRaw(c.Intensity);
+				in.ReadRaw(c.Range);
+				in.ReadRaw(c.Falloff);
+				in.ReadRaw(c.InnerConeAngle);
+				in.ReadRaw(c.OuterConeAngle);
+				in.ReadRaw(c.CastShadows);
+				in.ReadRaw(c.ShadowBias);
+				e.AddOrReplaceComponent<SpotLight3DComponent>(c);
+			},
+			true
+			});
+
+		ComponentRegistry::Register({
 			"ParticleEmitter3DComponent", "Renderer",
 			[](Entity e) { if (!e.HasComponent<ParticleEmitter3DComponent>()) e.AddComponent<ParticleEmitter3DComponent>(); },
 			[](Entity e) { return e.HasComponent<ParticleEmitter3DComponent>(); },
@@ -315,6 +394,7 @@ namespace Runic2D {
 				ImGui::Checkbox("Looping", &c.Looping);
 				ImGui::SameLine();
 				ImGui::Checkbox("Additive", &c.AdditiveBlend);
+				ImGui::DragInt("Sort Order", &c.SortOrder, 1, -100, 100);
 
 				if (ImGui::Button("Emit Burst (50)"))
 					c.EmitBurst(50);
@@ -380,6 +460,7 @@ namespace Runic2D {
 				out << YAML::Key << "Playing" << YAML::Value << c.Playing;
 				out << YAML::Key << "Looping" << YAML::Value << c.Looping;
 				out << YAML::Key << "AdditiveBlend" << YAML::Value << c.AdditiveBlend;
+				out << YAML::Key << "SortOrder" << YAML::Value << c.SortOrder;
 				out << YAML::Key << "MaxParticles" << YAML::Value << c.MaxParticles;
 				out << YAML::Key << "EmissionRate" << YAML::Value << c.EmissionRate;
 				out << YAML::Key << "Shape" << YAML::Value << (int)c.Shape;
@@ -404,6 +485,7 @@ namespace Runic2D {
 				if (node["Playing"]) c.Playing = node["Playing"].as<bool>();
 				if (node["Looping"]) c.Looping = node["Looping"].as<bool>();
 				if (node["AdditiveBlend"]) c.AdditiveBlend = node["AdditiveBlend"].as<bool>();
+				if (node["SortOrder"]) c.SortOrder = node["SortOrder"].as<int>();
 				if (node["MaxParticles"]) c.MaxParticles = node["MaxParticles"].as<uint32_t>();
 				if (node["EmissionRate"]) c.EmissionRate = node["EmissionRate"].as<float>();
 				if (node["Shape"]) c.Shape = (ParticleEmitter3DComponent::EmitterShape)node["Shape"].as<int>();
@@ -430,6 +512,7 @@ namespace Runic2D {
 				out.WriteRaw(c.Playing);
 				out.WriteRaw(c.Looping);
 				out.WriteRaw(c.AdditiveBlend);
+				out.WriteRaw(c.SortOrder);
 				out.WriteRaw(c.MaxParticles);
 				out.WriteRaw(c.EmissionRate);
 				out.WriteRaw(c.Shape);
@@ -454,6 +537,7 @@ namespace Runic2D {
 				in.ReadRaw(c.Playing);
 				in.ReadRaw(c.Looping);
 				in.ReadRaw(c.AdditiveBlend);
+				in.ReadRaw(c.SortOrder);
 				in.ReadRaw(c.MaxParticles);
 				in.ReadRaw(c.EmissionRate);
 				in.ReadRaw(c.Shape);

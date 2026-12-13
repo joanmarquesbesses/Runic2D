@@ -126,4 +126,22 @@ Entities:
       MeshHandle: 9124529285058985176
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: false
+  - EntityID: 3188992221581100834
+    TagComponent:
+      Tag: FlashLight
+    TransformComponent:
+      Translation: [-4.5991606e-21, -0.077882886, -2.1791983]
+      Rotation: [0, 0, -5.905218e-20]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 12806045014201173917
+    SpotLight3DComponent:
+      Color: [1, 1, 1]
+      Intensity: 168.5
+      Range: 28.75
+      Falloff: 1.2
+      InnerConeAngle: 3.681
+      OuterConeAngle: 23.303
       CastShadows: true
+      ShadowBias: 0.0008

@@ -35,7 +35,7 @@ namespace Runic2D {
 		shader->SetFloat("u_Roughness", Roughness);
 		shader->SetFloat3("u_EmissiveColor", EmissiveColor);
 		shader->SetFloat("u_EmissiveIntensity", EmissiveIntensity);
-		shader->SetFloat("u_AlphaCutoff", AlphaCutoff);
+		shader->SetFloat("u_AlphaCutoff", (AlphaMode == MaterialAlphaMode::Mask) ? AlphaCutoff : 0.0f);
 		shader->SetInt("u_HasNormalMap", hasNormalMap ? 1 : 0);
 		shader->SetInt("u_HasEmissiveMap", hasEmissiveMap ? 1 : 0);
 		shader->SetInt("u_HasMetallicRoughnessMap", hasMetallicRoughnessMap ? 1 : 0);

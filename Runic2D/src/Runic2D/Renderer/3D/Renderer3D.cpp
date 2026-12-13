@@ -71,6 +71,8 @@ namespace Runic2D {
 			glm::vec4 CascadeBiasScales;
 			glm::vec4 ShadowParams;
 			glm::ivec4 Counts; // x = PointLightCount, y = ClusteredEnabled
+			glm::mat4 SpotLightSpaceMatrix;
+			glm::vec4 SpotShadowParams;
 		};
 		LightsUBOData LightsBuffer;
 		Ref<UniformBuffer> LightsUniformBuffer;
@@ -177,6 +179,7 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_IrradianceMap", 5);
 		s_Data.BasicShader->SetInt("u_PrefilterMap", 6);
 		s_Data.BasicShader->SetInt("u_BrdfLUT", 7);
+		s_Data.BasicShader->SetInt("u_SpotShadowMap", 8);
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
@@ -264,6 +267,8 @@ namespace Runic2D {
 		s_Data.BoneMatricesBuffer = StorageBuffer::Create(MAX_TOTAL_BONE_MATRICES * (uint32_t)sizeof(glm::mat4), 9);
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
+		s_Data.ShadowShader->Bind();
+		s_Data.ShadowShader->SetInt("u_AlbedoMap", 0);
 
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
 		s_Data.SkyboxShader->Bind();
@@ -346,6 +351,8 @@ namespace Runic2D {
 		s_Data.LightsBuffer.CascadeBiasScales = lighting.CascadeBiasScales;
 		s_Data.LightsBuffer.ShadowParams = lighting.ShadowParams;
 		s_Data.LightsBuffer.Counts = glm::ivec4(lighting.PointLightCount, lighting.ClusteredEnabled ? 1 : 0, 0, 0);
+		s_Data.LightsBuffer.SpotLightSpaceMatrix = lighting.SpotLightSpaceMatrix;
+		s_Data.LightsBuffer.SpotShadowParams = lighting.SpotShadowParams;
 		s_Data.Stats.PointLightCount = (uint32_t)lighting.PointLightCount;
 
 		s_Data.LightsUniformBuffer->SetData(&s_Data.LightsBuffer, sizeof(Renderer3DData::LightsUBOData));
@@ -387,10 +394,12 @@ namespace Runic2D {
 		s_Data.ShadowShader->SetMat4("u_Transform", transform);
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
 		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
+		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", 0.0f);
 		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
 	}
 
-	void Renderer3D::DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset)
+	void Renderer3D::DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset,
+		const Ref<Texture2D>& alphaMap, float alphaCutoff, float albedoAlpha)
 	{
 		if (!s_Data.ShadowShader || !vertexArray || !vertexArray->GetIndexBuffer())
 			return;
@@ -400,6 +409,14 @@ namespace Runic2D {
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
 		s_Data.ShadowShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
 		s_Data.ShadowShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
+		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
+		s_Data.ShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
+		if (alphaCutoff > 0.0f)
+		{
+			const Ref<Texture2D>& tex = alphaMap ? alphaMap : s_Data.WhiteTexture;
+			if (tex)
+				tex->Bind(0);
+		}
 		RenderCommand::DrawIndexed(vertexArray);
 	}
 
@@ -604,7 +621,8 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_UseInstancing", 0);
 	}
 
-	void Renderer3D::DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided)
+	void Renderer3D::DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided,
+		const Ref<Texture2D>& alphaMap, float alphaCutoff, float albedoAlpha)
 	{
 		if (!vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
 			return;
@@ -612,6 +630,14 @@ namespace Runic2D {
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 1);
 		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
+		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
+		s_Data.ShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
+		if (alphaCutoff > 0.0f)
+		{
+			const Ref<Texture2D>& tex = alphaMap ? alphaMap : s_Data.WhiteTexture;
+			if (tex)
+				tex->Bind(0);
+		}
 
 		size_t total = instances.size();
 		size_t offset = 0;

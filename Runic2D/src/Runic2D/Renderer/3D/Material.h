@@ -10,6 +10,13 @@
 
 namespace Runic2D {
 
+	enum class MaterialAlphaMode : uint8_t
+	{
+		Opaque = 0,
+		Mask = 1,
+		Blend = 2
+	};
+
 	class RUNIC_API Material : public Asset
 	{
 	public:
@@ -36,7 +43,8 @@ namespace Runic2D {
 		Ref<Texture2D> EmissiveMap = nullptr;
 
 		bool TwoSided = false;
-		float AlphaCutoff = 0.0f;
+		MaterialAlphaMode AlphaMode = MaterialAlphaMode::Opaque;
+		float AlphaCutoff = 0.5f;
 	};
 
 }

@@ -22,6 +22,13 @@ namespace Runic2D {
 		shadowSpec.Layers = SHADOW_CASCADE_COUNT;
 		m_ShadowMapFBO = FrameBuffer::Create(shadowSpec);
 
+		FrameBufferSpecification spotShadowSpec;
+		spotShadowSpec.Attachments = { FramebufferTextureFormat::DEPTH32F };
+		spotShadowSpec.Width = SPOT_SHADOW_MAP_RESOLUTION;
+		spotShadowSpec.Height = SPOT_SHADOW_MAP_RESOLUTION;
+		spotShadowSpec.Layers = 1;
+		m_SpotShadowMapFBO = FrameBuffer::Create(spotShadowSpec);
+
 		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), m_ViewportWidth, m_ViewportHeight);
 	}
 
@@ -106,6 +113,27 @@ namespace Runic2D {
 	{
 		if (m_ShadowMapFBO)
 			m_ShadowMapFBO->BindDepthTexture(slot);
+	}
+
+	void SceneRenderer::BeginSpotShadowPass()
+	{
+		m_ShadowPreviousFBO = RenderCommand::GetBoundFramebuffer();
+		m_SpotShadowMapFBO->Bind();
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::ClearDepth();
+	}
+
+	void SceneRenderer::EndSpotShadowPass()
+	{
+		m_SpotShadowMapFBO->Unbind();
+		RenderCommand::BindFramebuffer(m_ShadowPreviousFBO);
+		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
+	}
+
+	void SceneRenderer::BindSpotShadowMap(uint32_t slot) const
+	{
+		if (m_SpotShadowMapFBO)
+			m_SpotShadowMapFBO->BindDepthTexture(slot);
 	}
 
 	void SceneRenderer::UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight)

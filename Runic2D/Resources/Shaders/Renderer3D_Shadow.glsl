@@ -2,6 +2,7 @@
 #version 450 core
 
 layout(location = 0) in vec3 a_Position;
+layout(location = 2) in vec2 a_TexCoord;
 layout(location = 4) in ivec4 a_BoneIDs;
 layout(location = 5) in vec4 a_BoneWeights;
 layout(location = 6) in vec4 a_InstanceCol0;
@@ -19,6 +20,8 @@ uniform mat4 u_Transform;
 uniform int u_UseInstancing;
 uniform int u_IsSkinned;
 uniform int u_BoneOffset;
+
+out vec2 v_TexCoord;
 
 void main()
 {
@@ -45,12 +48,25 @@ void main()
 		? mat4(a_InstanceCol0, a_InstanceCol1, a_InstanceCol2, a_InstanceCol3)
 		: u_Transform;
 
+	v_TexCoord = a_TexCoord;
 	gl_Position = u_LightSpaceMatrix * model * localPos;
 }
 
 #type fragment
 #version 450 core
 
+in vec2 v_TexCoord;
+
+uniform sampler2D u_AlbedoMap;
+uniform float u_AlphaCutoff;
+uniform float u_AlbedoAlpha;
+
 void main()
 {
+	if (u_AlphaCutoff > 0.0)
+	{
+		float alpha = texture(u_AlbedoMap, v_TexCoord).a * u_AlbedoAlpha;
+		if (alpha < u_AlphaCutoff)
+			discard;
+	}
 }

@@ -185,6 +185,7 @@ namespace Runic2D {
 		CopyComponent<BoxCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<SphereCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<CapsuleCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<SpotLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -416,7 +417,9 @@ namespace Runic2D {
 		}
 
 		if (particle3DSystem) {
+			particle3DSystem->SetCameraPosition(camera.GetPosition());
 			particle3DSystem->OnRender(this);
+			particle3DSystem->ClearCameraPosition();
 		}
 
 		auto render2DSystem = GetSystem<Render2DSystem>();
@@ -627,6 +630,7 @@ namespace Runic2D {
 		CopyComponentIfExists<SphereCollider3DComponent>(dst, src);
 		CopyComponentIfExists<CapsuleCollider3DComponent>(dst, src);
 		CopyComponentIfExists<AudioSourceComponent>(dst, src);
+		CopyComponentIfExists<SpotLight3DComponent>(dst, src);
 
 		for (const auto& desc : ComponentRegistry::GetAll())
 		{

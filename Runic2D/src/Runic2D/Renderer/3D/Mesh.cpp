@@ -85,6 +85,7 @@ namespace Runic2D {
 							mat->EmissiveColor = matData.EmissiveColor;
 							mat->EmissiveIntensity = matData.EmissiveIntensity;
 							mat->TwoSided = matData.TwoSided;
+							mat->AlphaMode = matData.AlphaMode;
 							mat->AlphaCutoff = matData.AlphaCutoff;
 
 							if (matData.AlbedoTextureIndex >= 0 && matData.AlbedoTextureIndex < (int)gpuTextures.size())

@@ -283,7 +283,21 @@ namespace Runic2D {
 				ImportedMaterialData matData;
 				matData.Name = mat->name ? mat->name : "Material";
 				matData.TwoSided = (mat->double_sided != 0);
-				matData.AlphaCutoff = (mat->alpha_mode == cgltf_alpha_mode_mask) ? mat->alpha_cutoff : 0.0f;
+				if (mat->alpha_mode == cgltf_alpha_mode_mask)
+				{
+					matData.AlphaMode = MaterialAlphaMode::Mask;
+					matData.AlphaCutoff = (mat->alpha_cutoff > 0.0f) ? mat->alpha_cutoff : 0.5f;
+				}
+				else if (mat->alpha_mode == cgltf_alpha_mode_blend)
+				{
+					matData.AlphaMode = MaterialAlphaMode::Blend;
+					matData.AlphaCutoff = 0.5f;
+				}
+				else
+				{
+					matData.AlphaMode = MaterialAlphaMode::Opaque;
+					matData.AlphaCutoff = 0.5f;
+				}
 
 				if (mat->has_pbr_metallic_roughness)
 				{
@@ -701,6 +715,8 @@ namespace Runic2D {
 				ImportedMaterialData mat;
 				mat.Name = m.name.empty() ? "Material" : m.name;
 				mat.AlbedoColor = { m.diffuse[0], m.diffuse[1], m.diffuse[2], m.dissolve };
+				if (m.dissolve < 0.99f)
+					mat.AlphaMode = MaterialAlphaMode::Blend;
 				mat.Metallic = m.metallic;
 				mat.Roughness = m.roughness > 0.0f ? m.roughness : 0.5f;
 				mat.EmissiveColor = { m.emission[0], m.emission[1], m.emission[2] };

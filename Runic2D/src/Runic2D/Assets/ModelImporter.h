@@ -30,7 +30,8 @@ namespace Runic2D {
 		glm::vec3 EmissiveColor = { 0.0f, 0.0f, 0.0f };
 		float EmissiveIntensity = 1.0f;
 		bool TwoSided = false;
-		float AlphaCutoff = 0.0f;
+		MaterialAlphaMode AlphaMode = MaterialAlphaMode::Opaque;
+		float AlphaCutoff = 0.5f;
 
 		int AlbedoTextureIndex = -1;
 		int NormalTextureIndex = -1;

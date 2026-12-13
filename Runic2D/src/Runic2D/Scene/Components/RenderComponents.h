@@ -174,6 +174,21 @@ namespace Runic2D {
 		PointLight3DComponent(const PointLight3DComponent&) = default;
 	};
 
+	struct RUNIC_API SpotLight3DComponent
+	{
+		glm::vec3 Color = { 1.0f, 0.96f, 0.90f };
+		float Intensity = 20.0f;
+		float Range = 20.0f;
+		float Falloff = 1.0f;
+		float InnerConeAngle = 15.0f; // Graus
+		float OuterConeAngle = 28.0f; // Graus
+		bool CastShadows = false;
+		float ShadowBias = 0.0008f;
+
+		SpotLight3DComponent() = default;
+		SpotLight3DComponent(const SpotLight3DComponent&) = default;
+	};
+
 	struct RUNIC_API ParticleEmitter3DComponent
 	{
 		enum class EmitterShape { Point = 0, Sphere = 1, Box = 2, Cone = 3 };
@@ -181,6 +196,7 @@ namespace Runic2D {
 		bool Playing = true;
 		bool Looping = true;
 		bool AdditiveBlend = true;
+		int SortOrder = 0;
 
 		uint32_t MaxParticles = 5000;
 		float EmissionRate = 120.0f;

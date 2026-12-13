@@ -34,6 +34,8 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
+	mat4 u_SpotLightSpaceMatrix;
+	vec4 u_SpotShadowParams;
 };
 
 layout(std430, binding = 9) readonly buffer BoneMatricesSSBO
@@ -141,6 +143,8 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
+	mat4 u_SpotLightSpaceMatrix;
+	vec4 u_SpotShadowParams;
 };
 
 struct PointLightData
@@ -148,6 +152,7 @@ struct PointLightData
 	vec4 PositionRadius;
 	vec4 ColorIntensity;
 	vec4 Params;
+	vec4 DirectionInner;
 };
 
 layout(std430, binding = 4) readonly buffer PointLightsSSBO
@@ -174,6 +179,7 @@ uniform sampler2DArray u_ShadowMap;
 uniform samplerCube u_IrradianceMap;
 uniform samplerCube u_PrefilterMap;
 uniform sampler2D u_BrdfLUT;
+uniform sampler2D u_SpotShadowMap;
 
 uniform vec4 u_AlbedoColor;
 uniform float u_Metallic;
@@ -325,6 +331,30 @@ float CalculateShadow(vec3 worldPos, float viewZ, vec3 N, vec3 L)
 	return shadow;
 }
 
+float CalculateSpotShadow(vec3 worldPos, vec3 N, vec3 L)
+{
+	vec4 lightSpacePos = u_SpotLightSpaceMatrix * vec4(worldPos, 1.0);
+	if (lightSpacePos.w <= 0.0001)
+		return 0.0;
+
+	vec3 projCoords = (lightSpacePos.xyz / lightSpacePos.w) * 0.5 + 0.5;
+	if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
+		return 0.0;
+
+	float bias = max(u_SpotShadowParams.y * (1.0 - dot(N, L)), 0.00015);
+	float shadow = 0.0;
+	vec2 texelSize = 1.0 / vec2(textureSize(u_SpotShadowMap, 0));
+	for (int x = -1; x <= 1; ++x)
+	{
+		for (int y = -1; y <= 1; ++y)
+		{
+			float pcfDepth = texture(u_SpotShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+			shadow += (projCoords.z - bias) > pcfDepth ? 1.0 : 0.0;
+		}
+	}
+	return shadow / 9.0;
+}
+
 void main()
 {
 	vec4 albedoSample = texture(u_AlbedoMap, v_TexCoord) * u_AlbedoColor * v_InstanceColor;
@@ -414,14 +444,31 @@ void main()
 			float distance = length(lightVec);
 			float radius = max(light.PositionRadius.w, 0.001);
 
-			if (distance < radius)
+						if (distance < radius)
 			{
 				vec3 L = lightVec / max(distance, 0.0001);
+
+				float spotFactor = 1.0;
+				if (light.Params.y > 0.5)
+				{
+					vec3 spotDir = normalize(light.DirectionInner.xyz);
+					float theta = dot(L, -spotDir);
+					float innerCos = light.DirectionInner.w;
+					float outerCos = light.Params.z;
+					float cone = clamp((theta - outerCos) / max(innerCos - outerCos, 0.0001), 0.0, 1.0);
+					spotFactor = cone * cone * (3.0 - 2.0 * cone);
+					if (spotFactor <= 0.0001)
+						continue;
+
+					if (light.Params.w > 0.5 && u_SpotShadowParams.x > 0.5)
+						spotFactor *= (1.0 - CalculateSpotShadow(v_WorldPos, N, L));
+				}
+
 				float falloff = max(light.Params.x, 0.01);
 				float window = clamp(1.0 - pow(distance / radius, 4.0), 0.0, 1.0);
 				float attenuation = (window * window) / (1.0 + falloff * distance * distance);
 
-				vec3 radiance = light.ColorIntensity.rgb * light.ColorIntensity.w * attenuation;
+				vec3 radiance = light.ColorIntensity.rgb * light.ColorIntensity.w * attenuation * spotFactor;
 				Lo += CalculatePBR(L, radiance, N, V, albedo, metallic, roughness, F0);
 			}
 		}

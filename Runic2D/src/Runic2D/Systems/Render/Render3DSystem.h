@@ -58,6 +58,8 @@ namespace Runic2D {
 			uint32_t VertexCount;
 			AABB LocalBounds;
 			int BoneOffset = -1;
+			uint8_t DepthMode = 0;
+			float DistanceSq = 0.0f;
 		};
 
 		struct LoadingPlaceholder
@@ -73,11 +75,15 @@ namespace Runic2D {
 			bool TwoSided;
 			AABB LocalBounds;
 			int BoneOffset = -1;
+			Ref<Texture2D> AlphaMap = nullptr;
+			float AlphaCutoff = 0.0f;
+			float AlbedoAlpha = 1.0f;
 		};
 
 	private:
-		void PrepareBoneMatrices(Scene* scene);
-		int GetEntityBoneOffset(uint32_t entityID) const;
+		void CollectRenderData(Scene* scene, bool collectShadows);
+		void SubmitShadowItems(const Ref<VertexArray>& cubeVAO);
+		void ClearFrameBuffers();
 
 		glm::mat4 m_CustomViewProj = glm::mat4(1.0f);
 		glm::vec3 m_CustomCameraPos = glm::vec3(0.0f);
@@ -95,13 +101,19 @@ namespace Runic2D {
 		glm::vec4 m_CascadePlaneDistances{ 10.0f, 25.0f, 50.0f, 100.0f };
 		glm::vec4 m_CascadeBiasScales{ 1.0f, 1.0f, 1.0f, 1.0f };
 		bool m_HasActiveShadows = false;
+		bool m_FrameDataCollected = false;
+		glm::mat4 m_SpotLightMatrix{ 1.0f };
+		float m_SpotShadowBias = 0.0008f;
+		float m_SpotShadowRange = 20.0f;
+		uint32_t m_SpotShadowEntity = 0xFFFFFFFFu;
+		bool m_HasActiveSpotShadow = false;
 
 		bool m_FrustumCullingEnabled = true;
 		bool m_InstancingEnabled = true;
 
 		bool m_DepthPrepassEnabled = true;
 
-		// Buffers persistents per evitar reserves de mem�ria per frame
+		// Buffers persistents per evitar reserves de memòria per frame
 		std::vector<RenderCandidate> m_RenderCandidates;
 		std::vector<RenderCandidate> m_VisibleRenderItems;
 		std::vector<LoadingPlaceholder> m_LoadingPlaceholders;
@@ -111,7 +123,6 @@ namespace Runic2D {
 		std::vector<InstanceData> m_InstanceBatch;
 		std::vector<PointLight3DData> m_PointLights;
 		std::vector<glm::mat4> m_FrameBoneMatrices;
-		std::unordered_map<uint32_t, int> m_EntityBoneOffsets;
 		std::unordered_map<const Mesh*, int> m_MeshBindPoseOffsets;
 	};
 
