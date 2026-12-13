@@ -42,7 +42,7 @@ public:
         if (!projectLoaded)
         {
             // Fallback: per si estem compilant el motor original aïllat
-            if (Runic2D::Project::Load("Projects/Survivor/Survivor.r2dproj"))
+            if (Runic2D::Project::Load("Projects/Test3D/Test3D.r2dproj"))
             {
                 projectLoaded = true;
             }

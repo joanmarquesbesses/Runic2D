@@ -124,9 +124,9 @@ namespace Runic2D {
 				in.ReadRaw(oNear);
 				in.ReadRaw(oFar);
 
-				cc.Camera.SetProjectionType(projType);
 				cc.Camera.SetPerspective(pFov, pNear, pFar);
 				cc.Camera.SetOrthographic(oSize, oNear, oFar);
+				cc.Camera.SetProjectionType(projType);
 				e.AddOrReplaceComponent<CameraComponent>(cc);
 			},
 			true
