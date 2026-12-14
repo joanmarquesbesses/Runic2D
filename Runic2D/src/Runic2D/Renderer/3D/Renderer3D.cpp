@@ -154,13 +154,14 @@ namespace Runic2D {
 
 		s_Data.InstanceVertexBuffer = VertexBuffer::Create(Renderer3DData::MaxInstancesPerBatch * sizeof(InstanceData));
 		s_Data.InstanceVertexBuffer->SetLayout({
-			{ ShaderDataType::Float4, "a_InstanceCol0",     false, 1 },
-			{ ShaderDataType::Float4, "a_InstanceCol1",     false, 1 },
-			{ ShaderDataType::Float4, "a_InstanceCol2",     false, 1 },
-			{ ShaderDataType::Float4, "a_InstanceCol3",     false, 1 },
-			{ ShaderDataType::Float4, "a_InstanceColor",    false, 1 },
-			{ ShaderDataType::Int,    "a_InstanceEntityID", false, 1 }
-			});
+			{ ShaderDataType::Float4, "a_InstanceCol0",       false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol1",       false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol2",       false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceCol3",       false, 1 },
+			{ ShaderDataType::Float4, "a_InstanceColor",      false, 1 },
+			{ ShaderDataType::Int,    "a_InstanceEntityID",   false, 1 },
+			{ ShaderDataType::Int,    "a_InstanceBoneOffset", false, 1 }
+		});
 		s_Data.CubeVertexArray->AddVertexBuffer(s_Data.InstanceVertexBuffer);
 
 		s_Data.WhiteTexture = Texture2D::Create(TextureSpecification());
@@ -501,7 +502,6 @@ namespace Runic2D {
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		shader->SetInt("u_UseInstancing", 1);
-		shader->SetInt("u_IsSkinned", 0);
 
 		size_t total = instances.size();
 		size_t offset = 0;
@@ -597,7 +597,6 @@ namespace Runic2D {
 		s_Data.BasicShader->Bind();
 		mat->Bind(s_Data.BasicShader, s_Data.WhiteTexture, glm::vec4(1.0f));
 		s_Data.BasicShader->SetInt("u_UseInstancing", 1);
-		s_Data.BasicShader->SetInt("u_IsSkinned", 0);
 
 		uint32_t indexCount = vertexArray->GetIndexBuffer()->GetCount();
 		size_t total = instances.size();
@@ -629,7 +628,6 @@ namespace Runic2D {
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		s_Data.ShadowShader->SetInt("u_UseInstancing", 1);
-		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
 		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
 		s_Data.ShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
 		if (alphaCutoff > 0.0f)

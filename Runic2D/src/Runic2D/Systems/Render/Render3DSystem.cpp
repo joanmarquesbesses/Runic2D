@@ -298,8 +298,7 @@ namespace Runic2D {
 					while (j < endIdx
 						&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == modeI
 						&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
-						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get()
-						&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
+						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get())
 					{
 						++j;
 					}
@@ -320,7 +319,7 @@ namespace Runic2D {
 						for (size_t k = i; k < j; ++k)
 						{
 							const auto& item = m_VisibleRenderItems[k];
-							m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID));
+							m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID, item.BoneOffset));
 						}
 						Renderer3D::DrawSubmeshInstanced(m_VisibleRenderItems[i].VAO, m_InstanceBatch, m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].VertexCount);
 					}
@@ -397,8 +396,7 @@ namespace Runic2D {
 						while (j < m_VisibleRenderItems.size()
 							&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == MaterialDepthMode::Opaque
 							&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
-							&& ((m_VisibleRenderItems[j].Mat ? m_VisibleRenderItems[j].Mat->TwoSided : false) == twoSidedI)
-							&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
+							&& ((m_VisibleRenderItems[j].Mat ? m_VisibleRenderItems[j].Mat->TwoSided : false) == twoSidedI))
 						{
 							++j;
 						}
@@ -414,7 +412,7 @@ namespace Runic2D {
 							if (m_InstanceBatch.capacity() < runCount)
 								m_InstanceBatch.reserve(runCount);
 							for (size_t k = i; k < j; ++k)
-								m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleRenderItems[k].WorldTransform, glm::vec4(1.0f), -1));
+								m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleRenderItems[k].WorldTransform, glm::vec4(1.0f), -1, m_VisibleRenderItems[k].BoneOffset));
 
 							Renderer3D::DrawDepthSubmeshInstanced(m_VisibleRenderItems[i].VAO, m_InstanceBatch, twoSidedI);
 						}
@@ -511,6 +509,8 @@ namespace Runic2D {
 		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
 		const auto& defaultMat = Renderer3D::GetDefaultMaterial();
 
+		bool boneOverflowThisFrame = false;
+
 		auto view = registry.view<TransformComponent, MeshComponent>(entt::exclude<RectTransformComponent>);
 		view.each([&](auto entityID, auto& transform, auto& mesh)
 			{
@@ -564,6 +564,10 @@ namespace Runic2D {
 								animComp->BoneMatrices.begin() + boneCount
 							);
 						}
+						else
+						{
+							boneOverflowThisFrame = true;
+						}
 					}
 					else if (mesh.MeshAsset->HasSkeleton())
 					{
@@ -586,6 +590,10 @@ namespace Runic2D {
 									bindPose.begin() + boneCount
 								);
 								m_MeshBindPoseOffsets[meshPtr] = entityBoneOffset;
+							}
+							else if (boneCount > 0)
+							{
+								boneOverflowThisFrame = true;
 							}
 						}
 					}
@@ -639,6 +647,19 @@ namespace Runic2D {
 				}
 			});
 
+		if (boneOverflowThisFrame)
+		{
+			if (!m_BoneBufferOverflowWarned)
+			{
+				R2D_CORE_WARN("Render3DSystem: s'ha superat MAX_TOTAL_BONE_MATRICES ({0}). Algunes entitats animades es dibuixaran sense skinning!", MAX_TOTAL_BONE_MATRICES);
+				m_BoneBufferOverflowWarned = true;
+			}
+		}
+		else
+		{
+			m_BoneBufferOverflowWarned = false;
+		}
+
 		Renderer3D::UploadBoneMatrices(m_FrameBoneMatrices);
 		m_FrameDataCollected = true;
 	}
@@ -672,8 +693,7 @@ namespace Runic2D {
 				&& (m_VisibleShadowItems[i].AlphaCutoff <= 0.0f
 					|| (m_VisibleShadowItems[j].AlphaMap.get() == m_VisibleShadowItems[i].AlphaMap.get()
 						&& m_VisibleShadowItems[j].AlphaCutoff == m_VisibleShadowItems[i].AlphaCutoff
-						&& m_VisibleShadowItems[j].AlbedoAlpha == m_VisibleShadowItems[i].AlbedoAlpha))
-				&& m_VisibleShadowItems[i].BoneOffset < 0 && m_VisibleShadowItems[j].BoneOffset < 0)
+						&& m_VisibleShadowItems[j].AlbedoAlpha == m_VisibleShadowItems[i].AlbedoAlpha)))
 			{
 				++j;
 			}
@@ -691,7 +711,7 @@ namespace Runic2D {
 				if (m_InstanceBatch.capacity() < runCount)
 					m_InstanceBatch.reserve(runCount);
 				for (size_t k = i; k < j; ++k)
-					m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1));
+					m_InstanceBatch.push_back(InstanceData::FromMatrix(m_VisibleShadowItems[k].WorldTransform, glm::vec4(1.0f), -1, m_VisibleShadowItems[k].BoneOffset));
 
 				Renderer3D::DrawShadowSubmeshInstanced(m_VisibleShadowItems[i].VAO, m_InstanceBatch, m_VisibleShadowItems[i].TwoSided,
 					m_VisibleShadowItems[i].AlphaMap, m_VisibleShadowItems[i].AlphaCutoff, m_VisibleShadowItems[i].AlbedoAlpha);

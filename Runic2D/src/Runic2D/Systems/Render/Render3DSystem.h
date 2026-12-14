@@ -112,6 +112,7 @@ namespace Runic2D {
 		bool m_InstancingEnabled = true;
 
 		bool m_DepthPrepassEnabled = true;
+		bool m_BoneBufferOverflowWarned = false;
 
 		// Buffers persistents per evitar reserves de memòria per frame
 		std::vector<RenderCandidate> m_RenderCandidates;

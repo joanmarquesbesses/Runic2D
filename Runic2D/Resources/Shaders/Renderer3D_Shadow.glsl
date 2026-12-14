@@ -9,6 +9,7 @@ layout(location = 6) in vec4 a_InstanceCol0;
 layout(location = 7) in vec4 a_InstanceCol1;
 layout(location = 8) in vec4 a_InstanceCol2;
 layout(location = 9) in vec4 a_InstanceCol3;
+layout(location = 12) in int a_InstanceBoneOffset;
 
 layout(std430, binding = 9) readonly buffer BoneMatricesSSBO
 {
@@ -26,7 +27,10 @@ out vec2 v_TexCoord;
 void main()
 {
 	vec4 localPos = vec4(a_Position, 1.0);
-	if (u_IsSkinned == 1)
+	int boneOffset = (u_UseInstancing == 1) ? a_InstanceBoneOffset : u_BoneOffset;
+	bool isSkinned = (u_UseInstancing == 1) ? (boneOffset >= 0) : (u_IsSkinned == 1);
+
+	if (isSkinned)
 	{
 		mat4 skinMatrix = mat4(0.0);
 		float totalWeight = 0.0;
@@ -36,7 +40,7 @@ void main()
 			float weight = a_BoneWeights[i];
 			if (boneID >= 0 && weight > 0.0)
 			{
-				skinMatrix += u_BoneMatrices[u_BoneOffset + boneID] * weight;
+				skinMatrix += u_BoneMatrices[boneOffset + boneID] * weight;
 				totalWeight += weight;
 			}
 		}

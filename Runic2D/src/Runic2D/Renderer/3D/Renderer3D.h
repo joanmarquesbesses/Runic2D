@@ -58,10 +58,11 @@ namespace Runic2D {
 		glm::vec4 Col3{ 0.0f, 0.0f, 0.0f, 1.0f };
 		glm::vec4 Color{ 1.0f };
 		int EntityID = -1;
+		int BoneOffset = -1;
 
-		static InstanceData FromMatrix(const glm::mat4& m, const glm::vec4& color, int entityID)
+		static InstanceData FromMatrix(const glm::mat4& m, const glm::vec4& color, int entityID, int boneOffset = -1)
 		{
-			return { m[0], m[1], m[2], m[3], color, entityID };
+			return { m[0], m[1], m[2], m[3], color, entityID, boneOffset };
 		}
 	};
 
