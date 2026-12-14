@@ -4,6 +4,7 @@
 !vendor/bin/
 bin-int/
 .antigravity/
+**/Cache/
 
 # Runic2D files
 *.log

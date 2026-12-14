@@ -251,6 +251,83 @@ namespace Runic2D {
 		);
 		Renderer3D::AddCulledCount(culledCount);
 
+		size_t translucentStart = 0;
+
+		auto drawItemRange = [&](size_t beginIdx, size_t endIdx)
+			{
+				int lastModeInt = -1;
+				auto applyDepthStateForMode = [&](MaterialDepthMode mode)
+					{
+						if ((int)mode == lastModeInt)
+							return;
+						lastModeInt = (int)mode;
+
+						switch (mode)
+						{
+						case MaterialDepthMode::Opaque:
+							RenderCommand::SetDepthMask(!m_DepthPrepassEnabled);
+							RenderCommand::SetDepthFunc(m_DepthPrepassEnabled ? DepthFunc::LessEqual : DepthFunc::Less);
+							break;
+						case MaterialDepthMode::AlphaMasked:
+							RenderCommand::SetDepthMask(true);
+							RenderCommand::SetDepthFunc(DepthFunc::Less);
+							break;
+						case MaterialDepthMode::Translucent:
+							RenderCommand::SetDepthMask(false);
+							RenderCommand::SetDepthFunc(DepthFunc::LessEqual);
+							break;
+						}
+					};
+
+				if (!m_InstancingEnabled)
+				{
+					for (size_t idx = beginIdx; idx < endIdx; ++idx)
+					{
+						const auto& item = m_VisibleRenderItems[idx];
+						applyDepthStateForMode(GetMaterialDepthMode(item.Mat, item.Color));
+						Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
+					}
+					return;
+				}
+
+				size_t i = beginIdx;
+				while (i < endIdx)
+				{
+					MaterialDepthMode modeI = GetMaterialDepthMode(m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].Color);
+					size_t j = i + 1;
+					while (j < endIdx
+						&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == modeI
+						&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
+						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get()
+						&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
+					{
+						++j;
+					}
+
+					applyDepthStateForMode(modeI);
+
+					size_t runCount = j - i;
+					if (runCount == 1)
+					{
+						const auto& item = m_VisibleRenderItems[i];
+						Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
+					}
+					else
+					{
+						m_InstanceBatch.clear();
+						if (m_InstanceBatch.capacity() < runCount)
+							m_InstanceBatch.reserve(runCount);
+						for (size_t k = i; k < j; ++k)
+						{
+							const auto& item = m_VisibleRenderItems[k];
+							m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID));
+						}
+						Renderer3D::DrawSubmeshInstanced(m_VisibleRenderItems[i].VAO, m_InstanceBatch, m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].VertexCount);
+					}
+					i = j;
+				}
+			};
+
 		if (!m_VisibleRenderItems.empty())
 		{
 			for (auto& item : m_VisibleRenderItems)
@@ -350,83 +427,23 @@ namespace Runic2D {
 				RenderCommand::EnableEntityIDWriting(true);
 			}
 
-			// 2. Passada PBR de Color
-			int lastModeInt = -1;
-			auto applyDepthStateForMode = [&](MaterialDepthMode mode)
-				{
-					if ((int)mode == lastModeInt)
-						return;
-					lastModeInt = (int)mode;
-
-					switch (mode)
-					{
-					case MaterialDepthMode::Opaque:
-						RenderCommand::SetDepthMask(!m_DepthPrepassEnabled);
-						RenderCommand::SetDepthFunc(m_DepthPrepassEnabled ? DepthFunc::LessEqual : DepthFunc::Less);
-						break;
-					case MaterialDepthMode::AlphaMasked:
-						RenderCommand::SetDepthMask(true);
-						RenderCommand::SetDepthFunc(DepthFunc::Less);
-						break;
-					case MaterialDepthMode::Translucent:
-						RenderCommand::SetDepthMask(false);
-						RenderCommand::SetDepthFunc(DepthFunc::LessEqual);
-						break;
-					}
-				};
-
-			if (!m_InstancingEnabled)
+			// 2a. Passada PBR de Color (Opaque i AlphaMasked)
+			translucentStart = 0;
+			while (translucentStart < m_VisibleRenderItems.size()
+				&& m_VisibleRenderItems[translucentStart].DepthMode != (uint8_t)MaterialDepthMode::Translucent)
 			{
-				for (const auto& item : m_VisibleRenderItems)
-				{
-					applyDepthStateForMode(GetMaterialDepthMode(item.Mat, item.Color));
-					Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
-				}
-			}
-			else
-			{
-				size_t i = 0;
-				while (i < m_VisibleRenderItems.size())
-				{
-					MaterialDepthMode modeI = GetMaterialDepthMode(m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].Color);
-					size_t j = i + 1;
-					while (j < m_VisibleRenderItems.size()
-						&& GetMaterialDepthMode(m_VisibleRenderItems[j].Mat, m_VisibleRenderItems[j].Color) == modeI
-						&& m_VisibleRenderItems[j].VAO.get() == m_VisibleRenderItems[i].VAO.get()
-						&& m_VisibleRenderItems[j].Mat.get() == m_VisibleRenderItems[i].Mat.get()
-						&& m_VisibleRenderItems[i].BoneOffset < 0 && m_VisibleRenderItems[j].BoneOffset < 0)
-					{
-						++j;
-					}
-
-					applyDepthStateForMode(modeI);
-
-					size_t runCount = j - i;
-					if (runCount == 1)
-					{
-						const auto& item = m_VisibleRenderItems[i];
-						Renderer3D::DrawSubmesh(item.VAO, item.WorldTransform, item.Mat, item.Color, item.EntityID, item.VertexCount, item.BoneOffset);
-					}
-					else
-					{
-						m_InstanceBatch.clear();
-						if (m_InstanceBatch.capacity() < runCount)
-							m_InstanceBatch.reserve(runCount);
-						for (size_t k = i; k < j; ++k)
-						{
-							const auto& item = m_VisibleRenderItems[k];
-							m_InstanceBatch.push_back(InstanceData::FromMatrix(item.WorldTransform, item.Color, item.EntityID));
-						}
-						Renderer3D::DrawSubmeshInstanced(m_VisibleRenderItems[i].VAO, m_InstanceBatch, m_VisibleRenderItems[i].Mat, m_VisibleRenderItems[i].VertexCount);
-					}
-					i = j;
-				}
+				++translucentStart;
 			}
 
-			RenderCommand::SetDepthMask(true);
-			RenderCommand::SetDepthFunc(DepthFunc::Less);
+			if (translucentStart > 0)
+			{
+				drawItemRange(0, translucentStart);
+				RenderCommand::SetDepthMask(true);
+				RenderCommand::SetDepthFunc(DepthFunc::Less);
+			}
 		}
 
+		// 2b. Skybox abans dels objectes Translucent perquè no els sobrescrigui
 		if (std::abs(projMatrix[3][3]) < 0.0001f)
 		{
 			if (auto sceneRenderer = scene->GetSceneRenderer())
@@ -438,6 +455,14 @@ namespace Runic2D {
 					Renderer3D::DrawSkybox(skyboxViewProj, env);
 				}
 			}
+		}
+
+		// 2c. Passada PBR de Color (Translucent, back-to-front damunt del Skybox)
+		if (translucentStart < m_VisibleRenderItems.size())
+		{
+			drawItemRange(translucentStart, m_VisibleRenderItems.size());
+			RenderCommand::SetDepthMask(true);
+			RenderCommand::SetDepthFunc(DepthFunc::Less);
 		}
 
 		if (!m_LoadingPlaceholders.empty())

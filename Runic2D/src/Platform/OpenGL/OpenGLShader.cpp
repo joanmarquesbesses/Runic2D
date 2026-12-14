@@ -1,12 +1,181 @@
 ﻿#include "R2Dpch.h"
 #include "OpenGLShader.h"
+#include "Runic2D/Project/Project.h"
 
 #include <glad/glad.h>
-
 #include <glm/gtc/type_ptr.hpp>
+
+#include <algorithm>
+#include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <sstream>
 
 namespace Runic2D
 {
+	namespace
+	{
+		constexpr uint32_t SHADER_CACHE_MAGIC = 0x43533252; // "R2SC"
+		constexpr uint32_t SHADER_CACHE_VERSION = 1;
+		constexpr uint32_t MAX_CACHED_BINARY_BYTES = 64u * 1024u * 1024u;
+
+		struct ShaderBinaryCacheHeader
+		{
+			uint32_t Magic = SHADER_CACHE_MAGIC;
+			uint32_t Version = SHADER_CACHE_VERSION;
+			uint64_t SourceAndDriverHash = 0;
+			GLenum BinaryFormat = 0;
+			uint32_t BinarySize = 0;
+		};
+
+		void HashBytes(uint64_t& hash, const void* data, size_t size)
+		{
+			const auto* bytes = static_cast<const uint8_t*>(data);
+			for (size_t i = 0; i < size; ++i)
+			{
+				hash ^= bytes[i];
+				hash *= 1099511628211ULL;
+			}
+		}
+
+		void HashString(uint64_t& hash, const std::string& str)
+		{
+			uint64_t len = static_cast<uint64_t>(str.size());
+			HashBytes(hash, &len, sizeof(len));
+			if (len > 0)
+				HashBytes(hash, str.data(), str.size());
+		}
+
+		void HashGLString(uint64_t& hash, GLenum name)
+		{
+			const GLubyte* raw = glGetString(name);
+			std::string value = raw ? reinterpret_cast<const char*>(raw) : "";
+			HashString(hash, value);
+		}
+
+		std::string SanitizeCacheName(const std::string& name)
+		{
+			std::string clean;
+			clean.reserve(name.size());
+			for (unsigned char c : name)
+			{
+				if (std::isalnum(c) || c == '_' || c == '-')
+					clean.push_back(static_cast<char>(c));
+				else
+					clean.push_back('_');
+			}
+			return clean.empty() ? "Shader" : clean;
+		}
+
+		uint64_t ComputeShaderHash(const std::unordered_map<GLenum, std::string>& shaderSources)
+		{
+			// Ordenem per etapa perquè unordered_map no garanteix ordre entre execucions
+			std::vector<std::pair<GLenum, const std::string*>> sortedStages;
+			sortedStages.reserve(shaderSources.size());
+			for (const auto& [stage, src] : shaderSources)
+				sortedStages.emplace_back(stage, &src);
+
+			std::sort(sortedStages.begin(), sortedStages.end(),
+				[](const auto& a, const auto& b) { return a.first < b.first; });
+
+			uint64_t hash = 14695981039346656037ULL;
+			for (const auto& [stage, src] : sortedStages)
+			{
+				uint32_t stageVal = static_cast<uint32_t>(stage);
+				HashBytes(hash, &stageVal, sizeof(stageVal));
+				HashString(hash, *src);
+			}
+
+			HashGLString(hash, GL_VENDOR);
+			HashGLString(hash, GL_RENDERER);
+			HashGLString(hash, GL_VERSION);
+			return hash;
+		}
+
+		std::filesystem::path GetShaderCachePath(const std::string& shaderName, uint64_t hash)
+		{
+			std::ostringstream ss;
+			ss << SanitizeCacheName(shaderName) << "_"
+				<< std::hex << std::setw(16) << std::setfill('0') << hash << ".bin";
+
+			return Project::GetEngineResourcesDirectory().parent_path() / "Cache" / "Shaders" / ss.str();
+		}
+
+		bool HasProgramBinarySupport()
+		{
+			GLint numFormats = 0;
+			glGetIntegerv(GL_NUM_PROGRAM_BINARY_FORMATS, &numFormats);
+			return numFormats > 0;
+		}
+
+		GLuint TryLoadCachedProgram(const std::filesystem::path& cachePath, uint64_t expectedHash)
+		{
+			std::ifstream in(cachePath, std::ios::binary);
+			if (!in)
+				return 0;
+
+			ShaderBinaryCacheHeader header;
+			in.read(reinterpret_cast<char*>(&header), sizeof(header));
+			if (!in || header.Magic != SHADER_CACHE_MAGIC || header.Version != SHADER_CACHE_VERSION ||
+				header.SourceAndDriverHash != expectedHash ||
+				header.BinarySize == 0 || header.BinarySize > MAX_CACHED_BINARY_BYTES)
+			{
+				return 0;
+			}
+
+			std::vector<uint8_t> binaryData(header.BinarySize);
+			in.read(reinterpret_cast<char*>(binaryData.data()), static_cast<std::streamsize>(header.BinarySize));
+			if (!in)
+				return 0;
+
+			GLuint program = glCreateProgram();
+			glProgramBinary(program, header.BinaryFormat, binaryData.data(), static_cast<GLsizei>(header.BinarySize));
+
+			GLint isLinked = 0;
+			glGetProgramiv(program, GL_LINK_STATUS, &isLinked);
+			if (isLinked == GL_FALSE)
+			{
+				glDeleteProgram(program);
+				return 0;
+			}
+
+			return program;
+		}
+
+		void SaveCachedProgram(const std::filesystem::path& cachePath, uint64_t hash, GLuint program)
+		{
+			GLint binaryLength = 0;
+			glGetProgramiv(program, GL_PROGRAM_BINARY_LENGTH, &binaryLength);
+			if (binaryLength <= 0 || static_cast<uint32_t>(binaryLength) > MAX_CACHED_BINARY_BYTES)
+				return;
+
+			std::vector<uint8_t> binaryData(static_cast<size_t>(binaryLength));
+			GLenum binaryFormat = 0;
+			GLsizei actualLength = 0;
+			glGetProgramBinary(program, binaryLength, &actualLength, &binaryFormat, binaryData.data());
+			if (actualLength <= 0)
+				return;
+
+			std::error_code ec;
+			std::filesystem::create_directories(cachePath.parent_path(), ec);
+			if (ec)
+				return;
+
+			std::ofstream out(cachePath, std::ios::binary | std::ios::trunc);
+			if (!out)
+				return;
+
+			ShaderBinaryCacheHeader header;
+			header.SourceAndDriverHash = hash;
+			header.BinaryFormat = binaryFormat;
+			header.BinarySize = static_cast<uint32_t>(actualLength);
+
+			out.write(reinterpret_cast<const char*>(&header), sizeof(header));
+			out.write(reinterpret_cast<const char*>(binaryData.data()), static_cast<std::streamsize>(actualLength));
+		}
+	}
+
 	static GLenum ShaderTypeFromString(const std::string& type)
 	{
 		if (type == "vertex")
@@ -24,29 +193,32 @@ namespace Runic2D
 	{
 		R2D_PROFILE_FUNCTION();
 
+		m_Name = filepath.substr(filepath.find_last_of("/\\") + 1);
+		size_t dotPos = m_Name.find_last_of('.');
+		if (dotPos != std::string::npos)
+			m_Name = m_Name.substr(0, dotPos);
+
 		std::string shaderSource = ReadFile(filepath);
 		auto shaderSources = PreProcess(shaderSource);
 		Compile(shaderSources);
-
-		m_Name = filepath.substr(filepath.find_last_of("/\\") + 1);
-		m_Name = m_Name.substr(0, m_Name.find_last_of('.')); // Remove file extension
 	}
 
-	OpenGLShader::OpenGLShader(const std::string& name, const std::string& vertexSrc, const std::string& fragmntSrc) 
+	OpenGLShader::OpenGLShader(const std::string& name, const std::string& vertexSrc, const std::string& fragmntSrc)
 	{
 		R2D_PROFILE_FUNCTION();
 
+		m_Name = name;
 		std::unordered_map<GLenum, std::string> shaderSources;
 		shaderSources[GL_VERTEX_SHADER] = vertexSrc;
 		shaderSources[GL_FRAGMENT_SHADER] = fragmntSrc;
 		Compile(shaderSources);
-		m_Name = name;
 	}
 
 	OpenGLShader::~OpenGLShader() {
 		R2D_PROFILE_FUNCTION();
 
-		glDeleteProgram(m_RendererID);
+		if (m_RendererID != 0)
+			glDeleteProgram(m_RendererID);
 	}
 
 	std::string OpenGLShader::ReadFile(const std::string& filepath)
@@ -99,6 +271,22 @@ namespace Runic2D
 	{
 		R2D_PROFILE_FUNCTION();
 
+		const bool cacheSupported = HasProgramBinarySupport();
+		uint64_t cacheHash = 0;
+		std::filesystem::path cachePath;
+
+		if (cacheSupported)
+		{
+			cacheHash = ComputeShaderHash(shaderSources);
+			cachePath = GetShaderCachePath(m_Name, cacheHash);
+			if (GLuint cachedProgram = TryLoadCachedProgram(cachePath, cacheHash))
+			{
+				m_RendererID = cachedProgram;
+				R2D_CORE_TRACE("Shader '{0}' carregat de caché binària.", m_Name);
+				return;
+			}
+		}
+
 		GLuint program = glCreateProgram();
 		R2D_CORE_ASSERT(shaderSources.size() <= 3, "Only support up to 3 shaders for now!");
 		std::array<GLuint, 3> glShaderIDs{};
@@ -142,6 +330,9 @@ namespace Runic2D
 			glShaderIDs[glShaderIDIndex++] = shader;
 		}
 
+		if (cacheSupported)
+			glProgramParameteri(program, GL_PROGRAM_BINARY_RETRIEVABLE_HINT, GL_TRUE);
+
 		glLinkProgram(program);
 
 		GLint isLinked = 0;
@@ -172,6 +363,12 @@ namespace Runic2D
 		}
 
 		m_RendererID = program;
+
+		if (cacheSupported)
+		{
+			SaveCachedProgram(cachePath, cacheHash, m_RendererID);
+			R2D_CORE_TRACE("Shader '{0}' compilat i desat a caché binària.", m_Name);
+		}
 	}
 
 	void OpenGLShader::Bind() const {
