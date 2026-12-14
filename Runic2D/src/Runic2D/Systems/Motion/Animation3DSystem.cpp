@@ -261,6 +261,7 @@ namespace Runic2D {
 		anim.NodeGlobalTransforms.resize(nodeCount);
 		if (nodeCount > 0)
 			std::copy_n(t_GlobalTransforms.data(), nodeCount, anim.NodeGlobalTransforms.data());
+		anim.DynamicBounds = ComputeSkinnedBounds(skeleton, t_GlobalTransforms);
 	}
 
 	void Animation3DSystem::OnUpdate(Timestep ts, Scene* scene)

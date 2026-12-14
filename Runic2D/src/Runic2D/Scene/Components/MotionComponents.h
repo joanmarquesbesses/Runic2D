@@ -2,6 +2,7 @@
 
 #include "Runic2D/Math/Easing.h"
 #include "Runic2D/Renderer/2D/Animation2D.h"
+#include "Runic2D/Renderer/3D/Animation3D.h"
 
 namespace Runic2D {
 
@@ -127,6 +128,7 @@ namespace Runic2D {
 		// Matrius finals d'ossos i transformacions globals de nodes calculades cada frame per Animation3DSystem
 		std::vector<glm::mat4> BoneMatrices;
 		std::vector<glm::mat4> NodeGlobalTransforms;
+		AABB DynamicBounds;
 
 		Animator3DComponent() = default;
 		Animator3DComponent(const Animator3DComponent&) = default;

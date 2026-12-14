@@ -7,6 +7,7 @@
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Scene/Components/UIComponents.h"
+#include "Runic2D/Scene/Components/MotionComponents.h"
 
 #include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
@@ -38,18 +39,25 @@ namespace Runic2D {
 
 	void DebugSystem::OnRender(Scene* scene)
 	{
-        if (m_ShowColliders)
-        {
-			if (m_UseCustomCamera) {
-				Renderer2D::BeginScene(m_CustomViewProj);
-			}
-			else {
-				Entity cam = scene->GetPrimaryCameraEntity();
-				if (cam) {
-					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					Renderer2D::BeginScene(camera, cam.GetWorldTransform());
+		auto beginDebugScene = [&]() -> bool
+			{
+				if (m_UseCustomCamera)
+				{
+					Renderer2D::BeginScene(m_CustomViewProj);
+					return true;
 				}
-			}
+
+				Entity cam = scene->GetPrimaryCameraEntity();
+				if (!cam)
+					return false;
+
+				auto& camera = cam.GetComponent<CameraComponent>().Camera;
+				Renderer2D::BeginScene(camera, cam.GetWorldTransform());
+				return true;
+			};
+
+		if (m_ShowColliders && beginDebugScene())
+		{
 
 			auto& registry = scene->GetEntityRegistry();
 
@@ -287,20 +295,8 @@ namespace Runic2D {
 			Renderer2D::SetRecordStats(true);
         }
 
-		if (m_ShowCustomShadowCaster)
+		if (m_ShowCustomShadowCaster && beginDebugScene())
 		{
-			if (m_UseCustomCamera) {
-				Renderer2D::BeginScene(m_CustomViewProj);
-			}
-			else {
-				Entity cam = scene->GetPrimaryCameraEntity();
-				if (cam) {
-					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					auto& tc = cam.GetComponent<TransformComponent>();
-					Renderer2D::BeginScene(camera, tc.GetTransform());
-				}
-			}
-
 			auto& registry = scene->GetEntityRegistry();
 
 			auto viewShadow = registry.view<TransformComponent, ShadowCaster2DComponent>();
@@ -321,20 +317,8 @@ namespace Runic2D {
 			Renderer2D::EndScene();
 		}
 
-		if (s_ShowFlockingGrid)
+		if (s_ShowFlockingGrid && beginDebugScene())
 		{
-			if (m_UseCustomCamera) {
-				Renderer2D::BeginScene(m_CustomViewProj);
-			}
-			else {
-				Entity cam = scene->GetPrimaryCameraEntity();
-				if (cam) {
-					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					auto& tc = cam.GetComponent<TransformComponent>();
-					Renderer2D::BeginScene(camera, tc.GetTransform());
-				}
-			}
-
 			auto flockingSystem = scene->GetSystem<FlockingSystem>();
 			if (flockingSystem)
 			{
@@ -359,20 +343,8 @@ namespace Runic2D {
 			Renderer2D::EndScene();
 		}
 
-		if (m_ShowNavGrid)
+		if (m_ShowNavGrid && beginDebugScene())
 		{
-			if (m_UseCustomCamera) {
-				Renderer2D::BeginScene(m_CustomViewProj);
-			}
-			else {
-				Entity cam = scene->GetPrimaryCameraEntity();
-				if (cam) {
-					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					auto& tc = cam.GetComponent<TransformComponent>();
-					Renderer2D::BeginScene(camera, tc.GetTransform());
-				}
-			}
-
 			Ref<NavGrid> navGrid = nullptr;
 			if (auto pfSystem = scene->GetSystem<PathfindingSystem>()) {
 				navGrid = pfSystem->GetNavGrid();
@@ -404,20 +376,8 @@ namespace Runic2D {
 			Renderer2D::EndScene();
 		}
 
-		if (m_Show3DBounds)
+		if (m_Show3DBounds && beginDebugScene())
 		{
-			if (m_UseCustomCamera) {
-				Renderer2D::BeginScene(m_CustomViewProj);
-			}
-			else {
-				Entity cam = scene->GetPrimaryCameraEntity();
-				if (cam) {
-					auto& camera = cam.GetComponent<CameraComponent>().Camera;
-					auto& tc = cam.GetComponent<TransformComponent>();
-					Renderer2D::BeginScene(camera, tc.GetTransform());
-				}
-			}
-
 			auto drawWireAABB = [](const glm::mat4& modelMatrix, const AABB& localBounds, const glm::vec4& color)
 				{
 					if (!localBounds.IsValid()) return;
@@ -468,8 +428,31 @@ namespace Runic2D {
 					}
 					else if (mesh.Type == MeshComponent::PrimitiveType::Model && mesh.MeshAsset && mesh.MeshAsset->IsLoaded())
 					{
+						const auto* animComp = registry.try_get<Animator3DComponent>(entityID);
+						bool hasAnimPose = (animComp && !animComp->BoneMatrices.empty());
+						bool drewSkinnedBounds = false;
+
 						for (const auto& sub : mesh.MeshAsset->GetSubmeshes())
-							drawWireAABB(worldTx * sub.LocalTransform, sub.BoundingBox, boundsColor);
+						{
+							if (sub.IsSkinned)
+							{
+								if (!drewSkinnedBounds)
+								{
+									const AABB& skinnedBounds = (hasAnimPose && animComp->DynamicBounds.IsValid())
+										? animComp->DynamicBounds
+										: mesh.MeshAsset->GetSkeleton().BindPoseBounds;
+									drawWireAABB(worldTx, skinnedBounds, boundsColor);
+									drewSkinnedBounds = true;
+								}
+							}
+							else
+							{
+								glm::mat4 subLocalTx = sub.LocalTransform;
+								if (animComp && sub.NodeIndex >= 0 && sub.NodeIndex < (int)animComp->NodeGlobalTransforms.size())
+									subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
+								drawWireAABB(worldTx * subLocalTx, sub.BoundingBox, boundsColor);
+							}
+						}
 					}
 				});
 

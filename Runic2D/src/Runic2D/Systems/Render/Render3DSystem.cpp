@@ -602,7 +602,14 @@ namespace Runic2D {
 							subLocalTx = animComp->NodeGlobalTransforms[sub.NodeIndex];
 
 						glm::mat4 finalTransform = worldTransform * subLocalTx;
-						AABB bounds = (subBoneOffset >= 0) ? AABB() : sub.BoundingBox;
+						AABB bounds = sub.BoundingBox;
+						if (subBoneOffset >= 0)
+						{
+							if (animComp && !animComp->BoneMatrices.empty() && animComp->DynamicBounds.IsValid())
+								bounds = animComp->DynamicBounds;
+							else
+								bounds = mesh.MeshAsset->GetSkeleton().BindPoseBounds;
+						}
 
 						uint8_t depthMode = (uint8_t)GetMaterialDepthMode(mat, mesh.Color);
 						m_RenderCandidates.push_back({ sub.VAO, mat, finalTransform, mesh.Color, id, sub.VertexCount, bounds, subBoneOffset, depthMode, 0.0f });

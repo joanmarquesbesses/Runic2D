@@ -543,6 +543,34 @@ namespace Runic2D {
 					else
 						result.Skeleton.BindPoseMatrices[b] = glm::mat4(1.0f);
 				}
+
+				// Precalculem les AABB locals de cada os (en espai de l'os) i l'AABB de la Bind Pose
+				for (const auto& sub : result.Submeshes)
+				{
+					if (!sub.IsSkinned)
+						continue;
+
+					for (const auto& vert : sub.Vertices)
+					{
+						float totalWeight = 0.0f;
+						for (int k = 0; k < 4; ++k)
+						{
+							int b = vert.BoneIDs[k];
+							float w = vert.BoneWeights[k];
+							if (b >= 0 && b < (int)boneCount && w > 0.0f)
+							{
+								glm::vec3 boneLocalPos = glm::vec3(result.Skeleton.Bones[b].InverseBindMatrix * glm::vec4(vert.Position, 1.0f));
+								result.Skeleton.Bones[b].LocalBounds.Expand(boneLocalPos);
+								totalWeight += w;
+							}
+						}
+
+						if (totalWeight <= 0.0001f)
+							result.Skeleton.UnweightedSkinnedBounds.Expand(vert.Position);
+					}
+				}
+
+				result.Skeleton.BindPoseBounds = ComputeSkinnedBounds(result.Skeleton, globalBindTransforms);
 			}
 
 			// Clips d'animació

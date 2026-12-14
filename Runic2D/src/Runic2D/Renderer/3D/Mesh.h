@@ -25,23 +25,6 @@ namespace Runic2D {
 		glm::vec4 BoneWeights{ 0.0f };
 	};
 
-	struct AABB
-	{
-		glm::vec3 Min{ FLT_MAX };
-		glm::vec3 Max{ -FLT_MAX };
-
-		void Expand(const glm::vec3& p)
-		{
-			Min = glm::min(Min, p);
-			Max = glm::max(Max, p);
-		}
-
-		bool IsValid() const
-		{
-			return Min.x <= Max.x && Min.y <= Max.y && Min.z <= Max.z;
-		}
-	};
-
 	struct Submesh
 	{
 		std::string Name;
