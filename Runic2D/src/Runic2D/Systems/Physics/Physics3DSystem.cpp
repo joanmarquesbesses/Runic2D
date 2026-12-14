@@ -6,6 +6,8 @@
 #include "Runic2D/Scene/Components/CoreComponents.h"
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
 #include "Runic2D/Scene/Components/ScriptingComponents.h"
+#include "Runic2D/Scene/Components/RenderComponents.h"
+#include "Runic2D/Assets/ResourceManager.h"
 
 #include "Runic2D/Core/App/Application.h"
 #include "Runic2D/Core/Threading/JobSystem.h"
@@ -34,6 +36,8 @@
 #include <Jolt/Physics/Collision/Shape/CapsuleShape.h>
 #include <Jolt/Physics/Collision/Shape/RotatedTranslatedShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
+#include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/SimShapeFilter.h>
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -285,8 +289,82 @@ namespace Runic2D {
 			bool IsTrigger = false;
 		};
 
-		static BuiltColliderInfo BuildEntityShape(Entity entity, const glm::vec3& worldScale)
+		static Ref<Mesh> ResolveColliderMesh(Entity entity, MeshCollider3DComponent& mc)
 		{
+			if (mc.MeshHandle != 0)
+			{
+				if (!mc.MeshAsset)
+					mc.MeshAsset = ResourceManager::Get<Mesh>(mc.MeshHandle);
+				return mc.MeshAsset;
+			}
+
+			if (entity.HasComponent<MeshComponent>())
+			{
+				auto& meshComp = entity.GetComponent<MeshComponent>();
+				if (!meshComp.MeshAsset && meshComp.MeshHandle != 0)
+					meshComp.MeshAsset = ResourceManager::Get<Mesh>(meshComp.MeshHandle);
+				return meshComp.MeshAsset;
+			}
+
+			return nullptr;
+		}
+
+		static JPH::ShapeRefC CreateConvexHullFromMesh(
+			const Mesh& meshAsset,
+			int submeshIndex,
+			const glm::vec3& absScale,
+			std::string* outError = nullptr)
+		{
+			const auto& submeshes = meshAsset.GetSubmeshes();
+			glm::mat4 scaleMat = glm::scale(glm::mat4(1.0f), absScale);
+
+			JPH::Array<JPH::Vec3> points;
+			for (size_t s = 0; s < submeshes.size(); ++s)
+			{
+				if (submeshIndex >= 0 && (int)s != submeshIndex) continue;
+				const auto& sub = submeshes[s];
+				if (sub.IsSkinned || sub.CollisionPositions.empty()) continue;
+
+				glm::mat4 tx = scaleMat * sub.LocalTransform;
+				points.reserve(points.size() + sub.CollisionPositions.size());
+				for (const glm::vec3& pos : sub.CollisionPositions)
+				{
+					glm::vec3 p = glm::vec3(tx * glm::vec4(pos, 1.0f));
+					points.push_back(JPH::Vec3(p.x, p.y, p.z));
+				}
+			}
+
+			if (points.empty())
+				return nullptr;
+
+			JPH::ConvexHullShapeSettings settings(points, JPH::cDefaultConvexRadius);
+			JPH::Shape::ShapeResult res = settings.Create();
+
+			if (!res.IsValid() && points.size() > (size_t)JPH::ConvexHullShape::cMaxPointsInHull)
+			{
+				JPH::Array<JPH::Vec3> sampled;
+				sampled.reserve(JPH::ConvexHullShape::cMaxPointsInHull);
+				size_t step = std::max<size_t>(1, points.size() / JPH::ConvexHullShape::cMaxPointsInHull);
+				for (size_t i = 0; i < points.size() && sampled.size() < (size_t)JPH::ConvexHullShape::cMaxPointsInHull; i += step)
+					sampled.push_back(points[i]);
+
+				JPH::ConvexHullShapeSettings fallbackSettings(sampled, JPH::cDefaultConvexRadius);
+				res = fallbackSettings.Create();
+			}
+
+			if (!res.IsValid())
+			{
+				if (outError)
+					*outError = res.GetError().c_str();
+				return nullptr;
+			}
+
+			return res.Get();
+		}
+
+		static BuiltColliderInfo BuildEntityShape(Entity entity, const glm::vec3& worldScale, bool allowConcaveMesh, bool& outPendingAsyncMesh)
+		{
+			outPendingAsyncMesh = false;
 			BuiltColliderInfo info;
 			glm::vec3 absScale = glm::max(glm::abs(worldScale), glm::vec3(0.001f));
 
@@ -370,6 +448,93 @@ namespace Runic2D {
 				else
 				{
 					R2D_CORE_WARN("Physics3DSystem: CapsuleCollider3D invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, res.GetError().c_str());
+				}
+			}
+
+			if (entity.HasComponent<MeshCollider3DComponent>())
+			{
+				auto& mc = entity.GetComponent<MeshCollider3DComponent>();
+				Ref<Mesh> meshAsset = ResolveColliderMesh(entity, mc);
+
+				if (!meshAsset)
+				{
+					R2D_CORE_WARN("Physics3DSystem: MeshCollider3D sense Mesh a '{0}'.", entity.GetComponent<TagComponent>().Tag);
+				}
+				else if (meshAsset->IsLoading())
+				{
+					outPendingAsyncMesh = true;
+				}
+				else if (meshAsset->IsLoaded())
+				{
+					bool useConvex = mc.Convex || !allowConcaveMesh;
+					if (!mc.Convex && !allowConcaveMesh)
+						R2D_CORE_WARN("Physics3DSystem: MeshCollider3D no-convex a '{0}' requereix BodyType::Static; usant ConvexHull.", entity.GetComponent<TagComponent>().Tag);
+
+					const auto& submeshes = meshAsset->GetSubmeshes();
+					glm::mat4 scaleMat = glm::scale(glm::mat4(1.0f), absScale);
+
+					if (useConvex)
+					{
+						std::string hullError;
+						if (JPH::ShapeRefC hullShape = CreateConvexHullFromMesh(*meshAsset, mc.SubmeshIndex, absScale, &hullError))
+						{
+							shapes.push_back({ hullShape, mc.Offset * absScale });
+							captureMaterial(mc.Friction, mc.Restitution, mc.IsTrigger);
+						}
+						else if (!hullError.empty())
+						{
+							R2D_CORE_WARN("Physics3DSystem: ConvexHull invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, hullError);
+						}
+					}
+					else
+					{
+						JPH::VertexList joltVerts;
+						JPH::IndexedTriangleList joltTris;
+
+						for (size_t s = 0; s < submeshes.size(); ++s)
+						{
+							if (mc.SubmeshIndex >= 0 && (int)s != mc.SubmeshIndex) continue;
+							const auto& sub = submeshes[s];
+							if (sub.IsSkinned || sub.CollisionPositions.empty() || sub.CollisionIndices.size() < 3) continue;
+
+							glm::mat4 tx = scaleMat * sub.LocalTransform;
+							bool flipWinding = (glm::determinant(glm::mat3(tx)) < 0.0f);
+							JPH::uint32 baseVertex = (JPH::uint32)joltVerts.size();
+
+							joltVerts.reserve(joltVerts.size() + sub.CollisionPositions.size());
+							for (const glm::vec3& pos : sub.CollisionPositions)
+							{
+								glm::vec3 p = glm::vec3(tx * glm::vec4(pos, 1.0f));
+								joltVerts.push_back(JPH::Float3(p.x, p.y, p.z));
+							}
+
+							joltTris.reserve(joltTris.size() + sub.CollisionIndices.size() / 3);
+							for (size_t idx = 0; idx + 2 < sub.CollisionIndices.size(); idx += 3)
+							{
+								JPH::uint32 i0 = baseVertex + sub.CollisionIndices[idx + 0];
+								JPH::uint32 i1 = baseVertex + sub.CollisionIndices[idx + 1];
+								JPH::uint32 i2 = baseVertex + sub.CollisionIndices[idx + 2];
+								if (flipWinding)
+									std::swap(i1, i2);
+								joltTris.push_back(JPH::IndexedTriangle(i0, i1, i2, 0));
+							}
+						}
+
+						if (!joltVerts.empty() && !joltTris.empty())
+						{
+							JPH::MeshShapeSettings settings(std::move(joltVerts), std::move(joltTris));
+							JPH::Shape::ShapeResult res = settings.Create();
+							if (res.IsValid())
+							{
+								shapes.push_back({ res.Get(), mc.Offset * absScale });
+								captureMaterial(mc.Friction, mc.Restitution, mc.IsTrigger);
+							}
+							else
+							{
+								R2D_CORE_WARN("Physics3DSystem: MeshShape invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, res.GetError().c_str());
+							}
+						}
+					}
 				}
 			}
 
@@ -514,6 +679,54 @@ namespace Runic2D {
 			m_World->PhysicsSystem.SetGravity(ToJolt(m_Gravity));
 	}
 
+	bool Physics3DSystem::BuildConvexHullDebugEdges(const Mesh& mesh, int submeshIndex, std::vector<glm::vec3>& outLinePoints)
+	{
+		outLinePoints.clear();
+		if (!mesh.IsLoaded())
+			return false;
+
+		if (!s_JoltInitialized)
+			Init();
+
+		JPH::ShapeRefC shape = CreateConvexHullFromMesh(mesh, submeshIndex, glm::vec3(1.0f));
+		if (!shape || shape->GetSubType() != JPH::EShapeSubType::ConvexHull)
+			return false;
+
+		const auto* hull = static_cast<const JPH::ConvexHullShape*>(shape.GetPtr());
+		const JPH::Vec3 com = hull->GetCenterOfMass();
+		const JPH::uint faceCount = hull->GetNumFaces();
+
+		std::unordered_set<uint64_t> seenEdges;
+		std::vector<JPH::uint> faceVerts;
+
+		for (JPH::uint f = 0; f < faceCount; ++f)
+		{
+			JPH::uint numVerts = hull->GetNumVerticesInFace(f);
+			if (numVerts < 2)
+				continue;
+
+			faceVerts.resize(numVerts);
+			JPH::uint retrieved = hull->GetFaceVertices(f, numVerts, faceVerts.data());
+			JPH::uint count = std::min(numVerts, retrieved);
+			if (count < 2)
+				continue;
+
+			for (JPH::uint k = 0; k < count; ++k)
+			{
+				JPH::uint a = faceVerts[k];
+				JPH::uint b = faceVerts[(k + 1) % count];
+				uint64_t edgeKey = (uint64_t(std::min(a, b)) << 32) | uint64_t(std::max(a, b));
+				if (seenEdges.insert(edgeKey).second)
+				{
+					outLinePoints.push_back(ToGlm(com + hull->GetPoint(a)));
+					outLinePoints.push_back(ToGlm(com + hull->GetPoint(b)));
+				}
+			}
+		}
+
+		return !outLinePoints.empty();
+	}
+
 	void Physics3DSystem::OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity)
 	{
 		if (!m_World) return;
@@ -528,6 +741,12 @@ namespace Runic2D {
 			bodyInterface.DestroyBody(bodyID);
 			rb3d.RuntimeBodyID = INVALID_BODY_3D_ID;
 		}
+	}
+
+	void Physics3DSystem::QueuePendingMeshCollider(entt::entity entity)
+	{
+		if (std::find(m_PendingMeshColliders.begin(), m_PendingMeshColliders.end(), entity) == m_PendingMeshColliders.end())
+			m_PendingMeshColliders.push_back(entity);
 	}
 
 	void Physics3DSystem::InstantiatePhysics(Entity entity, Scene* scene)
@@ -552,10 +771,15 @@ namespace Runic2D {
 		glm::quat worldRot;
 		DecomposeWorldTRS(ComputeWorldMatrix(entity), worldPos, worldRot, worldScale);
 
-		BuiltColliderInfo collider = BuildEntityShape(entity, worldScale);
+		bool pendingAsyncMesh = false;
+		BuiltColliderInfo collider = BuildEntityShape(entity, worldScale, rb3d.Type == Rigidbody3DComponent::BodyType::Static, pendingAsyncMesh);
+		if (pendingAsyncMesh)
+			QueuePendingMeshCollider((entt::entity)entity);
+
 		if (!collider.Shape)
 		{
-			R2D_CORE_WARN("Physics3DSystem: L'entitat '{0}' té Rigidbody3DComponent però cap Collider3D vàlid.", entity.GetComponent<TagComponent>().Tag);
+			if (!pendingAsyncMesh)
+				R2D_CORE_WARN("Physics3DSystem: L'entitat '{0}' té Rigidbody3DComponent però cap Collider3D vàlid.", entity.GetComponent<TagComponent>().Tag);
 			return;
 		}
 
@@ -618,7 +842,11 @@ namespace Runic2D {
 		glm::quat worldRot;
 		DecomposeWorldTRS(ComputeWorldMatrix(entity), worldPos, worldRot, worldScale);
 
-		BuiltColliderInfo collider = BuildEntityShape(entity, worldScale);
+		bool pendingAsyncMesh = false;
+		BuiltColliderInfo collider = BuildEntityShape(entity, worldScale, rb3d.Type == Rigidbody3DComponent::BodyType::Static, pendingAsyncMesh);
+		if (pendingAsyncMesh)
+			QueuePendingMeshCollider((entt::entity)entity);
+
 		if (!collider.Shape)
 			return;
 
@@ -715,6 +943,7 @@ namespace Runic2D {
 			}
 		}
 
+		m_PendingMeshColliders.clear();
 		m_World.reset();
 	}
 
@@ -732,6 +961,41 @@ namespace Runic2D {
 		auto& registry = scene->GetEntityRegistry();
 		const auto& bodyInterface = m_World->PhysicsSystem.GetBodyInterfaceNoLock();
 		auto& bodyInterfaceMut = m_World->PhysicsSystem.GetBodyInterface();
+
+		if (!m_PendingMeshColliders.empty())
+		{
+			bool anyBuilt = false;
+			for (size_t i = 0; i < m_PendingMeshColliders.size(); )
+			{
+				entt::entity pendingID = m_PendingMeshColliders[i];
+				if (!registry.valid(pendingID) || !registry.all_of<Rigidbody3DComponent, MeshCollider3DComponent>(pendingID))
+				{
+					m_PendingMeshColliders.erase(m_PendingMeshColliders.begin() + i);
+					continue;
+				}
+
+				Entity pendingEntity{ pendingID, scene };
+				Ref<Mesh> meshAsset = ResolveColliderMesh(pendingEntity, pendingEntity.GetComponent<MeshCollider3DComponent>());
+				if (!meshAsset || meshAsset->HasFailed())
+				{
+					m_PendingMeshColliders.erase(m_PendingMeshColliders.begin() + i);
+					continue;
+				}
+
+				if (meshAsset->IsLoaded())
+				{
+					m_PendingMeshColliders.erase(m_PendingMeshColliders.begin() + i);
+					UpdateEntityColliders(pendingEntity);
+					anyBuilt = true;
+					continue;
+				}
+
+				++i;
+			}
+
+			if (anyBuilt)
+				m_World->PhysicsSystem.OptimizeBroadPhase();
+		}
 
 		auto rbView = registry.view<TransformComponent, Rigidbody3DComponent>();
 		for (auto e : rbView)

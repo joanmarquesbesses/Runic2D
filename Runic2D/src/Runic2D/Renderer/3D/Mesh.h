@@ -36,6 +36,8 @@ namespace Runic2D {
 		AABB BoundingBox;
 		bool IsSkinned = false;
 		int NodeIndex = -1;
+		std::vector<glm::vec3> CollisionPositions;
+		std::vector<uint32_t> CollisionIndices;
 	};
 
 	enum class AssetLoadState

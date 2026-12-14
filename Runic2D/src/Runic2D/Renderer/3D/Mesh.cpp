@@ -122,6 +122,10 @@ namespace Runic2D {
 							sub.BoundingBox = subData.BoundingBox;
 							sub.IsSkinned = subData.IsSkinned;
 							sub.NodeIndex = subData.NodeIndex;
+							sub.CollisionPositions.reserve(subData.Vertices.size());
+							for (const auto& v : subData.Vertices)
+								sub.CollisionPositions.push_back(v.Position);
+							sub.CollisionIndices = subData.Indices;
 
 							sub.VAO = VertexArray::Create();
 							Ref<VertexBuffer> vb = VertexBuffer::Create(

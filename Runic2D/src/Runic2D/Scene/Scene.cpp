@@ -186,6 +186,7 @@ namespace Runic2D {
 		CopyComponent<SphereCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<CapsuleCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<SpotLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		CopyComponent<MeshCollider3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 
 		for (auto e : idView)
 		{
@@ -631,6 +632,7 @@ namespace Runic2D {
 		CopyComponentIfExists<CapsuleCollider3DComponent>(dst, src);
 		CopyComponentIfExists<AudioSourceComponent>(dst, src);
 		CopyComponentIfExists<SpotLight3DComponent>(dst, src);
+		CopyComponentIfExists<MeshCollider3DComponent>(dst, src);
 
 		for (const auto& desc : ComponentRegistry::GetAll())
 		{

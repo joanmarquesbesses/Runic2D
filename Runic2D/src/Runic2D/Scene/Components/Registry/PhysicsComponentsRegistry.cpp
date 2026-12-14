@@ -4,6 +4,14 @@
 #include "Runic2D/Scene/Components/PhysicsComponents.h"
 #include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
+#include "Runic2D/Project/Project.h"
+#include "Runic2D/Assets/AssetRegistry.h"
+#include "Runic2D/Assets/ResourceManager.h"
+#include "Runic2D/Scene/Components/RenderComponents.h"
+
+#include <filesystem>
+#include <algorithm>
+#include <cctype>
 
 #include <yaml-cpp/yaml.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -756,6 +764,129 @@ namespace Runic2D {
 				in.ReadRaw(c.Restitution);
 				in.ReadRaw(c.IsTrigger);
 				e.AddOrReplaceComponent<CapsuleCollider3DComponent>(c);
+			},
+			true
+			});
+
+		ComponentRegistry::Register({
+			"MeshCollider3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<MeshCollider3DComponent>()) e.AddComponent<MeshCollider3DComponent>(); },
+			[](Entity e) { return e.HasComponent<MeshCollider3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				if (!e.HasComponent<Rigidbody3DComponent>())
+					ImGui::TextDisabled("Afegeix un Rigidbody3DComponent per simular.");
+
+				auto& c = e.GetComponent<MeshCollider3DComponent>();
+
+				ImGui::Text("Collider Mesh");
+				ImGui::SameLine();
+
+				std::string buttonLabel = e.HasComponent<MeshComponent>()
+					? "Use Entity Mesh (Drop .glb/.obj to override)"
+					: "Drop .gltf / .glb / .obj Here";
+				if (c.MeshHandle != 0)
+				{
+					auto assetPath = AssetRegistry::GetFilepath(c.MeshHandle);
+					buttonLabel = assetPath.empty() ? std::to_string((uint64_t)c.MeshHandle) : assetPath.filename().string();
+				}
+
+				ImGui::Button(buttonLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+
+				if (ImGui::BeginDragDropTarget())
+				{
+					if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+					{
+						const char* path = (const char*)payload->Data;
+						std::filesystem::path relativePath(path);
+						std::string ext = relativePath.extension().string();
+						std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+
+						if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
+						{
+							std::filesystem::path absolutePath = Project::GetAssetFileSystemPath(relativePath);
+							UUID uuid = AssetRegistry::GetUUID(absolutePath);
+							if (uuid == 0)
+							{
+								uuid = UUID();
+								AssetRegistry::RegisterAsset(uuid, absolutePath);
+							}
+							c.MeshHandle = uuid;
+							c.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+						}
+					}
+					ImGui::EndDragDropTarget();
+				}
+
+				if (c.MeshHandle != 0)
+				{
+					if (ImGui::Button("Use Entity Mesh"))
+					{
+						c.MeshHandle = 0;
+						c.MeshAsset = nullptr;
+					}
+				}
+
+				ImGui::DragFloat3("Offset", glm::value_ptr(c.Offset), 0.05f);
+				ImGui::Checkbox("Convex", &c.Convex);
+				if (!c.Convex && e.HasComponent<Rigidbody3DComponent>() &&
+					e.GetComponent<Rigidbody3DComponent>().Type != Rigidbody3DComponent::BodyType::Static)
+				{
+					ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "Dynamic/Kinematic usaran ConvexHull automàticament.");
+				}
+				ImGui::DragInt("Submesh Index (-1 = All)", &c.SubmeshIndex, 1.0f, -1, 1024);
+				if (c.SubmeshIndex < -1) c.SubmeshIndex = -1;
+				ImGui::DragFloat("Friction", &c.Friction, 0.01f, 0.0f, 1.0f);
+				ImGui::DragFloat("Restitution", &c.Restitution, 0.01f, 0.0f, 1.0f);
+				ImGui::Checkbox("Is Trigger", &c.IsTrigger);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<MeshCollider3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<MeshCollider3DComponent>(src.GetComponent<MeshCollider3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<MeshCollider3DComponent>();
+				out << YAML::Key << "MeshHandle" << YAML::Value << (uint64_t)c.MeshHandle;
+				out << YAML::Key << "Offset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Offset.x << c.Offset.y << c.Offset.z << YAML::EndSeq;
+				out << YAML::Key << "Convex" << YAML::Value << c.Convex;
+				out << YAML::Key << "SubmeshIndex" << YAML::Value << c.SubmeshIndex;
+				out << YAML::Key << "Friction" << YAML::Value << c.Friction;
+				out << YAML::Key << "Restitution" << YAML::Value << c.Restitution;
+				out << YAML::Key << "IsTrigger" << YAML::Value << c.IsTrigger;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<MeshCollider3DComponent>();
+				if (node["MeshHandle"]) c.MeshHandle = node["MeshHandle"].as<uint64_t>();
+				if (node["Offset"]) c.Offset = { node["Offset"][0].as<float>(), node["Offset"][1].as<float>(), node["Offset"][2].as<float>() };
+				if (node["Convex"]) c.Convex = node["Convex"].as<bool>();
+				if (node["SubmeshIndex"]) c.SubmeshIndex = node["SubmeshIndex"].as<int>();
+				if (node["Friction"]) c.Friction = node["Friction"].as<float>();
+				if (node["Restitution"]) c.Restitution = node["Restitution"].as<float>();
+				if (node["IsTrigger"]) c.IsTrigger = node["IsTrigger"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<MeshCollider3DComponent>();
+				out.WriteRaw((uint64_t)c.MeshHandle);
+				out.WriteRaw(c.Offset);
+				out.WriteRaw(c.Convex);
+				out.WriteRaw(c.SubmeshIndex);
+				out.WriteRaw(c.Friction);
+				out.WriteRaw(c.Restitution);
+				out.WriteRaw(c.IsTrigger);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				MeshCollider3DComponent c;
+				uint64_t handle = 0;
+				in.ReadRaw(handle);
+				c.MeshHandle = handle;
+				in.ReadRaw(c.Offset);
+				in.ReadRaw(c.Convex);
+				in.ReadRaw(c.SubmeshIndex);
+				in.ReadRaw(c.Friction);
+				in.ReadRaw(c.Restitution);
+				in.ReadRaw(c.IsTrigger);
+				e.AddOrReplaceComponent<MeshCollider3DComponent>(c);
 			},
 			true
 			});

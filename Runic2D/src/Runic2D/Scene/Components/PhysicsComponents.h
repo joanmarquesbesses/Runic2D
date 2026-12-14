@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Runic2D/Core/Base/Core.h"
+#include "Runic2D/Renderer/3D/Mesh.h"
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -178,5 +179,26 @@ namespace Runic2D {
 
 		CapsuleCollider3DComponent() = default;
 		CapsuleCollider3DComponent(const CapsuleCollider3DComponent&) = default;
+	};
+
+	struct RUNIC_API MeshCollider3DComponent
+	{
+		AssetHandle MeshHandle = 0; // 0 = fa servir el MeshComponent de la mateixa entitat
+		Ref<Mesh> MeshAsset = nullptr;
+
+		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
+		bool Convex = false; // false = MeshShape (només Static), true = ConvexHull (Static/Dynamic/Kinematic)
+		int SubmeshIndex = -1; // -1 = tots els submeshes no-skinned
+
+		float Friction = 0.5f;
+		float Restitution = 0.0f;
+		bool IsTrigger = false;
+
+		std::vector<glm::vec3> DebugHullEdges;
+		const Mesh* DebugHullSourceMesh = nullptr;
+		int DebugHullSubmeshIndex = -2;
+
+		MeshCollider3DComponent() = default;
+		MeshCollider3DComponent(const MeshCollider3DComponent&) = default;
 	};
 }

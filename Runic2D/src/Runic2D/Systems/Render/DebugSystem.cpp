@@ -9,12 +9,15 @@
 #include "Runic2D/Scene/Components/UIComponents.h"
 #include "Runic2D/Scene/Components/MotionComponents.h"
 
+#include "Runic2D/Assets/ResourceManager.h"
+
 #include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include "Runic2D/Core/App/Application.h"
 
@@ -242,6 +245,99 @@ namespace Runic2D {
 					drawArc(bottomCenter, axisZ, axisY, radius, pi, twoPi, kArcSegments, color);
 				}
 			);
+
+			auto viewMesh3D = registry.view<TransformComponent, MeshCollider3DComponent>();
+			viewMesh3D.each([&](auto entityID, auto&, auto& mc3d)
+				{
+					Entity e{ entityID, scene };
+					Ref<Mesh> meshAsset = nullptr;
+					if (mc3d.MeshHandle != 0)
+					{
+						if (!mc3d.MeshAsset)
+							mc3d.MeshAsset = ResourceManager::Get<Mesh>(mc3d.MeshHandle);
+						meshAsset = mc3d.MeshAsset;
+					}
+					else if (e.HasComponent<MeshComponent>())
+					{
+						auto& meshComp = e.GetComponent<MeshComponent>();
+						if (!meshComp.MeshAsset && meshComp.MeshHandle != 0)
+							meshComp.MeshAsset = ResourceManager::Get<Mesh>(meshComp.MeshHandle);
+						meshAsset = meshComp.MeshAsset;
+					}
+
+					if (!meshAsset || !meshAsset->IsLoaded())
+						return;
+
+					glm::vec3 worldPos, absScale;
+					glm::quat worldRot;
+					decomposeWorldTRS(e.GetWorldTransform(), worldPos, worldRot, absScale);
+
+					glm::mat4 baseMat = glm::translate(glm::mat4(1.0f), worldPos)
+						* glm::toMat4(worldRot)
+						* glm::translate(glm::mat4(1.0f), mc3d.Offset * absScale)
+						* glm::scale(glm::mat4(1.0f), absScale);
+
+					glm::vec4 color = getColliderColor(mc3d.IsTrigger);
+
+					if (mc3d.Convex)
+					{
+						if (mc3d.DebugHullSourceMesh != meshAsset.get() || mc3d.DebugHullSubmeshIndex != mc3d.SubmeshIndex)
+						{
+							Physics3DSystem::BuildConvexHullDebugEdges(*meshAsset, mc3d.SubmeshIndex, mc3d.DebugHullEdges);
+							mc3d.DebugHullSourceMesh = meshAsset.get();
+							mc3d.DebugHullSubmeshIndex = mc3d.SubmeshIndex;
+						}
+
+						for (size_t i = 0; i + 1 < mc3d.DebugHullEdges.size(); i += 2)
+						{
+							glm::vec3 p0 = glm::vec3(baseMat * glm::vec4(mc3d.DebugHullEdges[i + 0], 1.0f));
+							glm::vec3 p1 = glm::vec3(baseMat * glm::vec4(mc3d.DebugHullEdges[i + 1], 1.0f));
+							Renderer2D::DrawLine(p0, p1, color);
+						}
+						return;
+					}
+
+					const auto& submeshes = meshAsset->GetSubmeshes();
+
+					size_t totalTris = 0;
+					for (size_t s = 0; s < submeshes.size(); ++s)
+					{
+						if (mc3d.SubmeshIndex >= 0 && (int)s != mc3d.SubmeshIndex) continue;
+						if (submeshes[s].IsSkinned) continue;
+						totalTris += submeshes[s].CollisionIndices.size() / 3;
+					}
+
+					constexpr size_t kMaxDebugTriangles = 1500;
+					size_t step = (totalTris > kMaxDebugTriangles) ? std::max<size_t>(1, totalTris / kMaxDebugTriangles) : 1;
+					size_t triCounter = 0;
+
+					for (size_t s = 0; s < submeshes.size(); ++s)
+					{
+						if (mc3d.SubmeshIndex >= 0 && (int)s != mc3d.SubmeshIndex) continue;
+						const auto& sub = submeshes[s];
+						if (sub.IsSkinned || sub.CollisionPositions.empty() || sub.CollisionIndices.size() < 3) continue;
+
+						glm::mat4 subMat = baseMat * sub.LocalTransform;
+						for (size_t idx = 0; idx + 2 < sub.CollisionIndices.size(); idx += 3)
+						{
+							if ((triCounter++ % step) != 0)
+								continue;
+
+							uint32_t i0 = sub.CollisionIndices[idx + 0];
+							uint32_t i1 = sub.CollisionIndices[idx + 1];
+							uint32_t i2 = sub.CollisionIndices[idx + 2];
+							if (i0 >= sub.CollisionPositions.size() || i1 >= sub.CollisionPositions.size() || i2 >= sub.CollisionPositions.size())
+								continue;
+
+							glm::vec3 p0 = glm::vec3(subMat * glm::vec4(sub.CollisionPositions[i0], 1.0f));
+							glm::vec3 p1 = glm::vec3(subMat * glm::vec4(sub.CollisionPositions[i1], 1.0f));
+							glm::vec3 p2 = glm::vec3(subMat * glm::vec4(sub.CollisionPositions[i2], 1.0f));
+							Renderer2D::DrawLine(p0, p1, color);
+							Renderer2D::DrawLine(p1, p2, color);
+							Renderer2D::DrawLine(p2, p0, color);
+						}
+					}
+				});
 
 			Renderer2D::EndScene();
         }

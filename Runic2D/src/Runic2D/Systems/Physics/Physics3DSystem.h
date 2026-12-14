@@ -20,6 +20,7 @@ namespace Runic2D {
 		bool Hit = false;
 	};
 
+	class Mesh;
 	struct Physics3DWorldData;
 
 	class RUNIC_API Physics3DSystem : public System
@@ -70,15 +71,18 @@ namespace Runic2D {
 		static void SetLayerNames(const std::vector<std::string>& names);
 		static void SetLayerName(uint32_t index, const std::string& name);
 		static const std::vector<std::string>& GetLayerNames();
+		static bool BuildConvexHullDebugEdges(const Mesh& mesh, int submeshIndex, std::vector<glm::vec3>& outLinePoints);
 
 	private:
 		void OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity);
 		void CleanupWorld(Scene* scene);
+		void QueuePendingMeshCollider(entt::entity entity);
 
 	private:
 		Scope<Physics3DWorldData> m_World;
 		glm::vec3 m_Gravity = { 0.0f, -9.81f, 0.0f };
 		std::vector<entt::entity> m_SyncEntities;
+		std::vector<entt::entity> m_PendingMeshColliders;
 
 		inline static std::vector<std::string> s_LayerNames;
 	};
