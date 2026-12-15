@@ -201,4 +201,35 @@ namespace Runic2D {
 		MeshCollider3DComponent() = default;
 		MeshCollider3DComponent(const MeshCollider3DComponent&) = default;
 	};
+
+	struct RUNIC_API CharacterController3DComponent
+	{
+		glm::vec3 Offset = { 0.0f, 0.0f, 0.0f };
+		float Radius = 0.4f;
+		float Height = 1.8f; // Alçada total incloent les semiesferes
+
+		float MaxSlopeAngle = 50.0f;  // Graus màxims de pendent caminable
+		float StepUpHeight = 0.4f;    // Alçada màxima d'esglaó per WalkStairs
+		float StepDownHeight = 0.5f;  // Distància de StickToFloor en baixar escales/rampes
+		float GravityFactor = 1.0f;
+		float Mass = 70.0f;
+		float MaxStrength = 100.0f;   // Força màxima per empènyer cossos dinàmics
+
+		uint32_t CategoryBits = 0x0001;
+		uint32_t MaskBits = 0xFFFFFFFFu;
+
+		bool EnableContactEvents = false;
+		bool EnableSensorEvents = true;
+
+		// Estat de runtime (no serialitzat)
+		uint32_t RuntimeCharacterID = INVALID_BODY_3D_ID;
+		bool IsGrounded = false;
+		glm::vec3 GroundNormal = { 0.0f, 1.0f, 0.0f };
+		glm::vec3 LinearVelocity = { 0.0f, 0.0f, 0.0f };
+		glm::vec3 PreviousTranslation = { 0.0f, 0.0f, 0.0f };
+		bool InterpolationInitialized = false;
+
+		CharacterController3DComponent() = default;
+		CharacterController3DComponent(const CharacterController3DComponent&) = default;
+	};
 }

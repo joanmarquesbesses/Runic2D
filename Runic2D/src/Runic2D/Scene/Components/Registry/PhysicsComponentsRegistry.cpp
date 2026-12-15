@@ -64,7 +64,8 @@ namespace Runic2D {
 		}
 	}
 
-	static void DrawCollisionLayers3DUI(Rigidbody3DComponent& component)
+	template<typename TComponent>
+	static void DrawCollisionLayers3DUI(TComponent& component)
 	{
 		const auto& layerNames = Physics3DSystem::GetLayerNames();
 		if (layerNames.empty()) return;
@@ -890,6 +891,103 @@ namespace Runic2D {
 			},
 			true
 			});
+
+			ComponentRegistry::Register({
+			"CharacterController3DComponent", "Physics 3D",
+			[](Entity e) { if (!e.HasComponent<CharacterController3DComponent>()) e.AddComponent<CharacterController3DComponent>(); },
+			[](Entity e) { return e.HasComponent<CharacterController3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				if (e.HasComponent<Rigidbody3DComponent>())
+					ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Substitueix Rigidbody3DComponent + CapsuleCollider3DComponent!");
+
+				auto& c = e.GetComponent<CharacterController3DComponent>();
+				ImGui::DragFloat3("Offset", glm::value_ptr(c.Offset), 0.05f);
+				ImGui::DragFloat("Radius", &c.Radius, 0.02f, 0.05f, 50.0f);
+				ImGui::DragFloat("Height", &c.Height, 0.05f, 0.1f, 100.0f);
+				ImGui::DragFloat("Max Slope Angle", &c.MaxSlopeAngle, 0.5f, 0.0f, 89.0f);
+				ImGui::DragFloat("Step Up Height", &c.StepUpHeight, 0.02f, 0.0f, 5.0f);
+				ImGui::DragFloat("Step Down Height", &c.StepDownHeight, 0.02f, 0.0f, 5.0f);
+				ImGui::DragFloat("Gravity Factor", &c.GravityFactor, 0.05f, 0.0f, 10.0f);
+				ImGui::DragFloat("Mass", &c.Mass, 1.0f, 1.0f, 10000.0f);
+				ImGui::DragFloat("Max Strength", &c.MaxStrength, 5.0f, 0.0f, 10000.0f);
+				ImGui::Checkbox("Enable Contact Events", &c.EnableContactEvents);
+				ImGui::Checkbox("Enable Sensor Events", &c.EnableSensorEvents);
+				DrawCollisionLayers3DUI(c);
+				ImGui::TextDisabled("Grounded: %s", c.IsGrounded ? "Yes" : "No");
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<CharacterController3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<CharacterController3DComponent>(src.GetComponent<CharacterController3DComponent>()); },
+			[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<CharacterController3DComponent>();
+				out << YAML::Key << "Offset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Offset.x << c.Offset.y << c.Offset.z << YAML::EndSeq;
+				out << YAML::Key << "Radius" << YAML::Value << c.Radius;
+				out << YAML::Key << "Height" << YAML::Value << c.Height;
+				out << YAML::Key << "MaxSlopeAngle" << YAML::Value << c.MaxSlopeAngle;
+				out << YAML::Key << "StepUpHeight" << YAML::Value << c.StepUpHeight;
+				out << YAML::Key << "StepDownHeight" << YAML::Value << c.StepDownHeight;
+				out << YAML::Key << "GravityFactor" << YAML::Value << c.GravityFactor;
+				out << YAML::Key << "Mass" << YAML::Value << c.Mass;
+				out << YAML::Key << "MaxStrength" << YAML::Value << c.MaxStrength;
+				out << YAML::Key << "CategoryBits" << YAML::Value << c.CategoryBits;
+				out << YAML::Key << "MaskBits" << YAML::Value << c.MaskBits;
+				out << YAML::Key << "EnableContactEvents" << YAML::Value << c.EnableContactEvents;
+				out << YAML::Key << "EnableSensorEvents" << YAML::Value << c.EnableSensorEvents;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<CharacterController3DComponent>();
+				if (node["Offset"]) c.Offset = { node["Offset"][0].as<float>(), node["Offset"][1].as<float>(), node["Offset"][2].as<float>() };
+				if (node["Radius"]) c.Radius = node["Radius"].as<float>();
+				if (node["Height"]) c.Height = node["Height"].as<float>();
+				if (node["MaxSlopeAngle"]) c.MaxSlopeAngle = node["MaxSlopeAngle"].as<float>();
+				if (node["StepUpHeight"]) c.StepUpHeight = node["StepUpHeight"].as<float>();
+				if (node["StepDownHeight"]) c.StepDownHeight = node["StepDownHeight"].as<float>();
+				if (node["GravityFactor"]) c.GravityFactor = node["GravityFactor"].as<float>();
+				if (node["Mass"]) c.Mass = node["Mass"].as<float>();
+				if (node["MaxStrength"]) c.MaxStrength = node["MaxStrength"].as<float>();
+				if (node["CategoryBits"]) c.CategoryBits = node["CategoryBits"].as<uint32_t>();
+				if (node["MaskBits"]) c.MaskBits = node["MaskBits"].as<uint32_t>();
+				if (node["EnableContactEvents"]) c.EnableContactEvents = node["EnableContactEvents"].as<bool>();
+				if (node["EnableSensorEvents"]) c.EnableSensorEvents = node["EnableSensorEvents"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<CharacterController3DComponent>();
+				out.WriteRaw(c.Offset);
+				out.WriteRaw(c.Radius);
+				out.WriteRaw(c.Height);
+				out.WriteRaw(c.MaxSlopeAngle);
+				out.WriteRaw(c.StepUpHeight);
+				out.WriteRaw(c.StepDownHeight);
+				out.WriteRaw(c.GravityFactor);
+				out.WriteRaw(c.Mass);
+				out.WriteRaw(c.MaxStrength);
+				out.WriteRaw(c.CategoryBits);
+				out.WriteRaw(c.MaskBits);
+				out.WriteRaw(c.EnableContactEvents);
+				out.WriteRaw(c.EnableSensorEvents);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				CharacterController3DComponent c;
+				in.ReadRaw(c.Offset);
+				in.ReadRaw(c.Radius);
+				in.ReadRaw(c.Height);
+				in.ReadRaw(c.MaxSlopeAngle);
+				in.ReadRaw(c.StepUpHeight);
+				in.ReadRaw(c.StepDownHeight);
+				in.ReadRaw(c.GravityFactor);
+				in.ReadRaw(c.Mass);
+				in.ReadRaw(c.MaxStrength);
+				in.ReadRaw(c.CategoryBits);
+				in.ReadRaw(c.MaskBits);
+				in.ReadRaw(c.EnableContactEvents);
+				in.ReadRaw(c.EnableSensorEvents);
+				e.AddOrReplaceComponent<CharacterController3DComponent>(c);
+			},
+			true
+				});
 	}
 
 }

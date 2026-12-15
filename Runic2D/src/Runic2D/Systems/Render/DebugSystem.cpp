@@ -204,20 +204,18 @@ namespace Runic2D {
 				}
 			);
 
-			auto viewCapsule3D = registry.view<TransformComponent, CapsuleCollider3DComponent>();
-			viewCapsule3D.each([&](auto entityID, auto&, auto& cc3d)
+			auto drawWireCapsule = [&](const glm::mat4& worldTransform, const glm::vec3& offset, float capRadius, float capHeight, const glm::vec4& color)
 				{
-					Entity e{ entityID, scene };
 					glm::vec3 worldPos, absScale;
 					glm::quat worldRot;
-					decomposeWorldTRS(e.GetWorldTransform(), worldPos, worldRot, absScale);
+					decomposeWorldTRS(worldTransform, worldPos, worldRot, absScale);
 
 					float radialScale = std::max(absScale.x, absScale.z);
-					float radius = std::max(std::abs(cc3d.Radius) * radialScale, 0.01f);
-					float totalHeight = std::max(std::abs(cc3d.Height) * absScale.y, radius * 2.0f + 0.002f);
+					float radius = std::max(std::abs(capRadius) * radialScale, 0.01f);
+					float totalHeight = std::max(std::abs(capHeight) * absScale.y, radius * 2.0f + 0.002f);
 					float halfCyl = std::max((totalHeight * 0.5f) - radius, 0.001f);
 
-					glm::vec3 center = worldPos + worldRot * (cc3d.Offset * absScale);
+					glm::vec3 center = worldPos + worldRot * (offset * absScale);
 					glm::vec3 axisX = worldRot * glm::vec3(1.0f, 0.0f, 0.0f);
 					glm::vec3 axisY = worldRot * glm::vec3(0.0f, 1.0f, 0.0f);
 					glm::vec3 axisZ = worldRot * glm::vec3(0.0f, 0.0f, 1.0f);
@@ -225,7 +223,6 @@ namespace Runic2D {
 					glm::vec3 topCenter = center + axisY * halfCyl;
 					glm::vec3 bottomCenter = center - axisY * halfCyl;
 
-					glm::vec4 color = getColliderColor(cc3d.IsTrigger);
 					constexpr int kRingSegments = 20;
 					constexpr int kArcSegments = 10;
 					const float pi = glm::pi<float>();
@@ -243,6 +240,21 @@ namespace Runic2D {
 					drawArc(topCenter, axisZ, axisY, radius, 0.0f, pi, kArcSegments, color);
 					drawArc(bottomCenter, axisX, axisY, radius, pi, twoPi, kArcSegments, color);
 					drawArc(bottomCenter, axisZ, axisY, radius, pi, twoPi, kArcSegments, color);
+				};
+
+			auto viewCapsule3D = registry.view<TransformComponent, CapsuleCollider3DComponent>();
+			viewCapsule3D.each([&](auto entityID, auto&, auto& cc3d)
+				{
+					Entity e{ entityID, scene };
+					drawWireCapsule(e.GetWorldTransform(), cc3d.Offset, cc3d.Radius, cc3d.Height, getColliderColor(cc3d.IsTrigger));
+				}
+			);
+
+			auto viewCharacter3D = registry.view<TransformComponent, CharacterController3DComponent>();
+			viewCharacter3D.each([&](auto entityID, auto&, auto& cc)
+				{
+					Entity e{ entityID, scene };
+					drawWireCapsule(e.GetWorldTransform(), cc.Offset, cc.Radius, cc.Height, { 0.0f, 1.0f, 0.5f, 1.0f });
 				}
 			);
 

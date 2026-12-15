@@ -57,6 +57,9 @@ namespace Runic2D {
 		void SetAngularVelocity(Entity entity, const glm::vec3& angularVelocity);
 		glm::vec3 GetAngularVelocity(Entity entity) const;
 
+		bool IsCharacterGrounded(Entity entity) const;
+		glm::vec3 GetCharacterGroundNormal(Entity entity) const;
+
 		void SetPositionAndRotation(Entity entity, const glm::vec3& worldPosition, const glm::quat& worldRotation);
 
 		// Consultes espacials
@@ -77,12 +80,15 @@ namespace Runic2D {
 		void OnRigidbodyDestroyed(entt::registry& registry, entt::entity entity);
 		void CleanupWorld(Scene* scene);
 		void QueuePendingMeshCollider(entt::entity entity);
+		void OnCharacterDestroyed(entt::registry& registry, entt::entity entity);
+		void InstantiateCharacter(Entity entity, Scene* scene);
 
 	private:
 		Scope<Physics3DWorldData> m_World;
 		glm::vec3 m_Gravity = { 0.0f, -9.81f, 0.0f };
 		std::vector<entt::entity> m_SyncEntities;
 		std::vector<entt::entity> m_PendingMeshColliders;
+		std::vector<entt::entity> m_SyncCharacterEntities;
 
 		inline static std::vector<std::string> s_LayerNames;
 	};

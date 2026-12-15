@@ -109,39 +109,51 @@ namespace Test3D
 			return;
 
 		auto& registry = scene->GetEntityRegistry();
-		auto view = registry.view<Runic2D::TransformComponent, Runic2D::Rigidbody3DComponent, PlayerInputComponent, PlayerMovementComponent>();
+		auto view = registry.view<Runic2D::TransformComponent, PlayerInputComponent, PlayerMovementComponent>();
 
 		for (auto entityID : view)
 		{
 			Runic2D::Entity player{ entityID, scene };
+			const bool hasCharacter = player.HasComponent<Runic2D::CharacterController3DComponent>();
+			const bool hasRigidbody = player.HasComponent<Runic2D::Rigidbody3DComponent>();
+			if (!hasCharacter && !hasRigidbody)
+				continue;
+
 			auto& tc = view.get<Runic2D::TransformComponent>(entityID);
 			auto& input = view.get<PlayerInputComponent>(entityID);
 			auto& move = view.get<PlayerMovementComponent>(entityID);
 
-			// 1. Comprovació de terra via Raycast cap avall
-			float halfHeight = 0.9f;
-			glm::vec3 colliderOffset = { 0.0f, 0.0f, 0.0f };
-			if (player.HasComponent<Runic2D::CapsuleCollider3DComponent>())
+			// 1. Comprovació de terra
+			if (hasCharacter)
 			{
-				const auto& cc = player.GetComponent<Runic2D::CapsuleCollider3DComponent>();
-				glm::vec3 absScale = glm::max(glm::abs(tc.GetScale()), glm::vec3(0.001f));
-				halfHeight = std::max(cc.Height * 0.5f * absScale.y, cc.Radius * std::max(absScale.x, absScale.z));
-				colliderOffset = cc.Offset * absScale;
+				move.IsGrounded = physics->IsCharacterGrounded(player);
 			}
+			else
+			{
+				float halfHeight = 0.9f;
+				glm::vec3 colliderOffset = { 0.0f, 0.0f, 0.0f };
+				if (player.HasComponent<Runic2D::CapsuleCollider3DComponent>())
+				{
+					const auto& cc = player.GetComponent<Runic2D::CapsuleCollider3DComponent>();
+					glm::vec3 absScale = glm::max(glm::abs(tc.GetScale()), glm::vec3(0.001f));
+					halfHeight = std::max(cc.Height * 0.5f * absScale.y, cc.Radius * std::max(absScale.x, absScale.z));
+					colliderOffset = cc.Offset * absScale;
+				}
 
-			glm::vec3 rayOrigin = tc.GetTranslation() + colliderOffset;
-			Runic2D::RaycastHit3D hit;
-			const uint32_t groundMask = PhysicsLayers::Default | PhysicsLayers::Static | PhysicsLayers::Environment;
-			bool hitGround = physics->Raycast(
-				rayOrigin,
-				{ 0.0f, -1.0f, 0.0f },
-				halfHeight + move.GroundCheckMargin,
-				hit,
-				groundMask,
-				false,
-				player
-			);
-			move.IsGrounded = hitGround && (hit.Normal.y > 0.5f);
+				glm::vec3 rayOrigin = tc.GetTranslation() + colliderOffset;
+				Runic2D::RaycastHit3D hit;
+				const uint32_t groundMask = PhysicsLayers::Default | PhysicsLayers::Static | PhysicsLayers::Environment;
+				bool hitGround = physics->Raycast(
+					rayOrigin,
+					{ 0.0f, -1.0f, 0.0f },
+					halfHeight + move.GroundCheckMargin,
+					hit,
+					groundMask,
+					false,
+					player
+				);
+				move.IsGrounded = hitGround && (hit.Normal.y > 0.5f);
+			}
 
 			// 2. Direcció horitzontal segons el Yaw de la càmera
 			glm::vec3 forward = { -std::sin(input.LookYaw), 0.0f, -std::cos(input.LookYaw) };

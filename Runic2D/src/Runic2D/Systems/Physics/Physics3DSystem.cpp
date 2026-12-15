@@ -42,6 +42,8 @@
 #include <Jolt/Physics/Collision/ContactListener.h>
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
+#include <Jolt/Physics/Body/BodyFilter.h>
+#include <Jolt/Physics/Character/CharacterVirtual.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
@@ -362,6 +364,24 @@ namespace Runic2D {
 			return res.Get();
 		}
 
+		static JPH::ShapeRefC CreateCapsuleShape(float radius, float height, const glm::vec3& absScale, const glm::vec3& offset, std::string* outError = nullptr)
+		{
+			float radialScale = std::max(absScale.x, absScale.z);
+			float r = std::max(std::abs(radius) * radialScale, 0.01f);
+			float totalHeight = std::max(std::abs(height) * absScale.y, r * 2.0f + 0.002f);
+			float halfCylinderHeight = std::max((totalHeight * 0.5f) - r, 0.001f);
+
+			JPH::CapsuleShapeSettings settings(halfCylinderHeight, r);
+			JPH::Shape::ShapeResult res = settings.Create();
+			if (!res.IsValid())
+			{
+				if (outError)
+					*outError = res.GetError().c_str();
+				return nullptr;
+			}
+			return WrapOffsetShape(res.Get(), offset * absScale);
+		}
+
 		static BuiltColliderInfo BuildEntityShape(Entity entity, const glm::vec3& worldScale, bool allowConcaveMesh, bool& outPendingAsyncMesh)
 		{
 			outPendingAsyncMesh = false;
@@ -433,21 +453,15 @@ namespace Runic2D {
 			if (entity.HasComponent<CapsuleCollider3DComponent>())
 			{
 				const auto& cc = entity.GetComponent<CapsuleCollider3DComponent>();
-				float radialScale = std::max(absScale.x, absScale.z);
-				float radius = std::max(std::abs(cc.Radius) * radialScale, 0.01f);
-				float totalHeight = std::max(std::abs(cc.Height) * absScale.y, radius * 2.0f + 0.002f);
-				float halfCylinderHeight = std::max((totalHeight * 0.5f) - radius, 0.001f);
-
-				JPH::CapsuleShapeSettings settings(halfCylinderHeight, radius);
-				JPH::Shape::ShapeResult res = settings.Create();
-				if (res.IsValid())
+				std::string capError;
+				if (JPH::ShapeRefC capShape = CreateCapsuleShape(cc.Radius, cc.Height, absScale, glm::vec3(0.0f), &capError))
 				{
-					shapes.push_back({ res.Get(), cc.Offset * absScale });
+					shapes.push_back({ capShape, cc.Offset * absScale });
 					captureMaterial(cc.Friction, cc.Restitution, cc.IsTrigger);
 				}
-				else
+				else if (!capError.empty())
 				{
-					R2D_CORE_WARN("Physics3DSystem: CapsuleCollider3D invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, res.GetError().c_str());
+					R2D_CORE_WARN("Physics3DSystem: CapsuleCollider3D invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, capError);
 				}
 			}
 
@@ -594,6 +608,9 @@ namespace Runic2D {
 		BitmaskSimShapeFilter SimShapeFilter;
 		ContactListenerImpl ContactListener;
 		JPH::PhysicsSystem PhysicsSystem;
+		JPH::CharacterVsCharacterCollisionSimple CharacterVsCharacter;
+		std::unordered_map<uint32_t, JPH::Ref<JPH::CharacterVirtual>> Characters;
+		uint32_t NextCharacterID = 1;
 		Scene* ScenePtr = nullptr;
 	};
 
@@ -743,6 +760,87 @@ namespace Runic2D {
 		}
 	}
 
+	void Physics3DSystem::OnCharacterDestroyed(entt::registry& registry, entt::entity entity)
+	{
+		if (!m_World) return;
+
+		auto& cc = registry.get<CharacterController3DComponent>(entity);
+		if (cc.RuntimeCharacterID != INVALID_BODY_3D_ID)
+		{
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it != m_World->Characters.end())
+			{
+				if (it->second)
+					m_World->CharacterVsCharacter.Remove(it->second.GetPtr());
+				m_World->Characters.erase(it);
+			}
+			cc.RuntimeCharacterID = INVALID_BODY_3D_ID;
+		}
+		cc.IsGrounded = false;
+		cc.InterpolationInitialized = false;
+	}
+
+	void Physics3DSystem::InstantiateCharacter(Entity entity, Scene* scene)
+	{
+		if (!m_World || !entity.HasComponent<CharacterController3DComponent>())
+			return;
+
+		if (entity.HasComponent<Rigidbody3DComponent>())
+		{
+			R2D_CORE_WARN("Physics3DSystem: '{0}' té tant Rigidbody3DComponent com CharacterController3DComponent; s'ignora CharacterController3D.", entity.GetComponent<TagComponent>().Tag);
+			return;
+		}
+
+		auto& cc = entity.GetComponent<CharacterController3DComponent>();
+
+		if (cc.RuntimeCharacterID != INVALID_BODY_3D_ID)
+			OnCharacterDestroyed(scene->GetEntityRegistry(), (entt::entity)entity);
+
+		glm::vec3 worldPos, worldScale;
+		glm::quat worldRot;
+		DecomposeWorldTRS(ComputeWorldMatrix(entity), worldPos, worldRot, worldScale);
+		glm::vec3 absScale = glm::max(glm::abs(worldScale), glm::vec3(0.001f));
+
+		std::string capError;
+		JPH::ShapeRefC charShape = CreateCapsuleShape(cc.Radius, cc.Height, absScale, cc.Offset, &capError);
+		if (!charShape)
+		{
+			R2D_CORE_WARN("Physics3DSystem: CharacterController3D invàlid a '{0}': {1}", entity.GetComponent<TagComponent>().Tag, capError);
+			return;
+		}
+
+		JPH::CharacterVirtualSettings settings;
+		settings.mShape = charShape;
+		settings.mInnerBodyShape = charShape;
+		settings.mInnerBodyLayer = MakeObjectLayer(Rigidbody3DComponent::BodyType::Kinematic, cc.CategoryBits);
+		settings.mMass = std::max(cc.Mass, 1.0f);
+		settings.mMaxStrength = std::max(cc.MaxStrength, 0.0f);
+		settings.mMaxSlopeAngle = glm::radians(std::clamp(cc.MaxSlopeAngle, 0.0f, 89.0f));
+		settings.mEnhancedInternalEdgeRemoval = true;
+
+		uint64_t userData = PackBodyUserData((entt::entity)entity, cc.MaskBits);
+		JPH::Ref<JPH::CharacterVirtual> character = new JPH::CharacterVirtual(
+			&settings,
+			ToJolt(worldPos),
+			ToJolt(worldRot),
+			userData,
+			&m_World->PhysicsSystem
+		);
+
+		character->SetCharacterVsCharacterCollision(&m_World->CharacterVsCharacter);
+		m_World->CharacterVsCharacter.Add(character.GetPtr());
+
+		uint32_t charID = m_World->NextCharacterID++;
+		m_World->Characters[charID] = character;
+
+		cc.RuntimeCharacterID = charID;
+		cc.IsGrounded = false;
+		cc.GroundNormal = { 0.0f, 1.0f, 0.0f };
+		cc.LinearVelocity = { 0.0f, 0.0f, 0.0f };
+		cc.PreviousTranslation = worldPos;
+		cc.InterpolationInitialized = true;
+	}
+
 	void Physics3DSystem::QueuePendingMeshCollider(entt::entity entity)
 	{
 		if (std::find(m_PendingMeshColliders.begin(), m_PendingMeshColliders.end(), entity) == m_PendingMeshColliders.end())
@@ -751,11 +849,17 @@ namespace Runic2D {
 
 	void Physics3DSystem::InstantiatePhysics(Entity entity, Scene* scene)
 	{
-		if (!m_World || !entity.HasComponent<Rigidbody3DComponent>())
+		if (!m_World)
 			return;
 
-		auto& rb3d = entity.GetComponent<Rigidbody3DComponent>();
+		if (!entity.HasComponent<Rigidbody3DComponent>())
+		{
+			if (entity.HasComponent<CharacterController3DComponent>())
+				InstantiateCharacter(entity, scene);
+			return;
+		}
 
+		auto& rb3d = entity.GetComponent<Rigidbody3DComponent>();
 		// Si ja tenia un cos previ, el netegem primer
 		if (rb3d.RuntimeBodyID != INVALID_BODY_3D_ID)
 		{
@@ -870,7 +974,25 @@ namespace Runic2D {
 
 	void Physics3DSystem::SetCollisionEnabled(Entity entity, bool enabled)
 	{
-		if (!m_World || !entity.HasComponent<Rigidbody3DComponent>())
+		if (!m_World)
+			return;
+
+		if (entity.HasComponent<CharacterController3DComponent>())
+		{
+			auto& cc = entity.GetComponent<CharacterController3DComponent>();
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it != m_World->Characters.end() && it->second)
+			{
+				uint32_t mask = enabled ? cc.MaskBits : 0u;
+				uint64_t userData = PackBodyUserData((entt::entity)entity, mask);
+				it->second->SetUserData(userData);
+				if (!it->second->GetInnerBodyID().IsInvalid())
+					m_World->PhysicsSystem.GetBodyInterface().SetUserData(it->second->GetInnerBodyID(), userData);
+			}
+			return;
+		}
+
+		if (!entity.HasComponent<Rigidbody3DComponent>())
 			return;
 
 		auto& rb3d = entity.GetComponent<Rigidbody3DComponent>();
@@ -924,8 +1046,16 @@ namespace Runic2D {
 			InstantiatePhysics(entity, scene);
 		}
 
+		auto charView = scene->GetEntityRegistry().view<CharacterController3DComponent>();
+		for (auto e : charView)
+		{
+			Entity entity{ e, scene };
+			InstantiateCharacter(entity, scene);
+		}
+
 		m_World->PhysicsSystem.OptimizeBroadPhase();
 		scene->GetEntityRegistry().on_destroy<Rigidbody3DComponent>().connect<&Physics3DSystem::OnRigidbodyDestroyed>(this);
+		scene->GetEntityRegistry().on_destroy<CharacterController3DComponent>().connect<&Physics3DSystem::OnCharacterDestroyed>(this);
 	}
 
 	void Physics3DSystem::CleanupWorld(Scene* scene)
@@ -933,6 +1063,7 @@ namespace Runic2D {
 		if (scene)
 		{
 			scene->GetEntityRegistry().on_destroy<Rigidbody3DComponent>().disconnect<&Physics3DSystem::OnRigidbodyDestroyed>(this);
+			scene->GetEntityRegistry().on_destroy<CharacterController3DComponent>().disconnect<&Physics3DSystem::OnCharacterDestroyed>(this);
 
 			auto view = scene->GetEntityRegistry().view<Rigidbody3DComponent>();
 			for (auto e : view)
@@ -941,8 +1072,22 @@ namespace Runic2D {
 				rb3d.RuntimeBodyID = INVALID_BODY_3D_ID;
 				rb3d.InterpolationInitialized = false;
 			}
+
+			auto charView = scene->GetEntityRegistry().view<CharacterController3DComponent>();
+			for (auto e : charView)
+			{
+				auto& cc = charView.get<CharacterController3DComponent>(e);
+				cc.RuntimeCharacterID = INVALID_BODY_3D_ID;
+				cc.IsGrounded = false;
+				cc.InterpolationInitialized = false;
+			}
 		}
 
+		if (m_World)
+		{
+			m_World->CharacterVsCharacter.mCharacters.clear();
+			m_World->Characters.clear();
+		}
 		m_PendingMeshColliders.clear();
 		m_World.reset();
 	}
@@ -1025,6 +1170,57 @@ namespace Runic2D {
 			}
 		}
 
+		auto charView = registry.view<TransformComponent, CharacterController3DComponent>();
+		for (auto e : charView)
+		{
+			auto& cc = charView.get<CharacterController3DComponent>(e);
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it == m_World->Characters.end() || !it->second)
+				continue;
+
+			JPH::CharacterVirtual* character = it->second.GetPtr();
+			cc.PreviousTranslation = ToGlm(character->GetPosition());
+			cc.InterpolationInitialized = true;
+
+			JPH::Vec3 gravity = ToJolt(m_Gravity) * cc.GravityFactor;
+			JPH::Vec3 vel = character->GetLinearVelocity();
+
+			if (character->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround)
+			{
+				if (vel.GetY() < 0.0f)
+					vel.SetY(0.0f);
+			}
+			else
+			{
+				vel += gravity * (float)ts;
+			}
+
+			character->SetLinearVelocity(vel);
+
+			JPH::CharacterVirtual::ExtendedUpdateSettings updateSettings;
+			updateSettings.mStickToFloorStepDown = JPH::Vec3(0.0f, -std::max(0.0f, cc.StepDownHeight), 0.0f);
+			updateSettings.mWalkStairsStepUp = JPH::Vec3(0.0f, std::max(0.0f, cc.StepUpHeight), 0.0f);
+
+			JPH::ObjectLayer objLayer = MakeObjectLayer(Rigidbody3DComponent::BodyType::Kinematic, cc.CategoryBits);
+			LayerMaskObjectLayerFilter layerFilter(cc.MaskBits);
+			QueryBodyFilter bodyFilter(character->GetInnerBodyID(), false);
+
+			character->ExtendedUpdate(
+				(float)ts,
+				gravity,
+				updateSettings,
+				m_World->PhysicsSystem.GetDefaultBroadPhaseLayerFilter(objLayer),
+				layerFilter,
+				bodyFilter,
+				{},
+				*m_World->TempAllocator
+			);
+
+			cc.LinearVelocity = ToGlm(character->GetLinearVelocity());
+			cc.IsGrounded = (character->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround);
+			cc.GroundNormal = ToGlm(character->GetGroundNormal());
+		}
+
 		const int collisionSteps = 1;
 		m_World->PhysicsSystem.Update((float)ts, collisionSteps, m_World->TempAllocator.get(), m_World->JobSystem.get());
 
@@ -1043,10 +1239,21 @@ namespace Runic2D {
 			Entity entityA{ ev.EntityA, scene };
 			Entity entityB{ ev.EntityB, scene };
 
+			auto allowsSensor = [](Entity ent) {
+				if (ent.HasComponent<Rigidbody3DComponent>()) return ent.GetComponent<Rigidbody3DComponent>().EnableSensorEvents;
+				if (ent.HasComponent<CharacterController3DComponent>()) return ent.GetComponent<CharacterController3DComponent>().EnableSensorEvents;
+				return false;
+				};
+			auto allowsContact = [](Entity ent) {
+				if (ent.HasComponent<Rigidbody3DComponent>()) return ent.GetComponent<Rigidbody3DComponent>().EnableContactEvents;
+				if (ent.HasComponent<CharacterController3DComponent>()) return ent.GetComponent<CharacterController3DComponent>().EnableContactEvents;
+				return false;
+				};
+
 			if (ev.IsSensor)
 			{
-				bool allowA = entityA.HasComponent<Rigidbody3DComponent>() && entityA.GetComponent<Rigidbody3DComponent>().EnableSensorEvents;
-				bool allowB = entityB.HasComponent<Rigidbody3DComponent>() && entityB.GetComponent<Rigidbody3DComponent>().EnableSensorEvents;
+				bool allowA = allowsSensor(entityA);
+				bool allowB = allowsSensor(entityB);
 
 				if (allowA && entityA.HasComponent<NativeScriptComponent>())
 				{
@@ -1061,8 +1268,8 @@ namespace Runic2D {
 			}
 			else
 			{
-				bool allowA = entityA.HasComponent<Rigidbody3DComponent>() && entityA.GetComponent<Rigidbody3DComponent>().EnableContactEvents;
-				bool allowB = entityB.HasComponent<Rigidbody3DComponent>() && entityB.GetComponent<Rigidbody3DComponent>().EnableContactEvents;
+				bool allowA = allowsContact(entityA);
+				bool allowB = allowsContact(entityB);
 
 				if (allowA && entityA.HasComponent<NativeScriptComponent>())
 				{
@@ -1076,6 +1283,33 @@ namespace Runic2D {
 				}
 			}
 		}
+	}
+
+	static void WriteWorldPoseToTransform(entt::registry& registry, entt::entity e, const glm::vec3& worldPos, const glm::quat* optWorldRot)
+	{
+		auto& transform = registry.get<TransformComponent>(e);
+
+		if (registry.all_of<RelationshipComponent>(e))
+		{
+			entt::entity parentID = registry.get<RelationshipComponent>(e).Parent;
+			if (parentID != entt::null && registry.valid(parentID))
+			{
+				const glm::mat4& parentWorld = registry.get<TransformComponent>(parentID).GetWorldTransform();
+				glm::mat4 parentInv = glm::inverse(parentWorld);
+				transform.SetTranslation(glm::vec3(parentInv * glm::vec4(worldPos, 1.0f)));
+				if (optWorldRot)
+				{
+					glm::quat parentRot = glm::quat_cast(glm::mat3(parentWorld));
+					glm::quat localRot = glm::normalize(glm::inverse(parentRot) * (*optWorldRot));
+					transform.SetRotation(glm::eulerAngles(localRot));
+				}
+				return;
+			}
+		}
+
+		transform.SetTranslation(worldPos);
+		if (optWorldRot)
+			transform.SetRotation(glm::eulerAngles(*optWorldRot));
 	}
 
 	void Physics3DSystem::OnUpdate(Timestep ts, Scene* scene)
@@ -1094,69 +1328,82 @@ namespace Runic2D {
 			m_SyncEntities.push_back(e);
 
 		uint32_t count = (uint32_t)m_SyncEntities.size();
-		if (count == 0) return;
+		if (count > 0)
+		{
+			const auto& bodyInterface = m_World->PhysicsSystem.GetBodyInterface();
+			const uint32_t groupSize = 64;
 
-		const auto& bodyInterface = m_World->PhysicsSystem.GetBodyInterface();
-		const uint32_t groupSize = 64;
-
-		auto stats = JobSystem::Dispatch(count, groupSize, [&registry, this, &bodyInterface, alpha, scene](uint32_t start, uint32_t end)
-			{
-				R2D_PROFILE_SCOPE("Physics3D Sync Job");
-
-				for (uint32_t i = start; i < end; i++)
+			auto stats = JobSystem::Dispatch(count, groupSize, [&registry, this, &bodyInterface, alpha](uint32_t start, uint32_t end)
 				{
-					entt::entity e = m_SyncEntities[i];
-					auto& rb = registry.get<Rigidbody3DComponent>(e);
-					if (rb.RuntimeBodyID == INVALID_BODY_3D_ID || rb.Type != Rigidbody3DComponent::BodyType::Dynamic)
-						continue;
+					R2D_PROFILE_SCOPE("Physics3D Sync Job");
 
-					JPH::BodyID bodyID(rb.RuntimeBodyID);
-					JPH::RVec3 pos;
-					JPH::Quat rot;
-					bodyInterface.GetPositionAndRotation(bodyID, pos, rot);
-
-					glm::vec3 worldPos = glm::mix(rb.PreviousTranslation, ToGlm(pos), alpha);
-					glm::quat worldRot = glm::slerp(rb.PreviousRotation, ToGlm(rot), alpha);
-
-					auto& transform = registry.get<TransformComponent>(e);
-
-					// Si té pare, convertim d'espai món a espai local del pare
-					if (registry.all_of<RelationshipComponent>(e))
+					for (uint32_t i = start; i < end; i++)
 					{
-						entt::entity parentID = registry.get<RelationshipComponent>(e).Parent;
-						if (parentID != entt::null && registry.valid(parentID))
-						{
-							glm::mat4 parentInv = glm::inverse(registry.get<TransformComponent>(parentID).GetWorldTransform());
-							glm::vec3 localPos = glm::vec3(parentInv * glm::vec4(worldPos, 1.0f));
-							glm::quat parentRot = glm::quat_cast(glm::mat3(registry.get<TransformComponent>(parentID).GetWorldTransform()));
-							glm::quat localRot = glm::normalize(glm::inverse(parentRot) * worldRot);
-
-							transform.SetTranslation(localPos);
-							transform.SetRotation(glm::eulerAngles(localRot));
+						entt::entity e = m_SyncEntities[i];
+						auto& rb = registry.get<Rigidbody3DComponent>(e);
+						if (rb.RuntimeBodyID == INVALID_BODY_3D_ID || rb.Type != Rigidbody3DComponent::BodyType::Dynamic)
 							continue;
-						}
+
+						JPH::BodyID bodyID(rb.RuntimeBodyID);
+						JPH::RVec3 pos;
+						JPH::Quat rot;
+						bodyInterface.GetPositionAndRotation(bodyID, pos, rot);
+
+						glm::vec3 worldPos = glm::mix(rb.PreviousTranslation, ToGlm(pos), alpha);
+						glm::quat worldRot = glm::slerp(rb.PreviousRotation, ToGlm(rot), alpha);
+						WriteWorldPoseToTransform(registry, e, worldPos, &worldRot);
 					}
+				});
 
-					transform.SetTranslation(worldPos);
-					transform.SetRotation(glm::eulerAngles(worldRot));
-				}
-			});
+			if (stats.GroupsDispatched > 0)
+				JobSystem::Wait();
+		}
 
-		if (stats.GroupsDispatched > 0)
-			JobSystem::Wait();
+		auto charView = registry.view<TransformComponent, CharacterController3DComponent>();
+		m_SyncCharacterEntities.clear();
+		for (auto e : charView)
+			m_SyncCharacterEntities.push_back(e);
+
+		for (entt::entity e : m_SyncCharacterEntities)
+		{
+			auto& cc = registry.get<CharacterController3DComponent>(e);
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it == m_World->Characters.end() || !it->second)
+				continue;
+
+			glm::vec3 currentPos = ToGlm(it->second->GetPosition());
+			glm::vec3 worldPos = cc.InterpolationInitialized ? glm::mix(cc.PreviousTranslation, currentPos, alpha) : currentPos;
+			WriteWorldPoseToTransform(registry, e, worldPos, nullptr);
+		}
 	}
 
 	static bool TryGetValidBodyID(const Physics3DWorldData* world, Entity entity, JPH::BodyID& outBodyID)
 	{
-		if (!world || !entity || !entity.HasComponent<Rigidbody3DComponent>())
+		if (!world || !entity)
 			return false;
 
-		uint32_t rawID = entity.GetComponent<Rigidbody3DComponent>().RuntimeBodyID;
-		if (rawID == INVALID_BODY_3D_ID)
-			return false;
+		if (entity.HasComponent<Rigidbody3DComponent>())
+		{
+			uint32_t rawID = entity.GetComponent<Rigidbody3DComponent>().RuntimeBodyID;
+			if (rawID != INVALID_BODY_3D_ID)
+			{
+				outBodyID = JPH::BodyID(rawID);
+				return true;
+			}
+		}
 
-		outBodyID = JPH::BodyID(rawID);
-		return true;
+		if (entity.HasComponent<CharacterController3DComponent>())
+		{
+			uint32_t charID = entity.GetComponent<CharacterController3DComponent>().RuntimeCharacterID;
+			auto it = world->Characters.find(charID);
+			if (it != world->Characters.end() && it->second && !it->second->GetInnerBodyID().IsInvalid())
+			{
+				outBodyID = it->second->GetInnerBodyID();
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	void Physics3DSystem::AddForce(Entity entity, const glm::vec3& force)
@@ -1189,6 +1436,18 @@ namespace Runic2D {
 
 	void Physics3DSystem::SetLinearVelocity(Entity entity, const glm::vec3& velocity)
 	{
+		if (m_World && entity && entity.HasComponent<CharacterController3DComponent>())
+		{
+			auto& cc = entity.GetComponent<CharacterController3DComponent>();
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it != m_World->Characters.end() && it->second)
+			{
+				it->second->SetLinearVelocity(ToJolt(velocity));
+				cc.LinearVelocity = velocity;
+			}
+			return;
+		}
+
 		JPH::BodyID bodyID;
 		if (!TryGetValidBodyID(m_World.get(), entity, bodyID)) return;
 		m_World->PhysicsSystem.GetBodyInterface().SetLinearVelocity(bodyID, ToJolt(velocity));
@@ -1196,9 +1455,42 @@ namespace Runic2D {
 
 	glm::vec3 Physics3DSystem::GetLinearVelocity(Entity entity) const
 	{
+		if (m_World && entity && entity.HasComponent<CharacterController3DComponent>())
+		{
+			const auto& cc = entity.GetComponent<CharacterController3DComponent>();
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it != m_World->Characters.end() && it->second)
+				return ToGlm(it->second->GetLinearVelocity());
+			return glm::vec3(0.0f);
+		}
+
 		JPH::BodyID bodyID;
 		if (!TryGetValidBodyID(m_World.get(), entity, bodyID)) return glm::vec3(0.0f);
 		return ToGlm(m_World->PhysicsSystem.GetBodyInterface().GetLinearVelocity(bodyID));
+	}
+
+	bool Physics3DSystem::IsCharacterGrounded(Entity entity) const
+	{
+		if (!m_World || !entity || !entity.HasComponent<CharacterController3DComponent>())
+			return false;
+
+		const auto& cc = entity.GetComponent<CharacterController3DComponent>();
+		auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+		if (it != m_World->Characters.end() && it->second)
+			return it->second->GetGroundState() == JPH::CharacterVirtual::EGroundState::OnGround;
+		return false;
+	}
+
+	glm::vec3 Physics3DSystem::GetCharacterGroundNormal(Entity entity) const
+	{
+		if (!m_World || !entity || !entity.HasComponent<CharacterController3DComponent>())
+			return { 0.0f, 1.0f, 0.0f };
+
+		const auto& cc = entity.GetComponent<CharacterController3DComponent>();
+		auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+		if (it != m_World->Characters.end() && it->second)
+			return ToGlm(it->second->GetGroundNormal());
+		return { 0.0f, 1.0f, 0.0f };
 	}
 
 	void Physics3DSystem::SetAngularVelocity(Entity entity, const glm::vec3& angularVelocity)
@@ -1217,10 +1509,38 @@ namespace Runic2D {
 
 	void Physics3DSystem::SetPositionAndRotation(Entity entity, const glm::vec3& worldPosition, const glm::quat& worldRotation)
 	{
+		glm::quat normRot = glm::normalize(worldRotation);
+
+		if (m_World && entity && entity.HasComponent<CharacterController3DComponent>())
+		{
+			auto& cc = entity.GetComponent<CharacterController3DComponent>();
+			auto it = m_World->Characters.find(cc.RuntimeCharacterID);
+			if (it != m_World->Characters.end() && it->second)
+			{
+				JPH::CharacterVirtual* character = it->second.GetPtr();
+				character->SetPosition(ToJolt(worldPosition));
+				character->SetRotation(ToJolt(normRot));
+
+				JPH::ObjectLayer objLayer = MakeObjectLayer(Rigidbody3DComponent::BodyType::Kinematic, cc.CategoryBits);
+				LayerMaskObjectLayerFilter layerFilter(cc.MaskBits);
+				QueryBodyFilter bodyFilter(character->GetInnerBodyID(), false);
+				character->RefreshContacts(
+					m_World->PhysicsSystem.GetDefaultBroadPhaseLayerFilter(objLayer),
+					layerFilter,
+					bodyFilter,
+					{},
+					*m_World->TempAllocator
+				);
+
+				cc.PreviousTranslation = worldPosition;
+				cc.InterpolationInitialized = true;
+			}
+			return;
+		}
+
 		JPH::BodyID bodyID;
 		if (!TryGetValidBodyID(m_World.get(), entity, bodyID)) return;
 
-		glm::quat normRot = glm::normalize(worldRotation);
 		m_World->PhysicsSystem.GetBodyInterface().SetPositionAndRotation(
 			bodyID, ToJolt(worldPosition), ToJolt(normRot), JPH::EActivation::Activate);
 

@@ -534,7 +534,7 @@ namespace Runic2D {
 			{
 				if (init2D && entity.HasComponent<Rigidbody2DComponent>())
 					phys2D->InstantiatePhysics(entity, scene);
-				if (init3D && entity.HasComponent<Rigidbody3DComponent>())
+				if (init3D && (entity.HasComponent<Rigidbody3DComponent>() || entity.HasComponent<CharacterController3DComponent>()))
 					phys3D->InstantiatePhysics(entity, scene);
 			}
 		}
