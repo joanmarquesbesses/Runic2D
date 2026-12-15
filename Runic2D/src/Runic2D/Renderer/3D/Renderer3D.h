@@ -46,7 +46,10 @@ namespace Runic2D {
 		glm::vec4 ShadowParams{ 0.0f, 0.005f, 0.0f, 0.0f }; // x = activa (1/0), y = bias, z = IBL actiu, w = IBL intensity
 		glm::mat4 SpotLightSpaceMatrix{ 1.0f };
 		glm::vec4 SpotShadowParams{ 0.0f, 0.0008f, 20.0f, 0.0f }; // x = activa (1/0), y = bias, z = range
-		int PointLightCount = 0;
+		int PointLightCount = 0; // Total de llums puntuals + focus al cluster buffer
+		uint32_t DirectionalLightStatsCount = 0;
+		uint32_t PointLightStatsCount = 0;
+		uint32_t SpotLightStatsCount = 0;
 		bool ClusteredEnabled = true;
 	};
 
@@ -128,12 +131,19 @@ namespace Runic2D {
 		struct Statistics
 		{
 			uint32_t DrawCalls = 0;
+			uint32_t InstancedDrawCalls = 0;
+			uint32_t DepthPrepassDrawCalls = 0;
+			uint32_t ShadowDrawCalls = 0;
 			uint32_t MeshCount = 0;
 			uint32_t CulledCount = 0;
 			uint32_t ShadowCulledCount = 0;
 			uint32_t VertexCount = 0;
 			uint32_t IndexCount = 0;
+			uint32_t DirectionalLightCount = 0;
 			uint32_t PointLightCount = 0;
+			uint32_t SpotLightCount = 0;
+			bool HasDirectionalShadow = false;
+			bool HasSpotShadow = false;
 		};
 
 		static void AddCulledCount(uint32_t count);

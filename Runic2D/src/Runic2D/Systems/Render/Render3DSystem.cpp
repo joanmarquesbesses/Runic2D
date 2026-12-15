@@ -130,10 +130,12 @@ namespace Runic2D {
 
 		auto& registry = scene->GetEntityRegistry();
 
+		uint32_t dirLightCount = 0;
 		bool foundDirLight = false;
 		auto dirLightView = registry.view<TransformComponent, DirectionalLightComponent>();
 		dirLightView.each([&](auto entityID, auto& tc, auto& dl)
 			{
+				dirLightCount++;
 				if (foundDirLight)
 					return;
 
@@ -146,6 +148,7 @@ namespace Runic2D {
 				foundDirLight = true;
 			});
 
+		uint32_t pointLightCount = 0;
 		m_PointLights.clear();
 		auto pointLightView = registry.view<TransformComponent, PointLight3DComponent>();
 		pointLightView.each([&](auto entityID, auto& tc, auto& pl)
@@ -153,6 +156,7 @@ namespace Runic2D {
 				if (m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
 					return;
 
+				pointLightCount++;
 				Entity lightEntity{ entityID, scene };
 				glm::vec3 worldPos = glm::vec3(lightEntity.GetWorldTransform()[3]);
 
@@ -163,12 +167,14 @@ namespace Runic2D {
 				m_PointLights.push_back(dst);
 			});
 
+		uint32_t spotLightCount = 0;
 		auto spotLightView = registry.view<TransformComponent, SpotLight3DComponent>();
 		spotLightView.each([&](auto entityID, auto& tc, auto& sl)
 			{
 				if (m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
 					return;
 
+				spotLightCount++;
 				Entity lightEntity{ entityID, scene };
 				glm::mat4 worldTx = lightEntity.GetWorldTransform();
 				glm::vec3 worldPos = glm::vec3(worldTx[3]);
@@ -189,6 +195,9 @@ namespace Runic2D {
 			});
 
 		lighting.PointLightCount = (int)m_PointLights.size();
+		lighting.DirectionalLightStatsCount = dirLightCount;
+		lighting.PointLightStatsCount = pointLightCount;
+		lighting.SpotLightStatsCount = spotLightCount;
 		lighting.LightSpaceMatrices = m_CascadeMatrices;
 		lighting.CascadePlaneDistances = m_CascadePlaneDistances;
 		lighting.CascadeBiasScales = m_CascadeBiasScales;

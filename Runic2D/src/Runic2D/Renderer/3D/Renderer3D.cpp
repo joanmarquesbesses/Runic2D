@@ -354,7 +354,11 @@ namespace Runic2D {
 		s_Data.LightsBuffer.Counts = glm::ivec4(lighting.PointLightCount, lighting.ClusteredEnabled ? 1 : 0, 0, 0);
 		s_Data.LightsBuffer.SpotLightSpaceMatrix = lighting.SpotLightSpaceMatrix;
 		s_Data.LightsBuffer.SpotShadowParams = lighting.SpotShadowParams;
-		s_Data.Stats.PointLightCount = (uint32_t)lighting.PointLightCount;
+		s_Data.Stats.DirectionalLightCount = lighting.DirectionalLightStatsCount;
+		s_Data.Stats.PointLightCount = lighting.PointLightStatsCount;
+		s_Data.Stats.SpotLightCount = lighting.SpotLightStatsCount;
+		s_Data.Stats.HasDirectionalShadow = lighting.ShadowParams.x > 0.5f;
+		s_Data.Stats.HasSpotShadow = lighting.SpotShadowParams.x > 0.5f;
 
 		s_Data.LightsUniformBuffer->SetData(&s_Data.LightsBuffer, sizeof(Renderer3DData::LightsUBOData));
 	}
@@ -397,6 +401,7 @@ namespace Runic2D {
 		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
 		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", 0.0f);
 		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
+		s_Data.Stats.ShadowDrawCalls++;
 	}
 
 	void Renderer3D::DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset,
@@ -419,6 +424,7 @@ namespace Runic2D {
 				tex->Bind(0);
 		}
 		RenderCommand::DrawIndexed(vertexArray);
+		s_Data.Stats.ShadowDrawCalls++;
 	}
 
 	void Renderer3D::DrawCube(const glm::mat4& transform, const glm::vec4& color, int entityID)
@@ -489,7 +495,7 @@ namespace Runic2D {
 		}
 	}
 
-	static void SubmitInstancedShaderBatch(
+	static uint32_t SubmitInstancedShaderBatch(
 		const Ref<Shader>& shader,
 		const Ref<VertexArray>& vertexArray,
 		const Ref<VertexBuffer>& instanceBuffer,
@@ -498,11 +504,12 @@ namespace Runic2D {
 		bool twoSided)
 	{
 		if (!shader || !vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
-			return;
+			return 0;
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
 		shader->SetInt("u_UseInstancing", 1);
 
+		uint32_t drawCalls = 0;
 		size_t total = instances.size();
 		size_t offset = 0;
 
@@ -511,10 +518,12 @@ namespace Runic2D {
 			uint32_t batchCount = (uint32_t)std::min<size_t>(maxInstancesPerBatch, total - offset);
 			instanceBuffer->SetData(instances.data() + offset, batchCount * sizeof(InstanceData));
 			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
+			drawCalls++;
 			offset += batchCount;
 		}
 
 		shader->SetInt("u_UseInstancing", 0);
+		return drawCalls;
 	}
 
 	void Renderer3D::BeginDepthPrepass()
@@ -539,11 +548,12 @@ namespace Runic2D {
 		s_Data.DepthPrepassShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
 		s_Data.DepthPrepassShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
 		RenderCommand::DrawIndexed(vertexArray);
+		s_Data.Stats.DepthPrepassDrawCalls++;
 	}
 
 	void Renderer3D::DrawDepthSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided)
 	{
-		SubmitInstancedShaderBatch(
+		s_Data.Stats.DepthPrepassDrawCalls += SubmitInstancedShaderBatch(
 			s_Data.DepthPrepassShader,
 			vertexArray,
 			s_Data.InstanceVertexBuffer,
@@ -610,6 +620,7 @@ namespace Runic2D {
 			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
 
 			s_Data.Stats.DrawCalls++;
+			s_Data.Stats.InstancedDrawCalls++;
 			s_Data.Stats.MeshCount += batchCount;
 			s_Data.Stats.VertexCount += vertexCount * batchCount;
 			s_Data.Stats.IndexCount += indexCount * batchCount;
@@ -645,6 +656,7 @@ namespace Runic2D {
 			uint32_t batchCount = (uint32_t)std::min<size_t>(Renderer3DData::MaxInstancesPerBatch, total - offset);
 			s_Data.InstanceVertexBuffer->SetData(instances.data() + offset, batchCount * sizeof(InstanceData));
 			RenderCommand::DrawIndexedInstanced(vertexArray, batchCount);
+			s_Data.Stats.ShadowDrawCalls++;
 			offset += batchCount;
 		}
 

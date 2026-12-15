@@ -24,245 +24,247 @@
 #include "ImGuizmo.h"
 #include <glm/gtc/type_ptr.hpp>
 
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+
 namespace Runic2D {
 
-	void SettingsPanel::OnImGuiRender(Ref<Scene> activeScene, EditorCamera& camera, ContentBrowserPanel& contentBrowser, int& gizmoType, int& gizmoMode, bool& showColliders, bool& showFlockingGrid)
-	{
-		ImGui::Begin("Settings");
+	namespace {
 
-		// --- GIZMOS ---
-		if (ImGui::CollapsingHeader("Gizmo", ImGuiTreeNodeFlags_CollapsingHeader)) {
-			ImGui::Text("Type");
-			if (ImGui::RadioButton("Translate", gizmoType == ImGuizmo::TRANSLATE)) gizmoType = ImGuizmo::TRANSLATE;
-			ImGui::SameLine();
-			if (ImGui::RadioButton("Rotate", gizmoType == ImGuizmo::ROTATE)) gizmoType = ImGuizmo::ROTATE;
-			ImGui::SameLine();
-			if (ImGui::RadioButton("Scale", gizmoType == ImGuizmo::SCALE)) gizmoType = ImGuizmo::SCALE;
+		void DrawTooltip(const char* text)
+		{
+			if (!text || !text[0])
+				return;
 
-			ImGui::Separator();
-			ImGui::Text("Mode");
-			if (ImGui::RadioButton("Local", gizmoMode == ImGuizmo::LOCAL)) gizmoMode = ImGuizmo::LOCAL;
-			ImGui::SameLine();
-			if (ImGui::RadioButton("World", gizmoMode == ImGuizmo::WORLD)) gizmoMode = ImGuizmo::WORLD;
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+			{
+				ImGui::BeginTooltip();
+				ImGui::PushTextWrapPos(ImGui::GetFontSize() * 26.0f);
+				ImGui::TextUnformatted(text);
+				ImGui::PopTextWrapPos();
+				ImGui::EndTooltip();
+			}
 		}
 
-		// --- EDITOR CAMERA ---
-        if (ImGui::CollapsingHeader("Editor Camera", ImGuiTreeNodeFlags_CollapsingHeader))
-        {
-            EditorCamera::ProjectionType currentProjection = camera.GetProjectionType();
+		void HelpMarker(const char* text)
+		{
+			ImGui::SameLine();
+			ImGui::TextDisabled("(?)");
+			DrawTooltip(text);
+		}
 
-            if (ImGui::RadioButton("Perspective", currentProjection == EditorCamera::ProjectionType::Perspective))
-            {
-                camera.SetProjectionType(EditorCamera::ProjectionType::Perspective);
+		bool BeginStatsTable(const char* id)
+		{
+			constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersInnerV
+				| ImGuiTableFlags_RowBg
+				| ImGuiTableFlags_SizingStretchProp;
+			if (!ImGui::BeginTable(id, 2, flags))
+				return false;
+
+			ImGui::TableSetupColumn("Metric", ImGuiTableColumnFlags_WidthStretch, 0.65f);
+			ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch, 0.35f);
+			return true;
+		}
+
+		void DrawStatRowText(const char* label, const char* value, const char* tooltip = nullptr, const ImVec4* valueColor = nullptr)
+		{
+			ImGui::TableNextRow();
+			ImGui::TableSetColumnIndex(0);
+			ImGui::TextUnformatted(label);
+			if (tooltip)
+				DrawTooltip(tooltip);
+
+			ImGui::TableSetColumnIndex(1);
+			if (valueColor)
+				ImGui::TextColored(*valueColor, "%s", value);
+			else
+				ImGui::TextUnformatted(value);
+		}
+
+		void DrawStatRowU32(const char* label, uint32_t value, const char* tooltip = nullptr)
+		{
+			char buf[32];
+			std::snprintf(buf, sizeof(buf), "%u", value);
+			DrawStatRowText(label, buf, tooltip);
+		}
+
+		void DrawStatRowInt(const char* label, int value, const char* tooltip = nullptr)
+		{
+			char buf[32];
+			std::snprintf(buf, sizeof(buf), "%d", value);
+			DrawStatRowText(label, buf, tooltip);
+		}
+
+		void DrawEditorTab(EditorCamera& camera, ContentBrowserPanel& contentBrowser, int& gizmoType, int& gizmoMode)
+		{
+			ImGui::SeparatorText("Gizmo");
+			ImGui::TextUnformatted("Type");
+			if (ImGui::RadioButton("Translate", gizmoType == ImGuizmo::TRANSLATE))
+				gizmoType = ImGuizmo::TRANSLATE;
+			DrawTooltip("Move the selected entity along the active coordinate axes.");
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Rotate", gizmoType == ImGuizmo::ROTATE))
+				gizmoType = ImGuizmo::ROTATE;
+			DrawTooltip("Rotate the selected entity around its pivot.");
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Scale", gizmoType == ImGuizmo::SCALE))
+				gizmoType = ImGuizmo::SCALE;
+			DrawTooltip("Scale the selected entity along its axes.");
+
+			ImGui::Spacing();
+			ImGui::TextUnformatted("Space");
+			if (ImGui::RadioButton("Local", gizmoMode == ImGuizmo::LOCAL))
+				gizmoMode = ImGuizmo::LOCAL;
+			DrawTooltip("Align gizmo axes with the entity's own rotation.");
+			ImGui::SameLine();
+			if (ImGui::RadioButton("World", gizmoMode == ImGuizmo::WORLD))
+				gizmoMode = ImGuizmo::WORLD;
+			DrawTooltip("Align gizmo axes with global world coordinates.");
+
+			ImGui::Spacing();
+			ImGui::SeparatorText("Editor Camera");
+			EditorCamera::ProjectionType currentProjection = camera.GetProjectionType();
+
+			if (ImGui::RadioButton("Perspective", currentProjection == EditorCamera::ProjectionType::Perspective))
+			{
+				camera.SetProjectionType(EditorCamera::ProjectionType::Perspective);
 				camera.SetRotationLocked(false);
-            }
+			}
+			DrawTooltip("3D perspective viewport camera with depth foreshortening.");
 
-            ImGui::SameLine();
-
-            if (ImGui::RadioButton("Orthographic", currentProjection == EditorCamera::ProjectionType::Orthographic))
-            {
-                camera.SetProjectionType(EditorCamera::ProjectionType::Orthographic);
-                camera.SetRotationLocked(true);
-            }
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            bool isLocked = camera.IsRotationLocked();
-            if (ImGui::Checkbox("Lock Rotation", &isLocked))
-                camera.SetRotationLocked(isLocked);
-
-            if (camera.GetProjectionType() == EditorCamera::ProjectionType::Perspective)
-            {
-                float fov = camera.GetFOV();
-                if (ImGui::DragFloat("Vertical FOV", &fov, 1.0f, 1.0f, 179.0f))
-                    camera.SetFOV(fov);
-
-                float nearClip = camera.GetNearClip();
-                if (ImGui::DragFloat("Near Clip", &nearClip, 0.1f, 0.001f, 10000.0f))
-                    camera.SetNearClip(nearClip);
-
-                float farClip = camera.GetFarClip();
-                if (ImGui::DragFloat("Far Clip", &farClip, 10.0f, nearClip, 100000.0f))
-                    camera.SetFarClip(farClip);
-            }
-            else
-            {
-                float orthoSize = camera.GetOrthographicSize();
-                if (ImGui::DragFloat("Size (Zoom)", &orthoSize, 0.1f, 0.1f, 1000.0f))
-                    camera.SetOrthographicSize(orthoSize);
-
-                float orthoNear = camera.GetOrthographicNearClip();
-                if (ImGui::DragFloat("Near Clip", &orthoNear, 0.1f, -100.0f, 100.0f))
-                    camera.SetOrthographicNearClip(orthoNear);
-
-                float orthoFar = camera.GetOrthographicFarClip();
-                if (ImGui::DragFloat("Far Clip", &orthoFar, 0.1f, orthoNear, 10000.0f))
-                    camera.SetOrthographicFarClip(orthoFar);
-
-                ImGui::TextDisabled("(In Ortho mode, 'Size' controls the Zoom level)");
-            }
-        }
-
-		// --- CONTENT BROWSER SETTINGS (NOU) ---
-		if (ImGui::CollapsingHeader("Content Browser", ImGuiTreeNodeFlags_CollapsingHeader))
-		{
-			ImGui::SliderFloat("Thumbnail Size", &contentBrowser.GetThumbnailSize(), 16, 512);
-			ImGui::SliderFloat("Padding", &contentBrowser.GetPadding(), 0, 32);
-		}
-
-		// --- STATS ---
-		if (ImGui::CollapsingHeader("Stats", ImGuiTreeNodeFlags_CollapsingHeader)) {
-			auto stats = Renderer2D::GetStats();
-			ImGui::Text("Draw Calls: %d", stats.DrawCalls);
-			ImGui::Text("Quads: %d", stats.QuadCount);
-			ImGui::Text("Vertices: %d", stats.GetTotalVertexCount());
-			ImGui::Text("Indices: %d", stats.GetTotalIndexCount());
-			ImGui::Text("FPS: %.1f", Application::Get().GetAverageFPS());
-
-			ImGui::Separator();
-			auto stats3D = Renderer3D::GetStats();
-			ImGui::Text("3D Draw Calls: %d", stats3D.DrawCalls);
-			ImGui::Text("3D Meshes: %d", stats3D.MeshCount);
-			ImGui::Text("3D Vertices: %d", stats3D.VertexCount);
-			ImGui::Text("3D Indices: %d", stats3D.IndexCount);
-			ImGui::Text("3D Culled: %d", stats3D.CulledCount);
-			ImGui::Text("3D Shadow Culled: %d", stats3D.ShadowCulledCount);
-			ImGui::Text("3D Point Lights: %d", stats3D.PointLightCount);
-
-			ImGui::Separator();
-			ImGui::Text("Flush Reasons:");
-			static const char* reasons[] = { "Scene End", "Vertex/Index Limit", "Texture Limit", "Primitive Change", "UI ZIndex Change", "Shader Change" };
-			for (int i = 0; i < (int)Renderer2D::FlushReason::Count; i++)
+			ImGui::SameLine();
+			if (ImGui::RadioButton("Orthographic", currentProjection == EditorCamera::ProjectionType::Orthographic))
 			{
-				if (stats.FlushReasons[i] > 0)
-					ImGui::BulletText("%s: %d", reasons[i], stats.FlushReasons[i]);
-				else
-					ImGui::TextDisabled("  %s: 0", reasons[i]);
+				camera.SetProjectionType(EditorCamera::ProjectionType::Orthographic);
+				camera.SetRotationLocked(true);
+			}
+			DrawTooltip("Flat orthographic viewport camera (ideal for 2D layout and tilemaps).");
+
+			bool isLocked = camera.IsRotationLocked();
+			if (ImGui::Checkbox("Lock Rotation", &isLocked))
+				camera.SetRotationLocked(isLocked);
+			DrawTooltip("Prevents orbiting the editor camera while panning or zooming.");
+
+			if (camera.GetProjectionType() == EditorCamera::ProjectionType::Perspective)
+			{
+				float fov = camera.GetFOV();
+				if (ImGui::DragFloat("Vertical FOV", &fov, 1.0f, 1.0f, 179.0f))
+					camera.SetFOV(fov);
+				DrawTooltip("Vertical field of view in degrees for the editor camera.");
+
+				float nearClip = camera.GetNearClip();
+				if (ImGui::DragFloat("Near Clip", &nearClip, 0.1f, 0.001f, 10000.0f))
+					camera.SetNearClip(nearClip);
+				DrawTooltip("Closest distance rendered by the editor camera. Avoid setting this too small to prevent Z-fighting.");
+
+				float farClip = camera.GetFarClip();
+				if (ImGui::DragFloat("Far Clip", &farClip, 10.0f, nearClip, 100000.0f))
+					camera.SetFarClip(farClip);
+				DrawTooltip("Maximum view distance rendered by the editor camera.");
+			}
+			else
+			{
+				float orthoSize = camera.GetOrthographicSize();
+				if (ImGui::DragFloat("Size (Zoom)", &orthoSize, 0.1f, 0.1f, 1000.0f))
+					camera.SetOrthographicSize(orthoSize);
+				DrawTooltip("Vertical world units visible in orthographic mode (controls zoom level).");
+
+				float orthoNear = camera.GetOrthographicNearClip();
+				if (ImGui::DragFloat("Near Clip", &orthoNear, 0.1f, -100.0f, 100.0f))
+					camera.SetOrthographicNearClip(orthoNear);
+				DrawTooltip("Near clipping plane distance in orthographic mode.");
+
+				float orthoFar = camera.GetOrthographicFarClip();
+				if (ImGui::DragFloat("Far Clip", &orthoFar, 0.1f, orthoNear, 10000.0f))
+					camera.SetOrthographicFarClip(orthoFar);
+				DrawTooltip("Far clipping plane distance in orthographic mode.");
 			}
 
-			ImGui::Separator();
-			ImGui::Text("Scene Stats:");
-			auto debugSys = activeScene->GetSystem<DebugSystem>();
-			if (debugSys)
-			{
-				auto stats = debugSys->GetStats(activeScene.get());
-				ImGui::BulletText("Total Entities: %d", stats.TotalEntities);
-				ImGui::BulletText("Script Updates: %d", stats.ScriptUpdates);
-				ImGui::BulletText("Active 2D Particles: %d", stats.ActiveParticles);
-				if (auto p3dSys = activeScene->GetSystem<Particle3DSystem>())
-					ImGui::BulletText("3D Particle Emitters: %d", p3dSys->GetActiveEmitterCount());
-			}
+			ImGui::Spacing();
+			ImGui::SeparatorText("Content Browser");
+			ImGui::SliderFloat("Thumbnail Size", &contentBrowser.GetThumbnailSize(), 16.0f, 512.0f);
+			DrawTooltip("Icon and thumbnail size in pixels inside the Content Browser panel.");
+			ImGui::SliderFloat("Padding", &contentBrowser.GetPadding(), 0.0f, 32.0f);
+			DrawTooltip("Spacing in pixels between Content Browser items.");
 
-			ImGui::Separator();
-			bool debugOverlay = debugSys->GetShowStats();
-			if (ImGui::Checkbox("Show Debug Overlay", &debugOverlay))
-				debugSys->SetShowStats(debugOverlay);
-
-			ImGui::Separator();
-			ImGui::Text("Toggle Threading Systems:");
+			ImGui::Spacing();
+			ImGui::SeparatorText("Engine & Threading");
 			bool jobEnabled = JobSystem::IsEnabled();
-			if (ImGui::Checkbox("Enable Multithreading (JobSystem)", &jobEnabled))
+			if (ImGui::Checkbox("Multithreading (JobSystem)", &jobEnabled))
 				JobSystem::SetEnabled(jobEnabled);
+			HelpMarker("Distributes parallel engine workloads (frustum culling, physics transform sync, animations, pathfinding) across worker threads.");
+
 			bool bgEnabled = BackgroundTaskSystem::IsEnabled();
-			if (ImGui::Checkbox("Enable Async Loading (Background)", &bgEnabled))
+			if (ImGui::Checkbox("Async Asset Loading", &bgEnabled))
 				BackgroundTaskSystem::SetEnabled(bgEnabled);
+			HelpMarker("Loads heavy assets such as 3D models on background threads so the editor stays responsive.");
 		}
 
-        // --- Physics ---
-        if (ImGui::CollapsingHeader("Physics", ImGuiTreeNodeFlags_CollapsingHeader))
-        {
-            ImGui::Checkbox("Show Physics Colliders", &showColliders);
-		}
-
-		// --- AI ---
-		if (ImGui::CollapsingHeader("AI", ImGuiTreeNodeFlags_CollapsingHeader))
+		void DrawRenderTab(Scene* scene)
 		{
-			ImGui::Checkbox("Show Flocking Grid", &showFlockingGrid);
-
-			auto debugSystem = activeScene->GetSystem<DebugSystem>();
-			if (debugSystem) {
-				bool showNav = debugSystem->GetShowNavGrid();
-				if (ImGui::Checkbox("Show Nav Grid", &showNav)) {
-					debugSystem->SetShowNavGrid(showNav);
-				}
-			}
-
-			auto pathfindingSystem = activeScene->GetSystem<PathfindingSystem>();
-			if (pathfindingSystem) {
-				float interval = pathfindingSystem->GetFlowFieldUpdateInterval();
-				if (ImGui::SliderFloat("FlowField Interval", &interval, 0.01f, 1.0f, "%.2f s")) {
-					pathfindingSystem->SetFlowFieldUpdateInterval(interval);
-				}
-			}
-		}
-
-		// --- Render ---
-		if (ImGui::CollapsingHeader("Render", ImGuiTreeNodeFlags_CollapsingHeader))
-		{
-			auto renderSystem = activeScene->GetSystem<Render2DSystem>();
-			if (renderSystem) {
-				bool lighting = renderSystem->IsLightingEnabled();
-				if (ImGui::Checkbox("Enable Lighting", &lighting))
-					renderSystem->SetLightingEnabled(lighting);
-
-				if (lighting)
-				{
-					ImGui::Indent();
-
-					bool shadows = renderSystem->IsShadowsEnabled();
-					if (ImGui::Checkbox("Enable Shadows", &shadows))
-						renderSystem->SetShadowsEnabled(shadows);
-
-					if (shadows)
-					{
-						int blurIters = renderSystem->GetShadowBlurIterations();
-						if (ImGui::SliderInt("Shadow Blur", &blurIters, 0, 20))
-							renderSystem->SetShadowBlurIterations(blurIters);
-					}
-
-					ImGui::Unindent();
-				}
-			}
-
-			ImGui::Separator();
-
-			auto sceneRenderer = activeScene->GetSceneRenderer();
-			if (sceneRenderer)
+			if (!scene)
 			{
-				auto& pp = sceneRenderer->GetPostProcessSettings();
-				ImGui::Checkbox("Enable Bloom", &pp.BloomEnabled);
+				ImGui::TextDisabled("No active scene loaded.");
+				return;
+			}
 
-				if (pp.BloomEnabled)
-				{
-					ImGui::Indent();
-					ImGui::SliderInt("Bloom Iterations", &pp.BloomIterations, 1, 30);
-					ImGui::SliderFloat("Bloom Intensity", &pp.BloomIntensity, 0.0f, 10.0f);
-					ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
-					ImGui::Unindent();
-				}
+			if (auto render3DSys = scene->GetSystem<Render3DSystem>())
+			{
+				ImGui::SeparatorText("3D Pipeline");
 
-				ImGui::Separator();
-				ImGui::Text("3D Environment");
+				bool culling = render3DSys->IsFrustumCullingEnabled();
+				if (ImGui::Checkbox("Frustum Culling", &culling))
+					render3DSys->SetFrustumCullingEnabled(culling);
+				HelpMarker("Skips submitting 3D submeshes whose bounding boxes lie outside the active camera frustum.");
+
+				bool instancing = render3DSys->IsInstancingEnabled();
+				if (ImGui::Checkbox("GPU Instancing", &instancing))
+					render3DSys->SetInstancingEnabled(instancing);
+				HelpMarker("Batches identical submeshes and materials into single instanced draw calls to reduce CPU overhead.");
+
+				bool depthPrepass = render3DSys->IsDepthPrepassEnabled();
+				if (ImGui::Checkbox("Depth Pre-Pass (Z-Prepass)", &depthPrepass))
+					render3DSys->SetDepthPrepassEnabled(depthPrepass);
+				HelpMarker("Renders opaque geometry depth first so the PBR color pass skips occluded pixels (reduces overdraw).");
+			}
+
+			if (auto sceneRenderer = scene->GetSceneRenderer())
+			{
+				ImGui::Spacing();
+				ImGui::SeparatorText("3D Environment & IBL");
+
 				auto& env = sceneRenderer->GetEnvironmentSettings();
-				ImGui::ColorEdit3("3D Ambient Color", glm::value_ptr(env.AmbientColor));
-				ImGui::SliderFloat("3D Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
+				ImGui::ColorEdit3("Ambient Color", glm::value_ptr(env.AmbientColor));
+				DrawTooltip("Base fallback ambient light tint applied to 3D PBR surfaces.");
+
+				ImGui::SliderFloat("Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
+				DrawTooltip("Intensity of the fallback ambient light term.");
 
 				const char* skyModes[] = { "None", "Procedural", "Equirectangular HDR" };
 				int currentSky = (int)env.SkyMode;
 				if (ImGui::Combo("Skybox Mode", &currentSky, skyModes, 3))
 					env.SkyMode = (SkyboxMode)currentSky;
+				DrawTooltip("Selects how the 3D background sky and environment lighting (IBL) are generated.");
 
 				if (env.SkyMode != SkyboxMode::None)
+				{
 					ImGui::SliderFloat("IBL Intensity", &env.IBLIntensity, 0.0f, 3.0f);
+					HelpMarker("Strength of Image-Based Lighting (diffuse irradiance + specular reflections) baked from the active skybox.");
+
+					ImGui::TextDisabled("IBL Status: %s", sceneRenderer->HasActiveIBL() ? "Active" : "Pending / Inactive");
+				}
 
 				if (env.SkyMode == SkyboxMode::Procedural)
 				{
 					ImGui::ColorEdit3("Zenith Color", glm::value_ptr(env.SkyZenithColor));
+					DrawTooltip("Top color of the procedural sky gradient.");
 					ImGui::ColorEdit3("Horizon Color", glm::value_ptr(env.SkyHorizonColor));
+					DrawTooltip("Horizon color where sky and ground meet.");
 					ImGui::ColorEdit3("Ground Color", glm::value_ptr(env.SkyGroundColor));
+					DrawTooltip("Lower hemisphere color below the horizon.");
 					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+					DrawTooltip("Brightness multiplier applied to the skybox.");
 				}
 				else if (env.SkyMode == SkyboxMode::EquirectangularHDR)
 				{
@@ -274,6 +276,7 @@ namespace Runic2D {
 					}
 
 					ImGui::Button(hdrLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+					DrawTooltip("Drag and drop an equirectangular .hdr texture from the Content Browser.");
 					if (ImGui::BeginDragDropTarget())
 					{
 						if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
@@ -281,7 +284,7 @@ namespace Runic2D {
 							const char* path = (const char*)payload->Data;
 							std::filesystem::path relPath(path);
 							std::string ext = relPath.extension().string();
-							std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+							std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
 							if (ext == ".hdr")
 							{
 								std::filesystem::path absPath = Project::GetAssetFileSystemPath(relPath);
@@ -305,38 +308,113 @@ namespace Runic2D {
 					}
 
 					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+					DrawTooltip("Brightness multiplier applied to the HDR environment map.");
 				}
 
-				ImGui::Separator();
-				if (auto render3DSys = activeScene->GetSystem<Render3DSystem>())
+				ImGui::Spacing();
+				ImGui::SeparatorText("Post-Processing");
+
+				auto& pp = sceneRenderer->GetPostProcessSettings();
+				ImGui::Checkbox("Enable Bloom", &pp.BloomEnabled);
+				DrawTooltip("Adds a soft glow halo around bright HDR pixels exceeding the threshold.");
+
+				if (pp.BloomEnabled)
 				{
-					bool culling = render3DSys->IsFrustumCullingEnabled();
-					if (ImGui::Checkbox("Enable Frustum Culling", &culling))
-						render3DSys->SetFrustumCullingEnabled(culling);
-
-					bool instancing = render3DSys->IsInstancingEnabled();
-					if (ImGui::Checkbox("Enable GPU Instancing", &instancing))
-						render3DSys->SetInstancingEnabled(instancing);
-
-					bool depthPrepass = render3DSys->IsDepthPrepassEnabled();
-					if (ImGui::Checkbox("Enable Depth Pre-Pass", &depthPrepass))
-						render3DSys->SetDepthPrepassEnabled(depthPrepass);
+					ImGui::Indent();
+					ImGui::SliderInt("Bloom Iterations", &pp.BloomIterations, 1, 30);
+					DrawTooltip("Number of downsample/blur passes. Higher values create a wider glow at higher GPU cost.");
+					ImGui::SliderFloat("Bloom Intensity", &pp.BloomIntensity, 0.0f, 10.0f);
+					DrawTooltip("Final blend strength of the bloom effect.");
+					ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
+					DrawTooltip("Minimum HDR luminance required for a pixel to contribute to bloom.");
+					ImGui::Unindent();
 				}
-				if (auto debugSys = activeScene->GetSystem<DebugSystem>())
+			}
+
+			if (auto render2DSys = scene->GetSystem<Render2DSystem>())
+			{
+				ImGui::Spacing();
+				ImGui::SeparatorText("2D Lighting & Shadows");
+
+				bool lighting = render2DSys->IsLightingEnabled();
+				if (ImGui::Checkbox("Enable 2D Lighting", &lighting))
+					render2DSys->SetLightingEnabled(lighting);
+				DrawTooltip("Enables dynamic 2D lightmap composition over 2D sprites and tilemaps.");
+
+				if (lighting)
 				{
-					bool show3DBounds = debugSys->GetShow3DBounds();
-					if (ImGui::Checkbox("Show 3D AABB Bounds", &show3DBounds))
-						debugSys->SetShow3DBounds(show3DBounds);
-				}
+					ImGui::Indent();
 
+					bool shadows = render2DSys->IsShadowsEnabled();
+					if (ImGui::Checkbox("Enable 2D Shadows", &shadows))
+						render2DSys->SetShadowsEnabled(shadows);
+					DrawTooltip("Projects 2D shadows from 2D shadow caster entities onto the 2D lightmap.");
+
+					if (shadows)
+					{
+						int blurIters = render2DSys->GetShadowBlurIterations();
+						if (ImGui::SliderInt("2D Shadow Blur", &blurIters, 0, 20))
+							render2DSys->SetShadowBlurIterations(blurIters);
+						DrawTooltip("Number of blur iterations applied to soften 2D lightmap shadow edges.");
+					}
+
+					ImGui::Unindent();
+				}
 			}
 		}
 
-		// --- Profiling ---
-		if (ImGui::CollapsingHeader("Profiling", ImGuiTreeNodeFlags_CollapsingHeader))
+		void DrawDebugTab(Scene* scene, bool& showColliders, bool& showFlockingGrid)
 		{
+			auto debugSys = scene ? scene->GetSystem<DebugSystem>() : nullptr;
+
+			ImGui::SeparatorText("Viewport Overlays");
+			if (debugSys)
+			{
+				bool debugOverlay = debugSys->GetShowStats();
+				if (ImGui::Checkbox("Show Debug Overlay", &debugOverlay))
+					debugSys->SetShowStats(debugOverlay);
+				DrawTooltip("Displays live FPS and basic 2D/scene counters directly inside the viewport.");
+			}
+
+			ImGui::Checkbox("Show Physics Colliders", &showColliders);
+			DrawTooltip("Draws wireframe debug shapes for active 2D/3D physics colliders and character controllers.");
+
+			if (debugSys)
+			{
+				bool show3DBounds = debugSys->GetShow3DBounds();
+				if (ImGui::Checkbox("Show 3D AABB Bounds", &show3DBounds))
+					debugSys->SetShow3DBounds(show3DBounds);
+				DrawTooltip("Draws world-space Axis-Aligned Bounding Boxes used for 3D frustum culling.");
+			}
+
+			ImGui::Spacing();
+			ImGui::SeparatorText("AI & Navigation (2D)");
+			ImGui::Checkbox("Show Flocking Grid", &showFlockingGrid);
+			DrawTooltip("Visualizes the spatial partition grid used by 2D flocking behaviors.");
+
+			if (debugSys)
+			{
+				bool showNav = debugSys->GetShowNavGrid();
+				if (ImGui::Checkbox("Show Nav Grid", &showNav))
+					debugSys->SetShowNavGrid(showNav);
+				DrawTooltip("Visualizes walkable and blocked cells of the 2D navigation grid.");
+			}
+
+			if (scene)
+			{
+				if (auto pathfindingSystem = scene->GetSystem<PathfindingSystem>())
+				{
+					float interval = pathfindingSystem->GetFlowFieldUpdateInterval();
+					if (ImGui::SliderFloat("FlowField Interval", &interval, 0.01f, 1.0f, "%.2f s"))
+						pathfindingSystem->SetFlowFieldUpdateInterval(interval);
+					DrawTooltip("Time interval between recalculations of the 2D pathfinding flow field.");
+				}
+			}
+
+			ImGui::Spacing();
+			ImGui::SeparatorText("Profiling");
 			static bool s_Profiling = false;
-			if (ImGui::Button(s_Profiling ? "Aturar Profiling" : "Iniciar Profiling"))
+			if (ImGui::Button(s_Profiling ? "Stop Profiling" : "Start Profiling"))
 			{
 				if (s_Profiling)
 					R2D_PROFILE_END_SESSION();
@@ -344,6 +422,184 @@ namespace Runic2D {
 					R2D_PROFILE_BEGIN_SESSION("Runtime", "Profiling_Result.json");
 				s_Profiling = !s_Profiling;
 			}
+			DrawTooltip("Captures CPU instrumentation scopes to Profiling_Result.json for Chrome Tracing / Perfetto.");
+
+			if (s_Profiling)
+			{
+				ImGui::SameLine();
+				ImGui::TextColored(ImVec4(0.95f, 0.35f, 0.35f, 1.0f), "Recording...");
+			}
+		}
+
+		void DrawStatsTab(Scene* scene)
+		{
+			// 1. Performance
+			ImGui::SeparatorText("Performance");
+			if (BeginStatsTable("StatsPerformance"))
+			{
+				float fps = Application::Get().GetAverageFPS();
+				ImVec4 fpsColor = ImVec4(0.35f, 0.90f, 0.45f, 1.0f);
+				if (fps < 30.0f)
+					fpsColor = ImVec4(0.95f, 0.35f, 0.35f, 1.0f);
+				else if (fps < 55.0f)
+					fpsColor = ImVec4(0.95f, 0.80f, 0.30f, 1.0f);
+
+				char fpsBuf[32];
+				std::snprintf(fpsBuf, sizeof(fpsBuf), "%.1f", fps);
+				DrawStatRowText("Average FPS", fpsBuf, "Smoothed frames per second over recent frames.", &fpsColor);
+
+				char msBuf[32];
+				if (fps > 0.001f)
+					std::snprintf(msBuf, sizeof(msBuf), "%.2f ms", 1000.0f / fps);
+				else
+					std::snprintf(msBuf, sizeof(msBuf), "-- ms");
+				DrawStatRowText("Frame Time", msBuf, "Average total CPU/GPU frame time in milliseconds.");
+
+				ImGui::EndTable();
+			}
+
+			// 2. Scene & ECS
+			ImGui::Spacing();
+			ImGui::SeparatorText("Scene & ECS");
+			if (scene)
+			{
+				auto debugSys = scene->GetSystem<DebugSystem>();
+				auto p3dSys = scene->GetSystem<Particle3DSystem>();
+
+				if (BeginStatsTable("StatsSceneECS"))
+				{
+					if (debugSys)
+					{
+						auto debugStats = debugSys->GetStats(scene);
+						DrawStatRowInt("Total Entities", debugStats.TotalEntities, "Total entities currently alive in the active scene registry.");
+						DrawStatRowInt("Script Updates", debugStats.ScriptUpdates, "Entities with active C++ NativeScript components updated this frame.");
+						DrawStatRowInt("Active 2D Particles", debugStats.ActiveParticles, "Live CPU-simulated 2D particles currently active.");
+					}
+					if (p3dSys)
+					{
+						DrawStatRowU32("Active 3D Emitters", p3dSys->GetActiveEmitterCount(), "Active GPU-simulated 3D particle emitters currently running or fading out.");
+					}
+					ImGui::EndTable();
+				}
+			}
+			else
+			{
+				ImGui::TextDisabled("No active scene loaded.");
+			}
+
+			// 3. 2D Renderer
+			ImGui::Spacing();
+			ImGui::SeparatorText("2D Renderer");
+			auto stats2D = Renderer2D::GetStats();
+			if (BeginStatsTable("StatsRenderer2D"))
+			{
+				DrawStatRowU32("Draw Calls", stats2D.DrawCalls, "Total 2D batches submitted (sprites, UI quads, lines, text).");
+				DrawStatRowU32("Quads", stats2D.QuadCount, "Total 2D quads rendered this frame.");
+				DrawStatRowU32("Vertices", stats2D.GetTotalVertexCount(), "Total 2D vertices submitted across all 2D batches.");
+				DrawStatRowU32("Indices", stats2D.GetTotalIndexCount(), "Total 2D indices submitted across all 2D batches.");
+				ImGui::EndTable();
+			}
+
+			if (ImGui::TreeNode("Flush Reasons"))
+			{
+				static const char* reasons[] = {
+					"Scene End",
+					"Vertex/Index Limit",
+					"Texture Limit",
+					"Primitive Change",
+					"UI ZIndex Change",
+					"Shader Change"
+				};
+				for (int i = 0; i < (int)Renderer2D::FlushReason::Count; i++)
+				{
+					if (stats2D.FlushReasons[i] > 0)
+						ImGui::BulletText("%s: %u", reasons[i], stats2D.FlushReasons[i]);
+					else
+						ImGui::TextDisabled("  %s: 0", reasons[i]);
+				}
+				ImGui::TreePop();
+			}
+			HelpMarker("Explains why Renderer2D had to flush a batch to the GPU this frame (e.g. texture slots full or shader/Z-index change).");
+
+			// 4. 3D Renderer
+			ImGui::Spacing();
+			ImGui::SeparatorText("3D Renderer");
+			auto stats3D = Renderer3D::GetStats();
+			if (BeginStatsTable("StatsRenderer3D"))
+			{
+				DrawStatRowU32("Color Draw Calls", stats3D.DrawCalls, "Draw calls emitted during the 3D PBR color pass (single + instanced batches).");
+				DrawStatRowU32("Instanced Batches", stats3D.InstancedDrawCalls, "Color pass draw calls batched using GPU instancing.");
+				DrawStatRowU32("Submeshes Drawn", stats3D.MeshCount, "Visible 3D submesh instances rendered after frustum culling.");
+				DrawStatRowU32("Vertices", stats3D.VertexCount, "Total vertices processed in the 3D PBR color pass.");
+				DrawStatRowU32("Indices", stats3D.IndexCount, "Total indices processed in the 3D PBR color pass.");
+				DrawStatRowU32("Frustum Culled", stats3D.CulledCount, "3D submeshes skipped because their bounding box was outside the camera frustum.");
+				DrawStatRowU32("Depth Pre-Pass Calls", stats3D.DepthPrepassDrawCalls, "Draw calls submitted during the opaque Z-prepass.");
+				DrawStatRowU32("Shadow Pass Calls", stats3D.ShadowDrawCalls, "Draw calls submitted across directional CSM cascades and spotlight shadow maps.");
+				DrawStatRowU32("Shadow Culled", stats3D.ShadowCulledCount, "Shadow-caster submeshes skipped by shadow frustum culling.");
+				ImGui::EndTable();
+			}
+
+			// 5. 3D Lights
+			ImGui::Spacing();
+			ImGui::SeparatorText("3D Lights (Clustered Forward+)");
+			if (BeginStatsTable("StatsLights3D"))
+			{
+				char dirBuf[48];
+				std::snprintf(dirBuf, sizeof(dirBuf), "%u (%s)",
+					stats3D.DirectionalLightCount,
+					stats3D.HasDirectionalShadow ? "CSM Shadows" : "No Shadows");
+				DrawStatRowText("Directional Lights", dirBuf, "Directional sun lights in scene (only the first active one casts 4-cascade CSM shadows).");
+
+				DrawStatRowU32("Point Lights", stats3D.PointLightCount, "Active 3D point lights uploaded to the Clustered Forward+ grid.");
+
+				char spotBuf[48];
+				std::snprintf(spotBuf, sizeof(spotBuf), "%u (%s)",
+					stats3D.SpotLightCount,
+					stats3D.HasSpotShadow ? "Shadow Active" : "No Shadow");
+				DrawStatRowText("Spot Lights", spotBuf, "Active 3D spotlights in the clustered light grid (first shadow-casting spotlight renders a shadow map).");
+
+				uint32_t clusteredUsed = stats3D.PointLightCount + stats3D.SpotLightCount;
+				char clusterBuf[48];
+				std::snprintf(clusterBuf, sizeof(clusterBuf), "%u / %u", clusteredUsed, MAX_CLUSTER_POINT_LIGHTS);
+				DrawStatRowText("Clustered Budget", clusterBuf, "Combined point + spot lights uploaded against MAX_CLUSTER_POINT_LIGHTS.");
+
+				ImGui::EndTable();
+			}
+		}
+
+	}
+
+	void SettingsPanel::OnImGuiRender(Ref<Scene> activeScene, EditorCamera& camera, ContentBrowserPanel& contentBrowser, int& gizmoType, int& gizmoMode, bool& showColliders, bool& showFlockingGrid)
+	{
+		ImGui::Begin("Settings");
+
+		if (ImGui::BeginTabBar("SettingsTabs"))
+		{
+			if (ImGui::BeginTabItem("Editor"))
+			{
+				DrawEditorTab(camera, contentBrowser, gizmoType, gizmoMode);
+				ImGui::EndTabItem();
+			}
+
+			if (ImGui::BeginTabItem("Render"))
+			{
+				DrawRenderTab(activeScene.get());
+				ImGui::EndTabItem();
+			}
+
+			if (ImGui::BeginTabItem("Debug"))
+			{
+				DrawDebugTab(activeScene.get(), showColliders, showFlockingGrid);
+				ImGui::EndTabItem();
+			}
+
+			if (ImGui::BeginTabItem("Stats"))
+			{
+				DrawStatsTab(activeScene.get());
+				ImGui::EndTabItem();
+			}
+
+			ImGui::EndTabBar();
 		}
 
 		ImGui::End();
