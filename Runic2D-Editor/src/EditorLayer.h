@@ -41,6 +41,8 @@ namespace Runic2D {
 		void OnSceneStop();
 
 		void OnDuplicateEntity();
+		void OnDeleteSelectedEntity();
+		void OnFocusSelectedEntity();
 
 		void NewProject();
 		void OpenProject();

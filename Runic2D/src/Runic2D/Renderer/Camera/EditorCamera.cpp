@@ -274,5 +274,13 @@ namespace Runic2D {
 			Input::SetCursorMode(CursorMode::Normal);
 		}
 	}
+
+	void EditorCamera::Focus(const glm::vec3& targetPosition, float distance)
+	{
+		m_FocalPoint = targetPosition;
+		if (m_ProjectionType == ProjectionType::Perspective)
+			m_Distance = std::max(distance, 1.0f);
+		UpdateView();
+	}
 }
 

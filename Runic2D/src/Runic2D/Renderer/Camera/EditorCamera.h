@@ -58,6 +58,7 @@ namespace Runic2D {
 		bool IsRotationLocked() const { return m_RotationLocked; }
 
 		void ResetDrag();
+		void Focus(const glm::vec3& targetPosition, float distance = 6.0f);
 		bool IsFlyMode() const { return m_IsFlyMode; }
 
 		ProjectionType GetProjectionType() const { return m_ProjectionType; }

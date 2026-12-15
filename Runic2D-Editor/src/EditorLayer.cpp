@@ -254,6 +254,24 @@ namespace Runic2D
 				ImGui::EndMenu();
 			}
 
+			if (ImGui::BeginMenu("Entity", m_SceneState == SceneState::Edit && m_EditorScene != nullptr))
+			{
+				m_SceneHierarchyPanel.DrawCreateEntityMenu();
+
+				Entity selected = m_SceneHierarchyPanel.GetSelectedEntity();
+				if (selected)
+				{
+					ImGui::Separator();
+					if (ImGui::BeginMenu("Create Child"))
+					{
+						m_SceneHierarchyPanel.DrawCreateEntityMenu(selected);
+						ImGui::EndMenu();
+					}
+				}
+
+				ImGui::EndMenu();
+			}
+
 			ImGui::EndMenuBar();
 		}
 
@@ -328,7 +346,13 @@ namespace Runic2D
 			if (ctrl) { NewScene(); return true; }
 			break;
 		case KeyCode::D:
-			if (ctrl) { OnDuplicateEntity(); return true; }
+		if (ctrl) { OnDuplicateEntity(); return true; }
+			break;
+		case KeyCode::Delete:
+			OnDeleteSelectedEntity();
+			return true;
+		case KeyCode::F:
+			if (!ctrl) { OnFocusSelectedEntity(); return true; }
 			break;
 		
 			// Camera 2D / 3D
@@ -526,6 +550,39 @@ namespace Runic2D
 		Entity selected = m_SceneHierarchyPanel.GetSelectedEntity();
 		if (selected)
 			m_EditorScene->DuplicateEntity(selected);
+	}
+
+	void EditorLayer::OnDeleteSelectedEntity()
+	{
+		if (m_SceneState != SceneState::Edit || !m_EditorScene)
+			return;
+
+		if (!m_ViewportPanel.IsFocused() && !m_SceneHierarchyPanel.IsFocused())
+			return;
+
+		Entity selected = m_SceneHierarchyPanel.GetSelectedEntity();
+		if (!selected)
+			return;
+
+		m_HoveredEntity = {};
+		m_SceneHierarchyPanel.SetSelectedEntity({});
+		m_EditorScene->DestroyEntity(selected);
+	}
+
+	void EditorLayer::OnFocusSelectedEntity()
+	{
+		if (m_SceneState != SceneState::Edit || !m_EditorScene)
+			return;
+
+		if (!m_ViewportPanel.IsFocused() && !m_SceneHierarchyPanel.IsFocused())
+			return;
+
+		Entity selected = m_SceneHierarchyPanel.GetSelectedEntity();
+		if (!selected)
+			return;
+
+		glm::vec3 targetPos = glm::vec3(selected.GetWorldTransform()[3]);
+		m_EditorCamera.Focus(targetPos, 6.0f);
 	}
 
 	void EditorLayer::NewProject()

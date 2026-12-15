@@ -11,6 +11,8 @@
 #include "Runic2D/Scene/Components/ComponentRegistry.h"
 
 #include "Runic2D/Scene/Components/CoreComponents.h"
+#include "Runic2D/Scene/Components/RenderComponents.h"
+#include "Runic2D/Scene/Components/AudioComponents.h"
 
 #include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Project/Project.h"
@@ -174,6 +176,145 @@ namespace Runic2D
 		m_SelectionContext = {};
 	}
 
+	bool SceneHierarchyPanel::DrawCreateEntityMenu(Entity parent)
+	{
+		if (!m_Context)
+			return false;
+
+		Entity createdEntity = {};
+		auto createPreset = [&](const std::string& name) -> Entity
+			{
+				Entity e = m_Context->CreateEntity(name);
+				if (parent)
+					e.SetParent(parent);
+				m_SelectionContext = e;
+				createdEntity = e;
+				return e;
+			};
+
+		if (ImGui::MenuItem("Create Empty"))
+			createPreset("Empty Entity");
+
+		ImGui::Separator();
+
+		if (ImGui::BeginMenu("3D Object"))
+		{
+			if (ImGui::MenuItem("Cube"))
+			{
+				Entity e = createPreset("Cube");
+				auto& mc = e.AddComponent<MeshComponent>();
+				mc.Type = MeshComponent::PrimitiveType::Cube;
+			}
+			if (ImGui::MenuItem("Model (Empty)"))
+			{
+				Entity e = createPreset("Model");
+				auto& mc = e.AddComponent<MeshComponent>();
+				mc.Type = MeshComponent::PrimitiveType::Model;
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("2D Object"))
+		{
+			if (ImGui::MenuItem("Sprite"))
+			{
+				Entity e = createPreset("Sprite");
+				e.AddComponent<SpriteRendererComponent>();
+			}
+			if (ImGui::MenuItem("Circle"))
+			{
+				Entity e = createPreset("Circle");
+				e.AddComponent<CircleRendererComponent>();
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Light"))
+		{
+			if (ImGui::MenuItem("Directional Light"))
+			{
+				Entity e = createPreset("Directional Light");
+				e.GetComponent<TransformComponent>().SetRotation(glm::radians(glm::vec3(-45.0f, 35.0f, 0.0f)));
+				e.AddComponent<DirectionalLightComponent>();
+			}
+			if (ImGui::MenuItem("Point Light 3D"))
+			{
+				Entity e = createPreset("Point Light 3D");
+				e.AddComponent<PointLight3DComponent>();
+			}
+			if (ImGui::MenuItem("Spot Light 3D"))
+			{
+				Entity e = createPreset("Spot Light 3D");
+				e.AddComponent<SpotLight3DComponent>();
+			}
+			ImGui::Separator();
+			if (ImGui::MenuItem("Point Light 2D"))
+			{
+				Entity e = createPreset("Point Light 2D");
+				e.AddComponent<PointLight2DComponent>();
+			}
+			if (ImGui::MenuItem("Ambient Light 2D"))
+			{
+				Entity e = createPreset("Ambient Light 2D");
+				e.AddComponent<AmbientLightComponent>();
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Audio"))
+		{
+			if (ImGui::MenuItem("Audio Source"))
+			{
+				Entity e = createPreset("Audio Source");
+				e.AddComponent<AudioSourceComponent>();
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("UI"))
+		{
+			if (ImGui::MenuItem("UI Image"))
+			{
+				Entity e = createPreset("UI Image");
+				e.AddComponent<RectTransformComponent>();
+				e.AddComponent<SpriteRendererComponent>();
+			}
+			if (ImGui::MenuItem("UI Text"))
+			{
+				Entity e = createPreset("UI Text");
+				e.AddComponent<RectTransformComponent>();
+				e.AddComponent<TextComponent>("New Text");
+			}
+			if (ImGui::MenuItem("UI Button"))
+			{
+				Entity e = createPreset("UI Button");
+				e.AddComponent<RectTransformComponent>();
+				e.AddComponent<SpriteRendererComponent>();
+				e.AddComponent<ButtonComponent>();
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::BeginMenu("Effects"))
+		{
+			if (ImGui::MenuItem("3D Particle Emitter"))
+			{
+				Entity e = createPreset("3D Particle Emitter");
+				e.AddComponent<ParticleEmitter3DComponent>();
+			}
+			ImGui::EndMenu();
+		}
+
+		if (ImGui::MenuItem("Camera"))
+		{
+			Entity e = createPreset("Camera");
+			auto& cc = e.AddComponent<CameraComponent>();
+			cc.Primary = !m_Context->GetPrimaryCameraEntity();
+		}
+
+		return (bool)createdEntity;
+	}
+
 	void SceneHierarchyPanel::DrawEntityNode(Entity entity)
 	{
 		auto& tag = entity.GetComponent<TagComponent>().Tag;
@@ -261,9 +402,15 @@ namespace Runic2D
 			ImGui::EndDragDropTarget();
 		}
 
-		bool entityDeleted = false;
 		if (ImGui::BeginPopupContextItem())
 		{
+			if (ImGui::BeginMenu("Create Child"))
+			{
+				DrawCreateEntityMenu(entity);
+				ImGui::EndMenu();
+			}
+			ImGui::Separator();
+
 			bool hasParent = false;
 			if (entity.HasComponent<RelationshipComponent>())
 				if (entity.GetComponent<RelationshipComponent>().Parent != entt::null)
@@ -491,6 +638,7 @@ namespace Runic2D
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(200.0f, 200.0f));
 
 		ImGui::Begin("Scene Hierarchy");
+		m_IsFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 		if (m_Context)
 		{
@@ -520,12 +668,9 @@ namespace Runic2D
 			m_SelectionContext = {};
 
 		//right click on a empty space
-		if(ImGui::BeginPopupContextWindow(0, 1 | ImGuiPopupFlags_NoOpenOverItems))
+		if (ImGui::BeginPopupContextWindow(0, 1 | ImGuiPopupFlags_NoOpenOverItems))
 		{
-			if(ImGui::MenuItem("Create Empty Entity"))
-			{
-				Entity newEntity = m_Context->CreateEntity("Empty Entity");
-			}
+			DrawCreateEntityMenu();
 			ImGui::EndPopup();
 		}
 

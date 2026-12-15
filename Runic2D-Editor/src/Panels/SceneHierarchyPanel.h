@@ -15,6 +15,8 @@ namespace Runic2D
 		void OnImGuiRender();
 		Entity GetSelectedEntity() const { return m_SelectionContext; }
 		void SetSelectedEntity(Entity entity);
+		bool IsFocused() const { return m_IsFocused; }
+		bool DrawCreateEntityMenu(Entity parent = {});
 	private:
 		void DrawEntityNode(Entity entity);
 		void DrawComponents(Entity entity);
@@ -23,6 +25,7 @@ namespace Runic2D
 		Entity m_SelectionContext;
 		Entity m_DeferredUnparentEntity = {};
 		Entity m_DeferredDeleteEntity = {};
+		bool m_IsFocused = false;
 	};
 }
 
