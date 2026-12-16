@@ -154,11 +154,12 @@ namespace Runic2D {
 
 		if (entity.HasComponent<TagComponent>())
 		{
-			auto& tag = entity.GetComponent<TagComponent>().Tag;
+			auto& tagComp = entity.GetComponent<TagComponent>();
 
 			out << YAML::Key << "TagComponent";
 			out << YAML::BeginMap;
-			out << YAML::Key << "Tag" << YAML::Value << tag;
+			out << YAML::Key << "Tag" << YAML::Value << tagComp.Tag;
+			out << YAML::Key << "Order" << YAML::Value << tagComp.HierarchyOrder;
 			out << YAML::EndMap;
 		}
 
@@ -620,6 +621,12 @@ namespace Runic2D {
 				R2D_CORE_TRACE("Deserialized entity with ID = {0}, name = {1}", uuid, name);
 
 				Entity deserializedEntity = m_Scene->CreateEntityWithUUID(uuid, name);
+				if (tagComponent && tagComponent["Order"])
+				{
+					int order = tagComponent["Order"].as<int>();
+					deserializedEntity.GetComponent<TagComponent>().HierarchyOrder = order;
+					m_Scene->SyncHierarchyOrderCounter(order);
+				}
 
 				auto transformComponent = entityNode["TransformComponent"];
 				if (transformComponent)

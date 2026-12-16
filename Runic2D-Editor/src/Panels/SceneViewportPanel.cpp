@@ -1,5 +1,6 @@
 #include "R2Dpch.h"
 #include "SceneViewportPanel.h"
+#include "SceneHierarchyPanel.h"
 
 #include "Runic2D/Core/App/Application.h"
 #include "Runic2D/Scene/Components/CoreComponents.h"
@@ -80,35 +81,9 @@ namespace Runic2D {
 				{
 					m_OnSceneOpenCallback(assetPath.string());
 				}
-				else if (assetPath.extension().string() == ".r2dprefab")
+				else if (Entity created = SceneHierarchyPanel::InstantiateAssetToScene(assetPath, scene.get()))
 				{
-					// Instanciem el Prefab a l'Escena actual!
-					Entity instancedEntity = SceneSerializer::DeserializePrefabToScene(assetPath, scene.get());
-					if (instancedEntity)
-					{
-						selectedEntity = instancedEntity; // Seleccionem la nova instància
-					}
-				}
-				else
-				{
-					std::string ext = assetPath.extension().string();
-					std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
-					if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
-					{
-						UUID uuid = AssetRegistry::GetUUID(assetPath);
-						if (uuid == 0)
-						{
-							uuid = UUID();
-							AssetRegistry::RegisterAsset(uuid, assetPath);
-						}
-
-						Entity newEntity = scene->CreateEntity(assetPath.stem().string());
-						auto& mc = newEntity.AddComponent<MeshComponent>();
-						mc.Type = MeshComponent::PrimitiveType::Model;
-						mc.MeshHandle = uuid;
-						mc.MeshAsset = ResourceManager::Get<Mesh>(uuid);
-						selectedEntity = newEntity;
-					}
+					selectedEntity = created;
 				}
 			}
 			ImGui::EndDragDropTarget();

@@ -6,6 +6,10 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
+#include "Runic2D/Assets/AssetRegistry.h"
+#include "Runic2D/Assets/ResourceManager.h"
+#include "Runic2D/Utils/TiledParser.h"
+
 #include "Runic2D/Scene/Components/UIComponents.h"
 #include "Runic2D/Scene/SceneSerializer.h"
 #include "Runic2D/Scene/Components/ComponentRegistry.h"
@@ -17,8 +21,9 @@
 #include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Project/Project.h"
 #include "Runic2D/Scripting/ScriptEngine.h"
-#include "Runic2D/Assets/ResourceManager.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 
 /* The Microsoft C++ compiler is non-compliant with the C++ standard and needs
@@ -176,6 +181,144 @@ namespace Runic2D
 		m_SelectionContext = {};
 	}
 
+	namespace {
+
+		std::string ToLowerCopy(std::string str)
+		{
+			std::transform(str.begin(), str.end(), str.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+			return str;
+		}
+
+		bool MatchesFilterOrDescendant(Entity entity, const std::string& lowerFilter, Scene* scene)
+		{
+			if (lowerFilter.empty())
+				return true;
+
+			if (entity.HasComponent<TagComponent>())
+			{
+				if (ToLowerCopy(entity.GetComponent<TagComponent>().Tag).find(lowerFilter) != std::string::npos)
+					return true;
+			}
+
+			if (entity.HasComponent<RelationshipComponent>())
+			{
+				entt::entity child = entity.GetComponent<RelationshipComponent>().FirstChild;
+				while (child != entt::null)
+				{
+					Entity childEntity{ child, scene };
+					if (MatchesFilterOrDescendant(childEntity, lowerFilter, scene))
+						return true;
+					child = childEntity.HasComponent<RelationshipComponent>()
+						? childEntity.GetComponent<RelationshipComponent>().NextSibling
+						: entt::null;
+				}
+			}
+
+			return false;
+		}
+
+		bool IsEntityDescendantOf(Entity candidateDescendant, Entity potentialAncestor, Scene* scene)
+		{
+			if (!candidateDescendant || !potentialAncestor || !scene)
+				return false;
+
+			if (candidateDescendant.HasComponent<RelationshipComponent>())
+			{
+				entt::entity parentCheck = candidateDescendant.GetComponent<RelationshipComponent>().Parent;
+				while (parentCheck != entt::null)
+				{
+					if (parentCheck == (entt::entity)potentialAncestor)
+						return true;
+					Entity pEntity{ parentCheck, scene };
+					parentCheck = pEntity.HasComponent<RelationshipComponent>()
+						? pEntity.GetComponent<RelationshipComponent>().Parent
+						: entt::null;
+				}
+			}
+			return false;
+		}
+
+	}
+
+	Entity SceneHierarchyPanel::InstantiateAssetToScene(const std::filesystem::path& assetPath, Scene* scene, Entity parent)
+	{
+		if (!scene || assetPath.empty())
+			return {};
+
+		std::string ext = ToLowerCopy(assetPath.extension().string());
+		Entity createdEntity = {};
+
+		if (ext == ".r2dprefab")
+		{
+			createdEntity = SceneSerializer::DeserializePrefabToScene(assetPath, scene);
+		}
+		else if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
+		{
+			UUID uuid = AssetRegistry::GetUUID(assetPath);
+			if (uuid == 0)
+			{
+				uuid = UUID();
+				AssetRegistry::RegisterAsset(uuid, assetPath);
+			}
+			createdEntity = scene->CreateEntity(assetPath.stem().string());
+			auto& mc = createdEntity.AddComponent<MeshComponent>();
+			mc.Type = MeshComponent::PrimitiveType::Model;
+			mc.MeshHandle = uuid;
+			mc.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+		}
+		else if (ext == ".png" || ext == ".jpg" || ext == ".jpeg")
+		{
+			Ref<Texture2D> texture = ResourceManager::Get<Texture2D>(assetPath);
+			if (texture)
+			{
+				createdEntity = scene->CreateEntity(assetPath.stem().string());
+				auto& sr = createdEntity.AddComponent<SpriteRendererComponent>();
+				sr.Texture = texture;
+				sr.TextureUUID = texture->Handle;
+			}
+		}
+		else if (ext == ".wav" || ext == ".mp3" || ext == ".ogg")
+		{
+			Ref<AudioClip> clip = ResourceManager::Get<AudioClip>(assetPath);
+			if (clip)
+			{
+				createdEntity = scene->CreateEntity(assetPath.stem().string());
+				auto& ac = createdEntity.AddComponent<AudioSourceComponent>();
+				ac.Clip = clip;
+				ac.AudioClipUUID = clip->Handle;
+			}
+		}
+		else if (ext == ".ttf" || ext == ".otf")
+		{
+			Ref<Font> font = ResourceManager::Get<Font>(assetPath);
+			if (font)
+			{
+				createdEntity = scene->CreateEntity(assetPath.stem().string());
+				auto& tc = createdEntity.AddComponent<TextComponent>(assetPath.stem().string());
+				tc.FontAsset = font;
+				tc.FontUUID = font->Handle;
+			}
+		}
+		else if (ext == ".tmj")
+		{
+			UUID uuid = AssetRegistry::GetUUID(assetPath);
+			if (uuid == 0)
+			{
+				uuid = UUID();
+				AssetRegistry::RegisterAsset(uuid, assetPath);
+			}
+			createdEntity = scene->CreateEntity(assetPath.stem().string());
+			auto& tilemap = createdEntity.AddComponent<TilemapComponent>();
+			tilemap.MapHandle = uuid;
+			ResourceManager::Get<TiledMapAsset>(uuid);
+		}
+
+		if (createdEntity && parent)
+			createdEntity.SetParent(parent);
+
+		return createdEntity;
+	}
+
 	bool SceneHierarchyPanel::DrawCreateEntityMenu(Entity parent)
 	{
 		if (!m_Context)
@@ -315,8 +458,197 @@ namespace Runic2D
 		return (bool)createdEntity;
 	}
 
+	void SceneHierarchyPanel::CollectSortedSiblings(Entity parent, std::vector<Entity>& outSiblings, Entity exclude) const
+	{
+		outSiblings.clear();
+		if (!m_Context)
+			return;
+
+		if (parent)
+		{
+			if (parent.HasComponent<RelationshipComponent>())
+			{
+				entt::entity currentChild = parent.GetComponent<RelationshipComponent>().FirstChild;
+				while (currentChild != entt::null)
+				{
+					Entity childEntity{ currentChild, m_Context.get() };
+					if (childEntity != exclude && childEntity.HasComponent<TagComponent>())
+						outSiblings.push_back(childEntity);
+
+					currentChild = childEntity.HasComponent<RelationshipComponent>()
+						? childEntity.GetComponent<RelationshipComponent>().NextSibling
+						: entt::null;
+				}
+			}
+		}
+		else
+		{
+			auto view = m_Context->m_Registry.view<TagComponent>();
+			for (auto entityID : view)
+			{
+				Entity e{ entityID, m_Context.get() };
+				if (e == exclude)
+					continue;
+
+				bool isRoot = true;
+				if (e.HasComponent<RelationshipComponent>() && e.GetComponent<RelationshipComponent>().Parent != entt::null)
+					isRoot = false;
+
+				if (isRoot)
+					outSiblings.push_back(e);
+			}
+		}
+
+		std::sort(outSiblings.begin(), outSiblings.end(), [this](Entity a, Entity b)
+			{
+				const auto& tagA = a.GetComponent<TagComponent>();
+				const auto& tagB = b.GetComponent<TagComponent>();
+				if (m_SortAlphabetical)
+				{
+					std::string la = ToLowerCopy(tagA.Tag);
+					std::string lb = ToLowerCopy(tagB.Tag);
+					if (la != lb)
+						return la < lb;
+				}
+				if (tagA.HierarchyOrder != tagB.HierarchyOrder)
+					return tagA.HierarchyOrder < tagB.HierarchyOrder;
+				return (uint32_t)a < (uint32_t)b;
+			});
+	}
+
+	void SceneHierarchyPanel::DrawReorderGap(const char* gapID, Entity targetSibling, Entity targetParent, bool insertAfter)
+	{
+		if (m_SortAlphabetical || m_SearchFilter[0] != '\0')
+			return;
+
+		ImGui::PushID(gapID);
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
+
+		float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+		ImGui::Dummy(ImVec2(width, 4.0f));
+
+		if (ImGui::BeginDragDropTarget())
+		{
+			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCENE_HIERARCHY_ENTITY", ImGuiDragDropFlags_AcceptBeforeDelivery))
+			{
+				ImVec2 minRect = ImGui::GetItemRectMin();
+				ImVec2 maxRect = ImGui::GetItemRectMax();
+				float y = (minRect.y + maxRect.y) * 0.5f;
+				ImGui::GetWindowDrawList()->AddLine(ImVec2(minRect.x, y), ImVec2(maxRect.x, y), IM_COL32(80, 175, 255, 255), 2.0f);
+
+				if (payload->IsDelivery())
+				{
+					Entity payloadEntity = *(const Entity*)payload->Data;
+					m_DeferredReorder = { true, payloadEntity, targetSibling, targetParent, insertAfter };
+				}
+			}
+			ImGui::EndDragDropTarget();
+		}
+
+		ImGui::PopStyleVar();
+		ImGui::PopID();
+	}
+
+	void SceneHierarchyPanel::ApplyDeferredReorder()
+	{
+		if (!m_DeferredReorder.Active || !m_Context)
+		{
+			m_DeferredReorder = {};
+			return;
+		}
+
+		Entity src = m_DeferredReorder.Source;
+		Entity targetSibling = m_DeferredReorder.TargetSibling;
+		Entity targetParent = m_DeferredReorder.TargetParent;
+		bool insertAfter = m_DeferredReorder.InsertAfter;
+		m_DeferredReorder = {};
+
+		if (!src || src == targetSibling || src == targetParent)
+			return;
+
+		if (targetParent && IsEntityDescendantOf(targetParent, src, m_Context.get()))
+		{
+			R2D_CORE_WARN("Cannot parent an entity to its own descendant!");
+			return;
+		}
+
+		entt::entity currentParentID = src.HasComponent<RelationshipComponent>()
+			? src.GetComponent<RelationshipComponent>().Parent
+			: entt::null;
+		entt::entity desiredParentID = targetParent ? (entt::entity)targetParent : entt::null;
+
+		if (currentParentID != desiredParentID)
+		{
+			if (targetParent)
+				src.SetParent(targetParent);
+			else
+				src.Unparent(true);
+		}
+
+		std::vector<Entity> siblings;
+		bool prevAlpha = m_SortAlphabetical;
+		m_SortAlphabetical = false;
+		CollectSortedSiblings(targetParent, siblings, src);
+		m_SortAlphabetical = prevAlpha;
+
+		if (targetSibling)
+		{
+			auto it = std::find(siblings.begin(), siblings.end(), targetSibling);
+			if (it != siblings.end())
+				siblings.insert(insertAfter ? (it + 1) : it, src);
+			else
+				siblings.push_back(src);
+		}
+		else
+		{
+			siblings.push_back(src);
+		}
+
+		for (size_t i = 0; i < siblings.size(); ++i)
+			siblings[i].GetComponent<TagComponent>().HierarchyOrder = (int)i;
+
+		m_Context->SyncHierarchyOrderCounter((int)siblings.size());
+	}
+
+	void SceneHierarchyPanel::MoveSiblingStep(Entity entity, int direction)
+	{
+		if (!m_Context || !entity)
+			return;
+
+		Entity parent = {};
+		if (entity.HasComponent<RelationshipComponent>())
+		{
+			entt::entity pid = entity.GetComponent<RelationshipComponent>().Parent;
+			if (pid != entt::null)
+				parent = Entity{ pid, m_Context.get() };
+		}
+
+		std::vector<Entity> siblings;
+		bool prevAlpha = m_SortAlphabetical;
+		m_SortAlphabetical = false;
+		CollectSortedSiblings(parent, siblings);
+		m_SortAlphabetical = prevAlpha;
+
+		auto it = std::find(siblings.begin(), siblings.end(), entity);
+		if (it == siblings.end())
+			return;
+
+		int idx = (int)std::distance(siblings.begin(), it);
+		int targetIdx = idx + direction;
+		if (targetIdx < 0 || targetIdx >= (int)siblings.size())
+			return;
+
+		std::swap(siblings[idx], siblings[targetIdx]);
+		for (size_t i = 0; i < siblings.size(); ++i)
+			siblings[i].GetComponent<TagComponent>().HierarchyOrder = (int)i;
+	}
+
 	void SceneHierarchyPanel::DrawEntityNode(Entity entity)
 	{
+		std::string lowerFilter = ToLowerCopy(m_SearchFilter);
+		if (!MatchesFilterOrDescendant(entity, lowerFilter, m_Context.get()))
+			return;
+
 		auto& tag = entity.GetComponent<TagComponent>().Tag;
 
 		ImGuiTreeNodeFlags flags = ((m_SelectionContext == entity) ? ImGuiTreeNodeFlags_Selected : 0) | ImGuiTreeNodeFlags_OpenOnArrow;
@@ -329,21 +661,21 @@ namespace Runic2D
 		if (!hasChildren)
 			flags |= ImGuiTreeNodeFlags_Leaf;
 
+		if (!lowerFilter.empty() && hasChildren)
+			flags |= ImGuiTreeNodeFlags_DefaultOpen;
+
 		if (m_SelectionContext == entity)
 			ImGui::PushFont(ImGui::GetIO().Fonts->Fonts[1]);
 
-		// 1. Dibuixem el Node
-		bool opened = ImGui::TreeNodeEx((void*)(uint64_t)(uint32_t)entity, flags, tag.c_str());
+		bool opened = ImGui::TreeNodeEx((void*)(uint64_t)(uint32_t)entity, flags, "%s", tag.c_str());
 
 		if (m_SelectionContext == entity)
 			ImGui::PopFont();
 
 		if (ImGui::IsItemClicked())
-		{
 			m_SelectionContext = entity;
-		}
 
-		// Drag Source (Origen)
+		// Drag Source
 		if (ImGui::BeginDragDropSource())
 		{
 			Entity draggedEntity = entity;
@@ -352,52 +684,26 @@ namespace Runic2D
 			ImGui::EndDragDropSource();
 		}
 
-		// Drag Target (Destí)
+		// Drag Target sobre el node (fer fill o instanciar asset dins aquesta entitat)
 		if (ImGui::BeginDragDropTarget())
 		{
 			if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCENE_HIERARCHY_ENTITY"))
 			{
 				Entity payloadEntity = *(const Entity*)payload->Data;
-				
-				bool isDescendant = false;
-
-				if (entity.HasComponent<RelationshipComponent>())
-				{
-					entt::entity parentCheck = entity.GetComponent<RelationshipComponent>().Parent;
-					while (parentCheck != entt::null)
-					{
-						if (parentCheck == (entt::entity)payloadEntity)
-						{
-							isDescendant = true;
-							break;
-						}
-						Entity pEntity = { parentCheck, m_Context.get() };
-						parentCheck = pEntity.GetComponent<RelationshipComponent>().Parent;
-					}
-				}
+				bool isDescendant = IsEntityDescendantOf(entity, payloadEntity, m_Context.get());
 
 				if (!isDescendant && payloadEntity != entity)
-				{
 					payloadEntity.SetParent(entity);
-				}
 				else if (isDescendant)
-				{
 					R2D_CORE_WARN("Cannot parent an entity to its own descendant!");
-				}
 			}
 			else if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
 			{
 				const char* path = (const char*)payload->Data;
 				std::filesystem::path assetPath = Project::GetAssetFileSystemPath(path);
-
-				if (assetPath.extension().string() == ".r2dprefab")
-				{
-					Entity instancedEntity = SceneSerializer::DeserializePrefabToScene(assetPath, m_Context.get());
-					if (instancedEntity)
-					{
-						instancedEntity.SetParent(entity);
-					}
-				}
+				Entity instancedEntity = InstantiateAssetToScene(assetPath, m_Context.get(), entity);
+				if (instancedEntity)
+					m_SelectionContext = instancedEntity;
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -411,10 +717,18 @@ namespace Runic2D
 			}
 			ImGui::Separator();
 
+			if (!m_SortAlphabetical)
+			{
+				if (ImGui::MenuItem("Move Up"))
+					MoveSiblingStep(entity, -1);
+				if (ImGui::MenuItem("Move Down"))
+					MoveSiblingStep(entity, 1);
+				ImGui::Separator();
+			}
+
 			bool hasParent = false;
-			if (entity.HasComponent<RelationshipComponent>())
-				if (entity.GetComponent<RelationshipComponent>().Parent != entt::null)
-					hasParent = true;
+			if (entity.HasComponent<RelationshipComponent>() && entity.GetComponent<RelationshipComponent>().Parent != entt::null)
+				hasParent = true;
 
 			if (hasParent)
 			{
@@ -438,18 +752,22 @@ namespace Runic2D
 		{
 			if (hasChildren)
 			{
-				auto& rc = entity.GetComponent<RelationshipComponent>();
-				entt::entity currentChild = rc.FirstChild;
+				std::vector<Entity> children;
+				CollectSortedSiblings(entity, children);
 
-				while (currentChild != entt::null)
+				for (size_t i = 0; i < children.size(); ++i)
 				{
-					Entity childEntity{ currentChild, m_Context.get() };
-					DrawEntityNode(childEntity);
+					Entity child = children[i];
+					if (i == 0)
+					{
+						std::string topGapID = "ChildTop_" + std::to_string((uint32_t)entity);
+						DrawReorderGap(topGapID.c_str(), child, entity, false);
+					}
 
-					if (childEntity.HasComponent<RelationshipComponent>())
-						currentChild = childEntity.GetComponent<RelationshipComponent>().NextSibling;
-					else
-						currentChild = entt::null;
+					DrawEntityNode(child);
+
+					std::string afterGapID = "ChildAfter_" + std::to_string((uint32_t)child);
+					DrawReorderGap(afterGapID.c_str(), child, entity, true);
 				}
 			}
 			ImGui::TreePop();
@@ -640,26 +958,33 @@ namespace Runic2D
 		ImGui::Begin("Scene Hierarchy");
 		m_IsFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
+		// Barra de cerca i ordre
+		float sortButtonWidth = 54.0f;
+		ImGui::SetNextItemWidth(std::max(60.0f, ImGui::GetContentRegionAvail().x - sortButtonWidth - ImGui::GetStyle().ItemSpacing.x));
+		ImGui::InputTextWithHint("##HierarchySearch", "Search...", m_SearchFilter, sizeof(m_SearchFilter));
+		ImGui::SameLine();
+		if (ImGui::Button(m_SortAlphabetical ? "A-Z" : "Order", ImVec2(sortButtonWidth, 0.0f)))
+			m_SortAlphabetical = !m_SortAlphabetical;
+
+		ImGui::Separator();
+
+		ImGui::BeginChild("HierarchyTreeRegion");
+
 		if (m_Context)
 		{
-			auto view = m_Context->m_Registry.view<TagComponent>();
+			std::vector<Entity> roots;
+			CollectSortedSiblings({}, roots);
 
-			for (auto entityID : view)
+			for (size_t i = 0; i < roots.size(); ++i)
 			{
-				Entity entity{ entityID, m_Context.get() };
+				Entity root = roots[i];
+				if (i == 0)
+					DrawReorderGap("RootTop", root, {}, false);
 
-				bool isRootEntity = true;
+				DrawEntityNode(root);
 
-				if (entity.HasComponent<RelationshipComponent>())
-				{
-					if (entity.GetComponent<RelationshipComponent>().Parent != entt::null)
-						isRootEntity = false;
-				}
-
-				if (isRootEntity)
-				{
-					DrawEntityNode(entity);
-				}
+				std::string afterGapID = "RootAfter_" + std::to_string((uint32_t)root);
+				DrawReorderGap(afterGapID.c_str(), root, {}, true);
 			}
 		}
 
@@ -667,12 +992,14 @@ namespace Runic2D
 		if (ImGui::IsMouseDown(0) && ImGui::IsWindowHovered())
 			m_SelectionContext = {};
 
-		//right click on a empty space
-		if (ImGui::BeginPopupContextWindow(0, 1 | ImGuiPopupFlags_NoOpenOverItems))
+		// Right click on empty space
+		if (ImGui::BeginPopupContextWindow(0, ImGuiPopupFlags_MouseButtonRight | ImGuiPopupFlags_NoOpenOverItems))
 		{
 			DrawCreateEntityMenu();
 			ImGui::EndPopup();
 		}
+
+		ImGui::EndChild();
 
 		if (ImGui::BeginDragDropTarget())
 		{
@@ -680,16 +1007,14 @@ namespace Runic2D
 			{
 				const char* path = (const char*)payload->Data;
 				std::filesystem::path assetPath = Project::GetAssetFileSystemPath(path);
-
-				if (assetPath.extension().string() == ".r2dprefab")
-				{
-					// Instanciem el Prefab al root de l'Escena
-					Entity instancedEntity = SceneSerializer::DeserializePrefabToScene(assetPath, m_Context.get());
-					if (instancedEntity)
-					{
-						m_SelectionContext = instancedEntity;
-					}
-				}
+				Entity instancedEntity = InstantiateAssetToScene(assetPath, m_Context.get());
+				if (instancedEntity)
+					m_SelectionContext = instancedEntity;
+			}
+			else if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCENE_HIERARCHY_ENTITY"))
+			{
+				Entity dragged = *(const Entity*)payload->Data;
+				m_DeferredReorder = { true, dragged, {}, {}, true };
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -697,6 +1022,8 @@ namespace Runic2D
 		ImGui::End();
 
 		ImGui::PopStyleVar();
+
+		ApplyDeferredReorder();
 
 		if (m_DeferredUnparentEntity)
 		{

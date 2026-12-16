@@ -279,7 +279,7 @@ namespace Runic2D
 		auto scene = SceneManager::GetActiveScene();
 
 		m_SceneHierarchyPanel.OnImGuiRender();
-		m_ContentBrowserPanel.OnImGuiRender();
+		m_ContentBrowserPanel.OnImGuiRender(m_SceneState == SceneState::Play);
 		m_SettingsPanel.OnImGuiRender(SceneManager::GetActiveScene(), m_EditorCamera, m_ContentBrowserPanel,
 			m_GizmoType, m_GizmoMode, m_ShowPhysicsColliders, m_ShowFlockingGrid);
 		m_ToolbarPanel.OnImGuiRender(m_SceneState, IsCamera3DMode());

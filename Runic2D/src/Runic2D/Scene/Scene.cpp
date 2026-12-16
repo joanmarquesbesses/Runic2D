@@ -120,6 +120,7 @@ namespace Runic2D {
 
 		newScene->m_ViewportWidth = other->m_ViewportWidth;
 		newScene->m_ViewportHeight = other->m_ViewportHeight;
+		newScene->m_NextHierarchyOrder = other->m_NextHierarchyOrder;
 
 		if (newScene->GetSceneRenderer() && other->GetSceneRenderer()) {
 			newScene->GetSceneRenderer()->GetPostProcessSettings() = other->GetSceneRenderer()->GetPostProcessSettings();
@@ -148,8 +149,9 @@ namespace Runic2D {
 		{
 			entt::entity e = *it;
 			UUID uuid = srcSceneRegistry.get<IDComponent>(e).ID;
-			const auto& name = srcSceneRegistry.get<TagComponent>(e).Tag;
-			Entity newEntity = newScene->CreateEntityWithUUID(uuid, name);
+			const auto& srcTag = srcSceneRegistry.get<TagComponent>(e);
+			Entity newEntity = newScene->CreateEntityWithUUID(uuid, srcTag.Tag);
+			newEntity.GetComponent<TagComponent>().HierarchyOrder = srcTag.HierarchyOrder;
 			enttMap[uuid] = (entt::entity)newEntity;
 		}
 
@@ -264,6 +266,7 @@ namespace Runic2D {
 		entity.AddComponent<TransformComponent>();
 		auto& tag = entity.AddComponent<TagComponent>();
 		tag.Tag = name.empty() ? "Entity" : name;
+		tag.HierarchyOrder = m_NextHierarchyOrder++;
 
 		entity.AddComponent<RelationshipComponent>();
 

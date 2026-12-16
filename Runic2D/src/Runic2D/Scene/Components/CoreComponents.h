@@ -23,6 +23,7 @@ namespace Runic2D {
 
 	struct RUNIC_API TagComponent {
 		std::string Tag;
+		int HierarchyOrder = 0;
 		TagComponent() = default;
 		TagComponent(const TagComponent&) = default;
 		TagComponent(const std::string& tag)

@@ -48,6 +48,14 @@ namespace Runic2D {
         return std::filesystem::relative(resolvedPath, basePath);
     }
 
+    static std::string ToNormalizedKey(const std::filesystem::path& filepath)
+    {
+        std::filesystem::path relativePath = NormalizePath(filepath);
+        std::string pathString = relativePath.string();
+        std::replace(pathString.begin(), pathString.end(), '\\', '/');
+        return pathString;
+    }
+
     void AssetRegistry::RegisterAsset(UUID uuid, const std::filesystem::path& filepath)
     {
         std::filesystem::path basePath;
@@ -71,6 +79,54 @@ namespace Runic2D {
 
         s_Registry[uuid] = pathString;
         s_InverseRegistry[pathString] = uuid;
+    }
+
+    void AssetRegistry::UnregisterAsset(const std::filesystem::path& filepath)
+    {
+        std::string key = ToNormalizedKey(filepath);
+        std::string dirPrefix = key + "/";
+
+        for (auto it = s_InverseRegistry.begin(); it != s_InverseRegistry.end(); )
+        {
+            if (it->first == key || it->first.rfind(dirPrefix, 0) == 0)
+            {
+                s_Registry.erase(it->second);
+                it = s_InverseRegistry.erase(it);
+            }
+            else
+            {
+                ++it;
+            }
+        }
+    }
+
+    void AssetRegistry::RenameAsset(const std::filesystem::path& oldPath, const std::filesystem::path& newPath)
+    {
+        std::string oldKey = ToNormalizedKey(oldPath);
+        std::string newKey = ToNormalizedKey(newPath);
+        std::string oldPrefix = oldKey + "/";
+
+        std::vector<std::pair<UUID, std::string>> updates;
+        for (const auto& [pathStr, uuid] : s_InverseRegistry)
+        {
+            if (pathStr == oldKey)
+                updates.emplace_back(uuid, newKey);
+            else if (pathStr.rfind(oldPrefix, 0) == 0)
+                updates.emplace_back(uuid, newKey + "/" + pathStr.substr(oldPrefix.size()));
+        }
+
+        for (const auto& [uuid, updatedPath] : updates)
+        {
+            auto regIt = s_Registry.find(uuid);
+            if (regIt != s_Registry.end())
+            {
+                std::string prev = regIt->second.string();
+                std::replace(prev.begin(), prev.end(), '\\', '/');
+                s_InverseRegistry.erase(prev);
+            }
+            s_Registry[uuid] = updatedPath;
+            s_InverseRegistry[updatedPath] = uuid;
+        }
     }
 
     std::filesystem::path AssetRegistry::GetFilepath(UUID uuid)

@@ -104,6 +104,7 @@ namespace Runic2D {
 		const entt::registry& GetEntityRegistry() const { return m_Registry; }
 
 		const Ref<SceneRenderer>& GetSceneRenderer() const { return m_SceneRenderer; }
+		void SyncHierarchyOrderCounter(int order) { m_NextHierarchyOrder = std::max(m_NextHierarchyOrder, order + 1); }
 
 	public:
 		template<typename T>
@@ -139,6 +140,7 @@ namespace Runic2D {
 		bool m_IsPaused = false;
 		bool m_ShowDebugOverlay = false;
 		uint32_t m_ViewportWidth = 0, m_ViewportHeight = 0;
+		int m_NextHierarchyOrder = 0;
 		glm::vec2 m_ViewportBoundsMin = { 0.0f, 0.0f };
 		glm::vec2 m_ViewportBoundsMax = { 0.0f, 0.0f };
 

@@ -11,6 +11,8 @@ namespace Runic2D {
     {
     public:
         static void RegisterAsset(UUID uuid, const std::filesystem::path& filepath);
+        static void UnregisterAsset(const std::filesystem::path& filepath);
+        static void RenameAsset(const std::filesystem::path& oldPath, const std::filesystem::path& newPath);
         static std::filesystem::path GetFilepath(UUID uuid);
         static UUID GetUUID(const std::filesystem::path& filepath);
 
