@@ -179,6 +179,7 @@ namespace Runic2D {
 		CopyComponent<PathfindingComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<TilemapComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<MeshComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
+		dstSceneRegistry.view<MeshComponent>().each([](auto, auto& mc) { mc.RuntimeMaterialInstances.clear(); });
 		CopyComponent<DirectionalLightComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<PointLight3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
 		CopyComponent<ParticleEmitter3DComponent>(dstSceneRegistry, srcSceneRegistry, enttMap);
@@ -447,6 +448,12 @@ namespace Runic2D {
 			debugSystem->SetCustomCamera(camera.GetViewProjection());
 			debugSystem->OnRender(this);
 			debugSystem->DrawCameraBounds(this);
+			debugSystem->DrawEditorGizmos(
+				this,
+				camera.GetPosition(),
+				camera.GetOrientation(),
+				camera.GetProjectionType() == EditorCamera::ProjectionType::Orthographic
+			);
 			debugSystem->ClearCustomCamera();
 		}
 	}

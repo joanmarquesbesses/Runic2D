@@ -46,6 +46,9 @@ namespace Runic2D
 				OpenScene(path);
 			});
 
+		m_ViewportPanel.SetOnSceneModifiedCallback([this]() { MarkSceneDirty(); });
+		m_SceneHierarchyPanel.SetOnSceneModifiedCallback([this]() { MarkSceneDirty(); });
+
 		m_EditorScene = CreateRef<Scene>();
 		SceneManager::SetActiveScene(m_EditorScene);
 		m_SceneHierarchyPanel.SetContext(m_EditorScene);
@@ -137,6 +140,8 @@ namespace Runic2D
 			if (debugSystem) {
 				debugSystem->SetShowColliders(m_ShowPhysicsColliders);
 				debugSystem->SetShowFlockingGrid(m_ShowFlockingGrid);
+				Entity sel = m_SceneHierarchyPanel.GetSelectedEntity();
+				debugSystem->SetSelectedEntity(sel ? (uint32_t)(entt::entity)sel : 0xFFFFFFFFu);
 			}
 
 			if (m_SceneState == SceneState::Edit)
@@ -388,6 +393,9 @@ namespace Runic2D
 		m_EditorScenePath = "";
 		SceneManager::SetActiveScene(m_EditorScene);
 		m_SceneHierarchyPanel.SetContext(m_EditorScene);
+
+		m_SceneDirty = false;
+		UpdateWindowTitle();
 	}
 
 	void EditorLayer::OpenScene()
@@ -448,6 +456,8 @@ namespace Runic2D
 
 		SceneManager::SetActiveScene(m_EditorScene);
 		m_SceneHierarchyPanel.SetContext(m_EditorScene);
+		m_SceneDirty = false;
+		UpdateWindowTitle();
 
 		R2D_CORE_INFO("EditorLayer: Escena oberta: '{0}'", absolutePath.string());
 	}
@@ -490,6 +500,9 @@ namespace Runic2D
 		SceneSerializer serializer(scene);
 		serializer.Serialize(path.string());
 		serializer.SerializeBinary(path.string() + "_bin");
+
+		m_SceneDirty = false;
+		UpdateWindowTitle();
 		R2D_CORE_INFO("EditorLayer: Escena guardada a '{0}'", path.string());
 	}
 
@@ -548,8 +561,10 @@ namespace Runic2D
 		if (m_SceneState != SceneState::Edit) return;
 
 		Entity selected = m_SceneHierarchyPanel.GetSelectedEntity();
-		if (selected)
+		if (selected) {
 			m_EditorScene->DuplicateEntity(selected);
+			MarkSceneDirty();
+		}
 	}
 
 	void EditorLayer::OnDeleteSelectedEntity()
@@ -567,6 +582,7 @@ namespace Runic2D
 		m_HoveredEntity = {};
 		m_SceneHierarchyPanel.SetSelectedEntity({});
 		m_EditorScene->DestroyEntity(selected);
+		MarkSceneDirty();
 	}
 
 	void EditorLayer::OnFocusSelectedEntity()
@@ -752,14 +768,6 @@ namespace Runic2D
 			Project::GetConfig().Name);
 	}
 
-	void EditorLayer::UpdateWindowTitle()
-	{
-		std::string title = "Runic2D Editor";
-		if (Project::GetActive())
-			title += " â€” " + Project::GetConfig().Name;
-		Application::Get().GetWindow().SetTitle(title); // si tens aquest mÃ¨tode
-	}
-
 	void EditorLayer::SetCamera3DMode(bool enable3D)
 	{
 		if (enable3D)
@@ -782,6 +790,29 @@ namespace Runic2D
 	bool EditorLayer::IsCamera3DMode() const
 	{
 		return m_EditorCamera.GetProjectionType() == EditorCamera::ProjectionType::Perspective;
+	}
+
+	void EditorLayer::MarkSceneDirty() 
+	{ 
+		if (m_SceneState == SceneState::Edit && !m_SceneDirty) 
+		{
+			m_SceneDirty = true; UpdateWindowTitle(); 
+		} 
+	}
+
+	void EditorLayer::UpdateWindowTitle() {
+		std::string title = "Runic2D Editor"; if (Project::GetActive()) title += " - " + Project::GetConfig().Name;
+
+		std::string sceneName = m_EditorScenePath.empty()
+			? "Untitled"
+			: m_EditorScenePath.filename().string();
+		title += " - " + sceneName;
+
+		if (m_SceneDirty)
+			title += "*";
+
+		Application::Get().GetWindow().SetTitle(title);
+
 	}
 }
 

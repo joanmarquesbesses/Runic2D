@@ -132,6 +132,20 @@ namespace Runic2D {
 
 
 	// 3D
+	struct RUNIC_API MaterialOverride
+	{
+		uint32_t MaterialIndex = 0;
+
+		glm::vec4 AlbedoColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+		float Metallic = 0.0f;
+		float Roughness = 0.5f;
+		glm::vec3 EmissiveColor{ 0.0f, 0.0f, 0.0f };
+		float EmissiveIntensity = 1.0f;
+		bool TwoSided = false;
+		MaterialAlphaMode AlphaMode = MaterialAlphaMode::Opaque;
+		float AlphaCutoff = 0.5f;
+	};
+
 	struct RUNIC_API MeshComponent
 	{
 		enum class PrimitiveType { Cube = 0, Model = 1 };
@@ -144,10 +158,113 @@ namespace Runic2D {
 		bool Visible = true;
 		bool CastShadows = true;
 
+		std::vector<MaterialOverride> MaterialOverrides;
+		std::vector<Ref<Material>> RuntimeMaterialInstances; // Caché local no serialitzada
+
 		MeshComponent() = default;
 		MeshComponent(const MeshComponent&) = default;
 		MeshComponent(const glm::vec4& color)
 			: Color(color) {
+		}
+
+		const MaterialOverride* FindMaterialOverride(uint32_t matIndex) const
+		{
+			for (const auto& ov : MaterialOverrides)
+			{
+				if (ov.MaterialIndex == matIndex)
+					return &ov;
+			}
+			return nullptr;
+		}
+
+		MaterialOverride& GetOrCreateMaterialOverride(uint32_t matIndex, const Ref<Material>& baseMat)
+		{
+			for (auto& ov : MaterialOverrides)
+			{
+				if (ov.MaterialIndex == matIndex)
+					return ov;
+			}
+
+			MaterialOverride ov;
+			ov.MaterialIndex = matIndex;
+			if (baseMat)
+			{
+				ov.AlbedoColor = baseMat->AlbedoColor;
+				ov.Metallic = baseMat->Metallic;
+				ov.Roughness = baseMat->Roughness;
+				ov.EmissiveColor = baseMat->EmissiveColor;
+				ov.EmissiveIntensity = baseMat->EmissiveIntensity;
+				ov.TwoSided = baseMat->TwoSided;
+				ov.AlphaMode = baseMat->AlphaMode;
+				ov.AlphaCutoff = baseMat->AlphaCutoff;
+			}
+			MaterialOverrides.push_back(ov);
+			return MaterialOverrides.back();
+		}
+
+		void SyncRuntimeMaterialInstance(uint32_t matIndex, const Ref<Material>& baseMat)
+		{
+			const MaterialOverride* ov = FindMaterialOverride(matIndex);
+			if (!ov || !baseMat)
+				return;
+
+			if (RuntimeMaterialInstances.size() <= matIndex)
+				RuntimeMaterialInstances.resize(matIndex + 1);
+
+			if (!RuntimeMaterialInstances[matIndex])
+				RuntimeMaterialInstances[matIndex] = CreateRef<Material>(*baseMat);
+
+			auto& inst = RuntimeMaterialInstances[matIndex];
+			inst->AlbedoColor = ov->AlbedoColor;
+			inst->Metallic = ov->Metallic;
+			inst->Roughness = ov->Roughness;
+			inst->EmissiveColor = ov->EmissiveColor;
+			inst->EmissiveIntensity = ov->EmissiveIntensity;
+			inst->TwoSided = ov->TwoSided;
+			inst->AlphaMode = ov->AlphaMode;
+			inst->AlphaCutoff = ov->AlphaCutoff;
+		}
+
+		void RemoveMaterialOverride(uint32_t matIndex)
+		{
+			for (size_t i = 0; i < MaterialOverrides.size(); ++i)
+			{
+				if (MaterialOverrides[i].MaterialIndex == matIndex)
+				{
+					MaterialOverrides.erase(MaterialOverrides.begin() + i);
+					break;
+				}
+			}
+			if (matIndex < RuntimeMaterialInstances.size())
+				RuntimeMaterialInstances[matIndex] = nullptr;
+		}
+
+		void ClearMaterialOverrides()
+		{
+			MaterialOverrides.clear();
+			RuntimeMaterialInstances.clear();
+		}
+
+		Ref<Material> ResolveMaterial(uint32_t matIndex, const Ref<Material>& fallbackDefault)
+		{
+			if (!MeshAsset || !MeshAsset->IsLoaded())
+				return fallbackDefault;
+
+			const auto& baseMaterials = MeshAsset->GetMaterials();
+			Ref<Material> baseMat = (matIndex < baseMaterials.size() && baseMaterials[matIndex])
+				? baseMaterials[matIndex]
+				: fallbackDefault;
+
+			const MaterialOverride* ov = FindMaterialOverride(matIndex);
+			if (!ov)
+				return baseMat;
+
+			if (matIndex >= RuntimeMaterialInstances.size() || !RuntimeMaterialInstances[matIndex])
+				SyncRuntimeMaterialInstance(matIndex, baseMat);
+
+			return (matIndex < RuntimeMaterialInstances.size() && RuntimeMaterialInstances[matIndex])
+				? RuntimeMaterialInstances[matIndex]
+				: baseMat;
 		}
 	};
 

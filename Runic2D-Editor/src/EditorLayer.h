@@ -52,6 +52,7 @@ namespace Runic2D {
 
 		void OnProjectLoaded(); 
 		void UpdateWindowTitle();
+		void MarkSceneDirty();
 
 		void SetCamera3DMode(bool enable3D);
 		void ToggleCameraMode();
@@ -73,6 +74,8 @@ namespace Runic2D {
 
 		bool m_ShowPhysicsColliders = false;
 		bool m_ShowFlockingGrid = false;
+
+		bool m_SceneDirty = false;
 
 		glm::vec2  m_LastViewportSize = { 0.f, 0.f };
 

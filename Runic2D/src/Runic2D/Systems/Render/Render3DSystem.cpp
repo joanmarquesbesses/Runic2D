@@ -608,10 +608,9 @@ namespace Runic2D {
 					}
 
 					const auto& submeshes = mesh.MeshAsset->GetSubmeshes();
-					const auto& materials = mesh.MeshAsset->GetMaterials();
 					for (const auto& sub : submeshes)
 					{
-						Ref<Material> mat = (sub.MaterialIndex < materials.size()) ? materials[sub.MaterialIndex] : defaultMat;
+						Ref<Material> mat = mesh.ResolveMaterial(sub.MaterialIndex, defaultMat);
 						int subBoneOffset = (sub.IsSkinned && entityBoneOffset >= 0) ? entityBoneOffset : -1;
 
 						glm::mat4 subLocalTx = sub.LocalTransform;

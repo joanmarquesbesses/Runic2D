@@ -26,6 +26,7 @@ namespace Runic2D {
 
 		// Callback per quan arrosseguem un fitxer (Drag & Drop)
 		void SetOnSceneOpenCallback(const std::function<void(const std::string&)>& callback) { m_OnSceneOpenCallback = callback; }
+		void SetOnSceneModifiedCallback(const std::function<void()>& callback) { m_OnSceneModifiedCallback = callback; }
 
 	private:
 		glm::vec2 m_ViewportSize = { 0.0f, 0.0f };
@@ -35,6 +36,8 @@ namespace Runic2D {
 		bool m_ViewportHovered = false;
 
 		std::function<void(const std::string&)> m_OnSceneOpenCallback;
+		std::function<void()> m_OnSceneModifiedCallback;
+		bool m_WasUsingGizmo = false;
 
 		bool m_IsPlayMode = false;
 		bool m_FocusNextFrame = false;

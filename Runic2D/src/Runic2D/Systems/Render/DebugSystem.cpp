@@ -11,8 +11,10 @@
 
 #include "Runic2D/Assets/ResourceManager.h"
 
+#include "Runic2D/Renderer/Core/RenderCommand.h"
 #include "Runic2D/Renderer/2D/Renderer2D.h"
 #include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
+
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
@@ -635,5 +637,161 @@ namespace Runic2D {
 		}
 
 		Renderer2D::EndScene();
+	}
+
+	void DebugSystem::DrawEditorGizmos(Scene* scene, const glm::vec3& cameraPos, const glm::quat& cameraOrientation, bool isOrtho)
+	{
+		if (!m_UseCustomCamera || !m_ShowEditorGizmos || !scene)
+			return;
+
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::EnableEntityIDWriting(true);
+		Renderer2D::BeginScene(m_CustomViewProj);
+
+		glm::mat4 billboardRot = glm::toMat4(cameraOrientation);
+		auto& registry = scene->GetEntityRegistry();
+
+		auto computeIconSize = [&](const glm::vec3& worldPos) -> float
+			{
+				if (isOrtho)
+					return 0.45f;
+				float dist = glm::length(worldPos - cameraPos);
+				if (dist < 0.35f)
+					return 0.0f;
+				return std::clamp(dist * 0.045f, 0.25f, 1.4f);
+			};
+
+		auto drawSelectableIcon = [&](const glm::vec3& pos, float size, const glm::vec4& color, int entityID)
+			{
+				if (size <= 0.0f)
+					return;
+
+				glm::mat4 tx = glm::translate(glm::mat4(1.0f), pos) * billboardRot * glm::scale(glm::mat4(1.0f), glm::vec3(size));
+				Renderer2D::DrawCircle(tx, glm::vec4(color.r, color.g, color.b, 0.35f), 1.0f, 0.08f, entityID);
+				Renderer2D::DrawCircle(tx, glm::vec4(color.r, color.g, color.b, 0.95f), 0.18f, 0.03f, entityID);
+
+				glm::mat4 coreTx = glm::translate(glm::mat4(1.0f), pos) * billboardRot * glm::scale(glm::mat4(1.0f), glm::vec3(size * 0.4f));
+				Renderer2D::DrawCircle(coreTx, glm::vec4(1.0f, 1.0f, 1.0f, 0.95f), 1.0f, 0.1f, entityID);
+			};
+
+		auto drawWireRing = [](const glm::vec3& center, const glm::vec3& axisU, const glm::vec3& axisV, float radius, int segments, const glm::vec4& color)
+			{
+				float step = glm::two_pi<float>() / (float)segments;
+				glm::vec3 prev = center + axisU * radius;
+				for (int i = 1; i <= segments; ++i)
+				{
+					float a = step * (float)i;
+					glm::vec3 next = center + (axisU * std::cos(a) + axisV * std::sin(a)) * radius;
+					Renderer2D::DrawLine(prev, next, color, -1);
+					prev = next;
+				}
+			};
+
+		// 1. Directional Lights
+		registry.view<TransformComponent, DirectionalLightComponent>().each([&](auto entityID, auto&, auto& dl)
+			{
+				Entity e{ entityID, scene };
+				glm::mat4 worldTx = e.GetWorldTransform();
+				glm::vec3 pos = glm::vec3(worldTx[3]);
+				glm::vec3 forward = -glm::normalize(glm::vec3(worldTx[2]));
+				glm::vec3 right = glm::normalize(glm::vec3(worldTx[0]));
+				glm::vec3 up = glm::normalize(glm::vec3(worldTx[1]));
+
+				float size = computeIconSize(pos);
+				glm::vec4 col(dl.Color, 1.0f);
+				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
+
+				bool selected = ((uint32_t)entityID == m_SelectedEntityID);
+				float rayLen = selected ? 2.5f : std::max(size * 1.6f, 0.75f);
+				Renderer2D::DrawLine(pos, pos + forward * rayLen, col, -1);
+				if (selected)
+				{
+					float r = 0.25f;
+					Renderer2D::DrawLine(pos + right * r, pos + right * r + forward * rayLen, col, -1);
+					Renderer2D::DrawLine(pos - right * r, pos - right * r + forward * rayLen, col, -1);
+					Renderer2D::DrawLine(pos + up * r, pos + up * r + forward * rayLen, col, -1);
+					Renderer2D::DrawLine(pos - up * r, pos - up * r + forward * rayLen, col, -1);
+				}
+			});
+
+		// 2. Point Lights 3D
+		registry.view<TransformComponent, PointLight3DComponent>().each([&](auto entityID, auto&, auto& pl)
+			{
+				Entity e{ entityID, scene };
+				glm::vec3 pos = glm::vec3(e.GetWorldTransform()[3]);
+				float size = computeIconSize(pos);
+				glm::vec4 col(pl.Color, 1.0f);
+				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
+
+				if ((uint32_t)entityID == m_SelectedEntityID && pl.Radius > 0.01f)
+				{
+					glm::vec4 rangeCol(pl.Color, 0.55f);
+					drawWireRing(pos, { 1,0,0 }, { 0,1,0 }, pl.Radius, 28, rangeCol);
+					drawWireRing(pos, { 1,0,0 }, { 0,0,1 }, pl.Radius, 28, rangeCol);
+					drawWireRing(pos, { 0,1,0 }, { 0,0,1 }, pl.Radius, 28, rangeCol);
+				}
+			});
+
+		// 3. Spot Lights 3D
+		registry.view<TransformComponent, SpotLight3DComponent>().each([&](auto entityID, auto&, auto& sl)
+			{
+				Entity e{ entityID, scene };
+				glm::mat4 worldTx = e.GetWorldTransform();
+				glm::vec3 pos = glm::vec3(worldTx[3]);
+				glm::vec3 forward = -glm::normalize(glm::vec3(worldTx[2]));
+				glm::vec3 right = glm::normalize(glm::vec3(worldTx[0]));
+				glm::vec3 up = glm::normalize(glm::vec3(worldTx[1]));
+
+				float size = computeIconSize(pos);
+				glm::vec4 col(sl.Color, 1.0f);
+				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
+
+				bool selected = ((uint32_t)entityID == m_SelectedEntityID);
+				float coneLen = selected ? std::min(sl.Range, 25.0f) : std::max(size * 1.5f, 0.65f);
+				float outerRad = coneLen * std::tan(glm::radians(std::clamp(sl.OuterConeAngle, 1.0f, 89.0f)));
+				glm::vec3 endCenter = pos + forward * coneLen;
+
+				if (selected)
+				{
+					drawWireRing(endCenter, right, up, outerRad, 24, col);
+					Renderer2D::DrawLine(pos, endCenter + right * outerRad, col, -1);
+					Renderer2D::DrawLine(pos, endCenter - right * outerRad, col, -1);
+					Renderer2D::DrawLine(pos, endCenter + up * outerRad, col, -1);
+					Renderer2D::DrawLine(pos, endCenter - up * outerRad, col, -1);
+
+					float innerRad = coneLen * std::tan(glm::radians(std::clamp(sl.InnerConeAngle, 0.5f, sl.OuterConeAngle)));
+					drawWireRing(endCenter, right, up, innerRad, 20, glm::vec4(1.0f, 1.0f, 1.0f, 0.6f));
+				}
+				else
+				{
+					Renderer2D::DrawLine(pos, endCenter, col, -1);
+				}
+			});
+
+		// 4. Point Lights 2D
+		registry.view<TransformComponent, PointLight2DComponent>().each([&](auto entityID, auto&, auto& pl2d)
+			{
+				Entity e{ entityID, scene };
+				glm::vec3 pos = glm::vec3(e.GetWorldTransform()[3]);
+				float size = computeIconSize(pos);
+				glm::vec4 col(pl2d.Color, 1.0f);
+				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
+
+				if ((uint32_t)entityID == m_SelectedEntityID && pl2d.Radius > 0.01f)
+					drawWireRing(pos, { 1,0,0 }, { 0,1,0 }, pl2d.Radius, 28, glm::vec4(pl2d.Color, 0.6f));
+			});
+
+		// 5. Cameras (icona seleccionable per a totes les càmeres)
+		registry.view<TransformComponent, CameraComponent>().each([&](auto entityID, auto&, auto&)
+			{
+				Entity e{ entityID, scene };
+				glm::vec3 pos = glm::vec3(e.GetWorldTransform()[3]);
+				float size = computeIconSize(pos);
+				drawSelectableIcon(pos, size, { 0.35f, 0.85f, 1.0f, 1.0f }, (int)(uint32_t)entityID);
+			});
+
+		Renderer2D::EndScene();
+		RenderCommand::SetDepthTest(true);
 	}
 }

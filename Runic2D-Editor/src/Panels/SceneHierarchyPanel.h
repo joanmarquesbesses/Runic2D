@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <vector>
+#include <functional>
 
 namespace Runic2D
 {
@@ -23,6 +24,8 @@ namespace Runic2D
 
 		static Entity InstantiateAssetToScene(const std::filesystem::path& assetPath, Scene* scene, Entity parent = {});
 
+		void SetOnSceneModifiedCallback(const std::function<void()>& callback) { m_OnSceneModifiedCallback = callback; }
+
 	private:
 		struct DeferredReorder
 		{
@@ -39,6 +42,9 @@ namespace Runic2D
 		void ApplyDeferredReorder();
 		void MoveSiblingStep(Entity entity, int direction);
 		void CollectSortedSiblings(Entity parent, std::vector<Entity>& outSiblings, Entity exclude = {}) const;
+
+		void NotifySceneModified() const { if (m_OnSceneModifiedCallback) m_OnSceneModifiedCallback(); }
+		std::function<void()> m_OnSceneModifiedCallback;
 
 	private:
 		Ref<Scene> m_Context;

@@ -241,11 +241,11 @@ namespace Runic2D
 	{
 		R2D_CORE_ASSERT(attachmentIndex < m_ColorAttachments.size());
 
+		glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
 		glReadBuffer(GL_COLOR_ATTACHMENT0 + attachmentIndex);
 		int pixelData;
 		glReadPixels(x, y, 1, 1, GL_RED_INTEGER, GL_INT, &pixelData);
 		return pixelData;
-
 	}
 
 	void OpenGLFrameBuffer::ClearAttachment(uint32_t attachmentIndex, int value)
@@ -259,6 +259,9 @@ namespace Runic2D
 
 	void OpenGLFrameBuffer::CopyEntityIDsTo(uint32_t targetFramebufferID, uint32_t width, uint32_t height)
 	{
+		if (targetFramebufferID == 0)
+			return;
+
 		glBindFramebuffer(GL_READ_FRAMEBUFFER, m_RendererID);
 		glBindFramebuffer(GL_DRAW_FRAMEBUFFER, targetFramebufferID);
 
@@ -267,8 +270,10 @@ namespace Runic2D
 
 		glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
 
+		glBindFramebuffer(GL_FRAMEBUFFER, targetFramebufferID);
 		glReadBuffer(GL_COLOR_ATTACHMENT0);
-		glDrawBuffer(GL_COLOR_ATTACHMENT0);
+		GLenum buffers[2] = { GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1 };
+		glDrawBuffers(2, buffers);
 	}
 
 	void OpenGLFrameBuffer::BindDepthTexture(uint32_t slot) const

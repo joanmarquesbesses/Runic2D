@@ -385,6 +385,11 @@ namespace Runic2D {
 				if (ImGui::Checkbox("Show 3D AABB Bounds", &show3DBounds))
 					debugSys->SetShow3DBounds(show3DBounds);
 				DrawTooltip("Draws world-space Axis-Aligned Bounding Boxes used for 3D frustum culling.");
+
+				bool showEditorGizmos = debugSys->GetShowEditorGizmos();
+				if (ImGui::Checkbox("Show Light & Camera Gizmos", &showEditorGizmos))
+					debugSys->SetShowEditorGizmos(showEditorGizmos);
+				DrawTooltip("Draws clickable light and camera gizmo icons inside the Edit viewport.");
 			}
 
 			ImGui::Spacing();

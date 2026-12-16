@@ -24,11 +24,14 @@ namespace Runic2D {
         bool m_ShowCustomShadowCaster = false;
         bool m_ShowNavGrid = false;
         bool m_Show3DBounds = false;
+        bool m_ShowEditorGizmos = true;
+        uint32_t m_SelectedEntityID = 0xFFFFFFFFu;
 
     public:
         virtual void OnRender(Scene* scene) override;
 
         void DrawCameraBounds(Scene* scene);
+        void DrawEditorGizmos(Scene* scene, const glm::vec3& cameraPos, const glm::quat& cameraOrientation, bool isOrtho);
 
         void SetShowColliders(bool show) { m_ShowColliders = show; }
         bool GetShowColliders() const { return m_ShowColliders; }
@@ -47,6 +50,11 @@ namespace Runic2D {
 
         void SetShow3DBounds(bool show) { m_Show3DBounds = show; }
         bool GetShow3DBounds() const { return m_Show3DBounds; }
+
+        void SetShowEditorGizmos(bool show) { m_ShowEditorGizmos = show; }
+        bool GetShowEditorGizmos() const { return m_ShowEditorGizmos; }
+
+        void SetSelectedEntity(uint32_t entityID) { m_SelectedEntityID = entityID; }
 
         void SetCustomCamera(const glm::mat4& vp) {
             m_CustomViewProj = vp;

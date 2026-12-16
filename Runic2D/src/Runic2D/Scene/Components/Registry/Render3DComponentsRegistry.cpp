@@ -22,7 +22,7 @@ namespace Runic2D {
 	void RegisterRender3DComponents()
 	{
 		ComponentRegistry::Register({
-			"MeshComponent", "Renderer",
+			"MeshComponent", "Renderer 3D",
 			[](Entity e) { if (!e.HasComponent<MeshComponent>()) e.AddComponent<MeshComponent>(); },
 			[](Entity e) { return e.HasComponent<MeshComponent>(); },
 #ifndef R2D_DIST
@@ -83,6 +83,7 @@ namespace Runic2D {
 								}
 								component.MeshHandle = uuid;
 								component.MeshAsset = ResourceManager::Get<Mesh>(uuid);
+								component.ClearMaterialOverrides();
 							}
 						}
 						ImGui::EndDragDropTarget();
@@ -94,6 +95,7 @@ namespace Runic2D {
 						{
 							component.MeshHandle = 0;
 							component.MeshAsset = nullptr;
+							component.ClearMaterialOverrides();
 						}
 
 						if (!component.MeshAsset)
@@ -113,28 +115,63 @@ namespace Runic2D {
 
 								if (ImGui::TreeNode("Materials"))
 								{
-									auto& materials = component.MeshAsset->GetMaterials();
+									const auto& materials = component.MeshAsset->GetMaterials();
 									for (size_t i = 0; i < materials.size(); ++i)
 									{
-										auto& mat = materials[i];
-										if (!mat) continue;
+										const auto& baseMat = materials[i];
+										if (!baseMat) continue;
+
+										uint32_t matIdx = (uint32_t)i;
+										const MaterialOverride* existingOv = component.FindMaterialOverride(matIdx);
+
+										glm::vec4 albedo = existingOv ? existingOv->AlbedoColor : baseMat->AlbedoColor;
+										float metallic = existingOv ? existingOv->Metallic : baseMat->Metallic;
+										float roughness = existingOv ? existingOv->Roughness : baseMat->Roughness;
+										glm::vec3 emissive = existingOv ? existingOv->EmissiveColor : baseMat->EmissiveColor;
+										float emissiveInt = existingOv ? existingOv->EmissiveIntensity : baseMat->EmissiveIntensity;
+										bool twoSided = existingOv ? existingOv->TwoSided : baseMat->TwoSided;
+										MaterialAlphaMode alphaMode = existingOv ? existingOv->AlphaMode : baseMat->AlphaMode;
+										float alphaCutoff = existingOv ? existingOv->AlphaCutoff : baseMat->AlphaCutoff;
 
 										ImGui::PushID((int)i);
-										if (ImGui::TreeNode(mat->Name.c_str()))
+										std::string nodeLabel = existingOv ? (baseMat->Name + " *") : baseMat->Name;
+										if (ImGui::TreeNode(nodeLabel.c_str()))
 										{
-											ImGui::ColorEdit4("Albedo", glm::value_ptr(mat->AlbedoColor));
-											ImGui::SliderFloat("Metallic", &mat->Metallic, 0.0f, 1.0f);
-											ImGui::SliderFloat("Roughness", &mat->Roughness, 0.0f, 1.0f);
-											ImGui::ColorEdit3("Emissive", glm::value_ptr(mat->EmissiveColor));
-											ImGui::DragFloat("Emissive Intensity", &mat->EmissiveIntensity, 0.1f, 0.0f, 50.0f);
-											ImGui::Checkbox("Two Sided", &mat->TwoSided);
+											bool changed = false;
+											changed |= ImGui::ColorEdit4("Albedo", glm::value_ptr(albedo));
+											changed |= ImGui::SliderFloat("Metallic", &metallic, 0.0f, 1.0f);
+											changed |= ImGui::SliderFloat("Roughness", &roughness, 0.0f, 1.0f);
+											changed |= ImGui::ColorEdit3("Emissive", glm::value_ptr(emissive));
+											changed |= ImGui::DragFloat("Emissive Intensity", &emissiveInt, 0.1f, 0.0f, 50.0f);
+											changed |= ImGui::Checkbox("Two Sided", &twoSided);
 
 											const char* alphaModes[] = { "Opaque", "Mask", "Blend" };
-											int alphaModeIdx = (int)mat->AlphaMode;
+											int alphaModeIdx = (int)alphaMode;
 											if (ImGui::Combo("Alpha Mode", &alphaModeIdx, alphaModes, 3))
-												mat->AlphaMode = (MaterialAlphaMode)alphaModeIdx;
-											if (mat->AlphaMode != MaterialAlphaMode::Opaque)
-												ImGui::SliderFloat("Alpha Cutoff", &mat->AlphaCutoff, 0.01f, 1.0f);
+											{
+												alphaMode = (MaterialAlphaMode)alphaModeIdx;
+												changed = true;
+											}
+											if (alphaMode != MaterialAlphaMode::Opaque)
+												changed |= ImGui::SliderFloat("Alpha Cutoff", &alphaCutoff, 0.01f, 1.0f);
+
+											if (changed)
+											{
+												MaterialOverride& ov = component.GetOrCreateMaterialOverride(matIdx, baseMat);
+												ov.AlbedoColor = albedo;
+												ov.Metallic = metallic;
+												ov.Roughness = roughness;
+												ov.EmissiveColor = emissive;
+												ov.EmissiveIntensity = emissiveInt;
+												ov.TwoSided = twoSided;
+												ov.AlphaMode = alphaMode;
+												ov.AlphaCutoff = alphaCutoff;
+												component.SyncRuntimeMaterialInstance(matIdx, baseMat);
+											}
+
+											if (existingOv && ImGui::Button("Reset Material"))
+												component.RemoveMaterialOverride(matIdx);
+
 											ImGui::TreePop();
 										}
 										ImGui::PopID();
@@ -150,7 +187,11 @@ namespace Runic2D {
 			nullptr,
 #endif
 			[](Entity e) { e.RemoveComponent<MeshComponent>(); },
-			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<MeshComponent>(src.GetComponent<MeshComponent>()); },
+			[](Entity src, Entity dst) {
+				MeshComponent copy = src.GetComponent<MeshComponent>();
+				copy.RuntimeMaterialInstances.clear();
+				dst.AddOrReplaceComponent<MeshComponent>(std::move(copy));
+			},
 			[](YAML::Emitter& out, Entity e) {
 				auto& c = e.GetComponent<MeshComponent>();
 				out << YAML::Key << "Type" << YAML::Value << (int)c.Type;
@@ -158,6 +199,25 @@ namespace Runic2D {
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << c.Color.a << YAML::EndSeq;
 				out << YAML::Key << "Visible" << YAML::Value << c.Visible;
 				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
+				if (!c.MaterialOverrides.empty())
+				{
+					out << YAML::Key << "MaterialOverrides" << YAML::Value << YAML::BeginSeq;
+					for (const auto& ov : c.MaterialOverrides)
+					{
+						out << YAML::BeginMap;
+						out << YAML::Key << "MaterialIndex" << YAML::Value << ov.MaterialIndex;
+						out << YAML::Key << "AlbedoColor" << YAML::Value << YAML::Flow << YAML::BeginSeq << ov.AlbedoColor.r << ov.AlbedoColor.g << ov.AlbedoColor.b << ov.AlbedoColor.a << YAML::EndSeq;
+						out << YAML::Key << "Metallic" << YAML::Value << ov.Metallic;
+						out << YAML::Key << "Roughness" << YAML::Value << ov.Roughness;
+						out << YAML::Key << "EmissiveColor" << YAML::Value << YAML::Flow << YAML::BeginSeq << ov.EmissiveColor.r << ov.EmissiveColor.g << ov.EmissiveColor.b << YAML::EndSeq;
+						out << YAML::Key << "EmissiveIntensity" << YAML::Value << ov.EmissiveIntensity;
+						out << YAML::Key << "TwoSided" << YAML::Value << ov.TwoSided;
+						out << YAML::Key << "AlphaMode" << YAML::Value << (int)ov.AlphaMode;
+						out << YAML::Key << "AlphaCutoff" << YAML::Value << ov.AlphaCutoff;
+						out << YAML::EndMap;
+					}
+					out << YAML::EndSeq;
+				}
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<MeshComponent>();
@@ -177,6 +237,32 @@ namespace Runic2D {
 				}
 				if (node["Visible"]) c.Visible = node["Visible"].as<bool>();
 				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
+				if (auto overridesNode = node["MaterialOverrides"])
+				{
+					for (auto ovNode : overridesNode)
+					{
+						MaterialOverride ov;
+						if (ovNode["MaterialIndex"]) ov.MaterialIndex = ovNode["MaterialIndex"].as<uint32_t>();
+						if (ovNode["AlbedoColor"]) {
+							ov.AlbedoColor.r = ovNode["AlbedoColor"][0].as<float>();
+							ov.AlbedoColor.g = ovNode["AlbedoColor"][1].as<float>();
+							ov.AlbedoColor.b = ovNode["AlbedoColor"][2].as<float>();
+							ov.AlbedoColor.a = ovNode["AlbedoColor"][3].as<float>();
+						}
+						if (ovNode["Metallic"]) ov.Metallic = ovNode["Metallic"].as<float>();
+						if (ovNode["Roughness"]) ov.Roughness = ovNode["Roughness"].as<float>();
+						if (ovNode["EmissiveColor"]) {
+							ov.EmissiveColor.r = ovNode["EmissiveColor"][0].as<float>();
+							ov.EmissiveColor.g = ovNode["EmissiveColor"][1].as<float>();
+							ov.EmissiveColor.b = ovNode["EmissiveColor"][2].as<float>();
+						}
+						if (ovNode["EmissiveIntensity"]) ov.EmissiveIntensity = ovNode["EmissiveIntensity"].as<float>();
+						if (ovNode["TwoSided"]) ov.TwoSided = ovNode["TwoSided"].as<bool>();
+						if (ovNode["AlphaMode"]) ov.AlphaMode = (MaterialAlphaMode)ovNode["AlphaMode"].as<int>();
+						if (ovNode["AlphaCutoff"]) ov.AlphaCutoff = ovNode["AlphaCutoff"].as<float>();
+						c.MaterialOverrides.push_back(ov);
+					}
+				}
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<MeshComponent>();
@@ -185,6 +271,20 @@ namespace Runic2D {
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Visible);
 				out.WriteRaw(c.CastShadows);
+				uint32_t ovCount = (uint32_t)c.MaterialOverrides.size();
+				out.WriteRaw(ovCount);
+				for (const auto& ov : c.MaterialOverrides)
+				{
+					out.WriteRaw(ov.MaterialIndex);
+					out.WriteRaw(ov.AlbedoColor);
+					out.WriteRaw(ov.Metallic);
+					out.WriteRaw(ov.Roughness);
+					out.WriteRaw(ov.EmissiveColor);
+					out.WriteRaw(ov.EmissiveIntensity);
+					out.WriteRaw(ov.TwoSided);
+					out.WriteRaw(ov.AlphaMode);
+					out.WriteRaw(ov.AlphaCutoff);
+				}
 			},
 			[](BufferStreamReader& in, Entity e) {
 				MeshComponent c;
@@ -197,13 +297,30 @@ namespace Runic2D {
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Visible);
 				in.ReadRaw(c.CastShadows);
-				e.AddOrReplaceComponent<MeshComponent>(c);
+				uint32_t ovCount = 0;
+				in.ReadRaw(ovCount);
+				c.MaterialOverrides.reserve(ovCount);
+				for (uint32_t i = 0; i < ovCount; ++i)
+				{
+					MaterialOverride ov;
+					in.ReadRaw(ov.MaterialIndex);
+					in.ReadRaw(ov.AlbedoColor);
+					in.ReadRaw(ov.Metallic);
+					in.ReadRaw(ov.Roughness);
+					in.ReadRaw(ov.EmissiveColor);
+					in.ReadRaw(ov.EmissiveIntensity);
+					in.ReadRaw(ov.TwoSided);
+					in.ReadRaw(ov.AlphaMode);
+					in.ReadRaw(ov.AlphaCutoff);
+					c.MaterialOverrides.push_back(ov);
+				}
+				e.AddOrReplaceComponent<MeshComponent>(std::move(c));
 			},
 			true
 			});
 
 		ComponentRegistry::Register({
-			"DirectionalLightComponent", "Renderer",
+			"DirectionalLightComponent", "Renderer 3D",
 			[](Entity e) { if (!e.HasComponent<DirectionalLightComponent>()) e.AddComponent<DirectionalLightComponent>(); },
 			[](Entity e) { return e.HasComponent<DirectionalLightComponent>(); },
 #ifndef R2D_DIST
@@ -262,7 +379,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"PointLight3DComponent", "Renderer",
+			"PointLight3DComponent", "Renderer 3D",
 			[](Entity e) { if (!e.HasComponent<PointLight3DComponent>()) e.AddComponent<PointLight3DComponent>(); },
 			[](Entity e) { return e.HasComponent<PointLight3DComponent>(); },
 #ifndef R2D_DIST
@@ -311,7 +428,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"SpotLight3DComponent", "Renderer",
+			"SpotLight3DComponent", "Renderer 3D",
 			[](Entity e) { if (!e.HasComponent<SpotLight3DComponent>()) e.AddComponent<SpotLight3DComponent>(); },
 			[](Entity e) { return e.HasComponent<SpotLight3DComponent>(); },
 #ifndef R2D_DIST
@@ -383,7 +500,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"ParticleEmitter3DComponent", "Renderer",
+			"ParticleEmitter3DComponent", "Renderer 3D",
 			[](Entity e) { if (!e.HasComponent<ParticleEmitter3DComponent>()) e.AddComponent<ParticleEmitter3DComponent>(); },
 			[](Entity e) { return e.HasComponent<ParticleEmitter3DComponent>(); },
 #ifndef R2D_DIST

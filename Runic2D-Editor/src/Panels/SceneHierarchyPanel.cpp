@@ -82,8 +82,9 @@ namespace Runic2D
 				ImGui::TreePop();
 			}
 
-			if (removeComponent && canBeDeleted)
+			if (removeComponent && canBeDeleted) {
 				entity.RemoveComponent<T>();
+			}
 
 			ImGui::PopID();
 		}
@@ -455,6 +456,8 @@ namespace Runic2D
 			cc.Primary = !m_Context->GetPrimaryCameraEntity();
 		}
 
+		if (createdEntity) NotifySceneModified();
+
 		return (bool)createdEntity;
 	}
 
@@ -608,6 +611,7 @@ namespace Runic2D
 			siblings[i].GetComponent<TagComponent>().HierarchyOrder = (int)i;
 
 		m_Context->SyncHierarchyOrderCounter((int)siblings.size());
+		NotifySceneModified();
 	}
 
 	void SceneHierarchyPanel::MoveSiblingStep(Entity entity, int direction)
@@ -641,6 +645,7 @@ namespace Runic2D
 		std::swap(siblings[idx], siblings[targetIdx]);
 		for (size_t i = 0; i < siblings.size(); ++i)
 			siblings[i].GetComponent<TagComponent>().HierarchyOrder = (int)i;
+		NotifySceneModified();
 	}
 
 	void SceneHierarchyPanel::DrawEntityNode(Entity entity)
@@ -692,8 +697,10 @@ namespace Runic2D
 				Entity payloadEntity = *(const Entity*)payload->Data;
 				bool isDescendant = IsEntityDescendantOf(entity, payloadEntity, m_Context.get());
 
-				if (!isDescendant && payloadEntity != entity)
+				if (!isDescendant && payloadEntity != entity) {
+					NotifySceneModified();
 					payloadEntity.SetParent(entity);
+				}
 				else if (isDescendant)
 					R2D_CORE_WARN("Cannot parent an entity to its own descendant!");
 			}
@@ -702,8 +709,10 @@ namespace Runic2D
 				const char* path = (const char*)payload->Data;
 				std::filesystem::path assetPath = Project::GetAssetFileSystemPath(path);
 				Entity instancedEntity = InstantiateAssetToScene(assetPath, m_Context.get(), entity);
-				if (instancedEntity)
+				if (instancedEntity) {
+					NotifySceneModified();
 					m_SelectionContext = instancedEntity;
+				}
 			}
 			ImGui::EndDragDropTarget();
 		}
@@ -776,7 +785,7 @@ namespace Runic2D
 
 	void SceneHierarchyPanel::DrawComponents(Entity entity)
 	{
-		DrawNativeComponent<TagComponent>("Tag", entity, [](auto& component)
+		DrawNativeComponent<TagComponent>("Tag", entity, [this](auto& component)
 			{
 				auto& tag = component.Tag;
 				char buffer[256];
@@ -785,6 +794,7 @@ namespace Runic2D
 
 				if (ImGui::InputText("Tag", buffer, sizeof(buffer)))
 				{
+					NotifySceneModified();
 					tag = std::string(buffer);
 				}
 			}, false);
@@ -794,6 +804,7 @@ namespace Runic2D
 				glm::vec3 translation = component.GetTranslation();
 				if (DrawVec3Control("Translation", translation))
 				{
+					NotifySceneModified();
 					component.SetTranslation(translation);
 					entity.InvalidateTransform();
 				}
@@ -801,6 +812,7 @@ namespace Runic2D
 				glm::vec3 rotation = glm::degrees(component.GetRotation());
 				if (DrawVec3Control("Rotation", rotation))
 				{
+					NotifySceneModified();
 					component.SetRotation(glm::radians(rotation));
 					entity.InvalidateTransform();
 				}
@@ -808,6 +820,7 @@ namespace Runic2D
 				glm::vec3 scale = component.GetScale();
 				if (DrawVec3Control("Scale", scale, 1.0f))
 				{
+					NotifySceneModified();
 					component.SetScale(scale);
 					entity.InvalidateTransform();
 				}
@@ -853,8 +866,10 @@ namespace Runic2D
 						ImGui::TreePop();
 					}
 
-					if (removeComponent)
+					if (removeComponent) {
+						NotifySceneModified();
 						desc.RemoveFromEntity(entity);
+					}
 
 					ImGui::PopID();
 				}
@@ -922,6 +937,7 @@ namespace Runic2D
 						{
 							if (ImGui::MenuItem(desc->Name.c_str()))
 							{
+								NotifySceneModified();
 								desc->AddToEntity(entity);
 								ImGui::CloseCurrentPopup();
 							}
@@ -1009,7 +1025,10 @@ namespace Runic2D
 				std::filesystem::path assetPath = Project::GetAssetFileSystemPath(path);
 				Entity instancedEntity = InstantiateAssetToScene(assetPath, m_Context.get());
 				if (instancedEntity)
+				{
 					m_SelectionContext = instancedEntity;
+					NotifySceneModified();
+				}
 			}
 			else if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("SCENE_HIERARCHY_ENTITY"))
 			{
@@ -1029,6 +1048,7 @@ namespace Runic2D
 		{
 			m_DeferredUnparentEntity.Unparent();
 			m_DeferredUnparentEntity = {};
+			NotifySceneModified();
 		}
 
 		if (m_DeferredDeleteEntity)
@@ -1038,6 +1058,8 @@ namespace Runic2D
 
 			m_Context->DestroyEntity(m_DeferredDeleteEntity);
 			m_DeferredDeleteEntity = {};
+
+			NotifySceneModified();
 		}
 
 		if (m_SelectionContext)

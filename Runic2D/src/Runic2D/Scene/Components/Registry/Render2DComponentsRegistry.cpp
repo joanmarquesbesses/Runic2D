@@ -24,7 +24,7 @@ namespace Runic2D {
 	void RegisterRender2DComponents()
 	{
 		ComponentRegistry::Register({
-			"SpriteRendererComponent", "Renderer",
+			"SpriteRendererComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<SpriteRendererComponent>()) e.AddComponent<SpriteRendererComponent>(); },
 			[](Entity e) { return e.HasComponent<SpriteRendererComponent>(); },
 #ifndef R2D_DIST
@@ -138,7 +138,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"CircleRendererComponent", "Renderer",
+			"CircleRendererComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<CircleRendererComponent>()) e.AddComponent<CircleRendererComponent>(); },
 			[](Entity e) { return e.HasComponent<CircleRendererComponent>(); },
 #ifndef R2D_DIST
@@ -182,7 +182,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"TextComponent", "Renderer",
+			"TextComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<TextComponent>()) e.AddComponent<TextComponent>(); },
 			[](Entity e) { return e.HasComponent<TextComponent>(); },
 #ifndef R2D_DIST
@@ -268,7 +268,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"PointLight2DComponent", "Renderer",
+			"PointLight2DComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<PointLight2DComponent>()) e.AddComponent<PointLight2DComponent>(); },
 			[](Entity e) { return e.HasComponent<PointLight2DComponent>(); },
 #ifndef R2D_DIST
@@ -317,7 +317,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"AmbientLightComponent", "Renderer",
+			"AmbientLightComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<AmbientLightComponent>()) e.AddComponent<AmbientLightComponent>(); },
 			[](Entity e) { return e.HasComponent<AmbientLightComponent>(); },
 #ifndef R2D_DIST
@@ -351,7 +351,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"ShadowCaster2DComponent", "Renderer",
+			"ShadowCaster2DComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<ShadowCaster2DComponent>()) e.AddComponent<ShadowCaster2DComponent>(); },
 			[](Entity e) { return e.HasComponent<ShadowCaster2DComponent>(); },
 #ifndef R2D_DIST
@@ -422,7 +422,7 @@ namespace Runic2D {
 			});
 
 		ComponentRegistry::Register({
-			"TilemapComponent", "Renderer",
+			"TilemapComponent", "Renderer 2D",
 			[](Entity e) { if (!e.HasComponent<TilemapComponent>()) e.AddComponent<TilemapComponent>(); },
 			[](Entity e) { return e.HasComponent<TilemapComponent>(); },
 #ifndef R2D_DIST

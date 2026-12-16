@@ -84,6 +84,8 @@ namespace Runic2D {
 				else if (Entity created = SceneHierarchyPanel::InstantiateAssetToScene(assetPath, scene.get()))
 				{
 					selectedEntity = created;
+					if (m_OnSceneModifiedCallback)
+						m_OnSceneModifiedCallback();
 				}
 			}
 			ImGui::EndDragDropTarget();
@@ -117,6 +119,10 @@ namespace Runic2D {
 
 			if (ImGuizmo::IsUsing())
 			{
+				if (!m_WasUsingGizmo && m_OnSceneModifiedCallback)
+					m_OnSceneModifiedCallback();
+				m_WasUsingGizmo = true;
+
 				glm::mat4 localTransform = transform;
 
 				if (selectedEntity.HasComponent<RelationshipComponent>())
@@ -159,6 +165,7 @@ namespace Runic2D {
 				tc.SetScale(scale);
 				selectedEntity.InvalidateTransform();
 			}
+			else { m_WasUsingGizmo = false; }
 		}
 
 		ImGui::End();
