@@ -272,6 +272,9 @@ namespace Runic2D {
 			out << YAML::Key << "BloomIntensity" << YAML::Value << pp.BloomIntensity;
 			out << YAML::Key << "BloomThreshold" << YAML::Value << pp.BloomThreshold;
 			out << YAML::Key << "ShadowBlurIterations" << YAML::Value << renderSys->GetShadowBlurIterations();
+			out << YAML::Key << "AntiAliasingMode" << YAML::Value << (int)pp.AAMode;
+			out << YAML::Key << "AAEdgeThreshold" << YAML::Value << pp.AAEdgeThreshold;
+			out << YAML::Key << "AASubpixelBlend" << YAML::Value << pp.AASubpixelBlend;
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
@@ -312,7 +315,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera 
-		out.WriteString("R2DB4");
+		out.WriteString("R2DB5");
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 		auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -328,6 +331,9 @@ namespace Runic2D {
 			out.WriteRaw(pp.BloomIntensity);
 			out.WriteRaw(pp.BloomThreshold);
 			out.WriteRaw(renderSys->GetShadowBlurIterations());
+			out.WriteRaw(pp.AAMode);
+			out.WriteRaw(pp.AAEdgeThreshold);
+			out.WriteRaw(pp.AASubpixelBlend);
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out.WriteRaw(env.AmbientColor);
@@ -573,6 +579,9 @@ namespace Runic2D {
 				if (renderSettings["BloomIterations"]) pp.BloomIterations = renderSettings["BloomIterations"].as<int>();
 				if (renderSettings["BloomIntensity"]) pp.BloomIntensity = renderSettings["BloomIntensity"].as<float>();
 				if (renderSettings["BloomThreshold"]) pp.BloomThreshold = renderSettings["BloomThreshold"].as<float>();
+				if (renderSettings["AntiAliasingMode"]) pp.AAMode = (AntiAliasingMode)renderSettings["AntiAliasingMode"].as<int>();
+				if (renderSettings["AAEdgeThreshold"]) pp.AAEdgeThreshold = renderSettings["AAEdgeThreshold"].as<float>();
+				if (renderSettings["AASubpixelBlend"]) pp.AASubpixelBlend = renderSettings["AASubpixelBlend"].as<float>();
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
@@ -735,7 +744,7 @@ namespace Runic2D {
 		// 4. Verifiquem Header (Magic Number)
 		std::string header;
 		in.ReadString(header);
-		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3" && header != "R2DB4")
+		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3" && header != "R2DB4" && header != "R2DB5")
 		{
 			R2D_CORE_ERROR("Arxiu invàlid o corrupte!");
 			return false;
@@ -757,7 +766,10 @@ namespace Runic2D {
 
 			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
 			float ambient3DIntensity = 1.0f;
-			if (header == "R2DB2" || header == "R2DB3" || header == "R2DB4") {
+			AntiAliasingMode aaMode = AntiAliasingMode::None;
+			float aaEdgeThreshold = 0.08f;
+			float aaSubpixelBlend = 0.75f;
+			if (header == "R2DB2" || header == "R2DB3" || header == "R2DB4" || header == "R2DB5") {
 				in.ReadRaw(ambient3DColor);
 				in.ReadRaw(ambient3DIntensity);
 			}
@@ -771,7 +783,7 @@ namespace Runic2D {
 
 			float iblIntensity = 1.0f;
 
-			if (header == "R2DB3" || header == "R2DB4") {
+			if (header == "R2DB3" || header == "R2DB4" || header == "R2DB5") {
 				in.ReadRaw(skyMode);
 				in.ReadRaw(skyZenith);
 				in.ReadRaw(skyHorizon);
@@ -779,9 +791,15 @@ namespace Runic2D {
 				in.ReadRaw(skyExposure);
 				in.ReadRaw(skyHDRHandle);
 			}
-			if (header == "R2DB4") {
+			if (header == "R2DB4" || header == "R2DB5") {
 				in.ReadRaw(iblIntensity);
 			}
+			if (header == "R2DB5") {
+				in.ReadRaw(aaMode);
+				in.ReadRaw(aaEdgeThreshold);
+				in.ReadRaw(aaSubpixelBlend);
+			}
+
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
@@ -796,6 +814,9 @@ namespace Runic2D {
 				pp.BloomIterations = bIters;
 				pp.BloomIntensity = bIntens;
 				pp.BloomThreshold = bThresh;
+				pp.AAMode = aaMode;
+				pp.AAEdgeThreshold = aaEdgeThreshold;
+				pp.AASubpixelBlend = aaSubpixelBlend;
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				env.AmbientColor = ambient3DColor;

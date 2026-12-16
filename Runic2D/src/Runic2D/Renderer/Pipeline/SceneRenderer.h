@@ -12,12 +12,23 @@
 
 namespace Runic2D {
 
+	enum class AntiAliasingMode : uint8_t
+	{
+		None = 0,
+		FXAA = 1,
+		SMAA = 2
+	};
+
 	struct PostProcessSettings
 	{
 		bool BloomEnabled = true;
 		int BloomIterations = 5;
 		float BloomIntensity = 2.5f;
 		float BloomThreshold = 1.0f;
+
+		AntiAliasingMode AAMode = AntiAliasingMode::None;
+		float AAEdgeThreshold = 0.08f;
+		float AASubpixelBlend = 0.75f;
 	};
 
 	enum class SkyboxMode

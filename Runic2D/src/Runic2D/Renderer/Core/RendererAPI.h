@@ -8,6 +8,7 @@ namespace Runic2D {
 
 	enum class BlendMode
 	{
+		None = 0,
 		Alpha,
 		Additive,
 		Multiply

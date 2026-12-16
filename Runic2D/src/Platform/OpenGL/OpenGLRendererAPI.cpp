@@ -71,13 +71,19 @@ namespace Runic2D {
 	{
 		switch (mode)
 		{
+		case BlendMode::None:
+			glDisable(GL_BLEND);
+			break;
 		case BlendMode::Alpha:
+			glEnable(GL_BLEND);
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 			break;
 		case BlendMode::Additive:
+			glEnable(GL_BLEND);
 			glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 			break;
 		case BlendMode::Multiply:
+			glEnable(GL_BLEND);
 			glBlendFunc(GL_DST_COLOR, GL_ZERO);
 			break;
 		}

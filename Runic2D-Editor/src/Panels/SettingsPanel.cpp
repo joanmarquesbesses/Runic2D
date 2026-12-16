@@ -329,6 +329,23 @@ namespace Runic2D {
 					DrawTooltip("Minimum HDR luminance required for a pixel to contribute to bloom.");
 					ImGui::Unindent();
 				}
+
+				ImGui::Spacing();
+				const char* aaModes[] = { "None", "FXAA", "SMAA" };
+				int currentAA = (int)pp.AAMode;
+				if (ImGui::Combo("Anti-Aliasing", &currentAA, aaModes, 3))
+					pp.AAMode = (AntiAliasingMode)currentAA;
+				HelpMarker("FXAA: fast single-pass smoothing. SMAA: sharper 3-pass morphological edge anti-aliasing.");
+
+				if (pp.AAMode != AntiAliasingMode::None)
+				{
+					ImGui::Indent();
+					ImGui::SliderFloat("AA Edge Threshold", &pp.AAEdgeThreshold, 0.02f, 0.25f, "%.3f");
+					DrawTooltip("Lower values detect more subtle edges; higher values keep sharper detail and skip low-contrast areas.");
+					ImGui::SliderFloat("AA Subpixel Blend", &pp.AASubpixelBlend, 0.0f, 1.0f, "%.2f");
+					DrawTooltip("Controls smoothing strength along detected jagged edges.");
+					ImGui::Unindent();
+				}
 			}
 
 			if (auto render2DSys = scene->GetSystem<Render2DSystem>())

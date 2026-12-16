@@ -74,13 +74,7 @@ namespace Runic2D {
 		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
 		RenderCommand::Clear();
 
-		PostProcessing::Render(
-			m_MainHDRTexture,
-			m_PostProcessSettings.BloomEnabled,
-			m_PostProcessSettings.BloomIterations,
-			m_PostProcessSettings.BloomIntensity,
-			m_PostProcessSettings.BloomThreshold
-		);
+		PostProcessing::Render(m_MainHDRTexture, m_PostProcessSettings);
 
 		m_MainHDR_FBO->CopyEntityIDsTo(m_DestinationFBO, m_ViewportWidth, m_ViewportHeight);
 	}
