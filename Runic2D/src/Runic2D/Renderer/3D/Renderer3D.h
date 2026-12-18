@@ -34,6 +34,7 @@ namespace Runic2D {
 		glm::vec4 ColorIntensity{ 0.0f };    // rgb = color, w = intensity
 		glm::vec4 Params{ 1.0f, 0.0f, 0.0f, -1.0f }; // x = falloff, y = isSpot (0/1), z = outerCos, w = spotShadowSlot (-1 = none, 0..3)
 		glm::vec4 DirectionInner{ 0.0f, -1.0f, 0.0f, 1.0f }; // xyz = worldDir, w = innerCos
+		glm::vec4 VolumetricParams{ 1.0f, 0.0f, 0.0f, 0.0f }; // x = volumetricIntensity
 	};
 
 	struct SceneLightingData
@@ -82,6 +83,7 @@ namespace Runic2D {
 	};
 
 	struct EnvironmentSettings;
+	class SceneRenderer;
 
 	class RUNIC_API Renderer3D
 	{
@@ -126,6 +128,8 @@ namespace Runic2D {
 			const Ref<TextureCube>& outEnvCubemap,
 			const Ref<TextureCube>& outIrradianceMap,
 			const Ref<TextureCube>& outPrefilterMap);
+
+		static void RenderVolumetricLights(SceneRenderer& sceneRenderer, const glm::mat4& viewMatrix, const glm::mat4& projMatrix);
 
 		static void BuildClusterGrid(const glm::mat4& inverseProjection, float viewNearZ, float viewFarZ, bool isOrtho);
 		static void CullClusterLights(const glm::mat4& viewMatrix, uint32_t pointLightCount);

@@ -366,6 +366,25 @@ namespace Runic2D {
 					DrawTooltip("Controls smoothing strength along detected jagged edges.");
 					ImGui::Unindent();
 				}
+
+				ImGui::Spacing();
+				ImGui::SeparatorText("Volumetric Lighting");
+				ImGui::Checkbox("Enable Volumetric Lights", &pp.VolumetricEnabled);
+				HelpMarker("Renders half-resolution volumetric light beams for SpotLights and DirectionalLight using shadow maps and depth-aware bilateral blur.");
+
+				if (pp.VolumetricEnabled)
+				{
+					ImGui::Indent();
+					ImGui::SliderFloat("Volumetric Intensity", &pp.VolumetricIntensity, 0.0f, 3.0f, "%.2f");
+					DrawTooltip("Global brightness multiplier for volumetric light beams.");
+					ImGui::SliderFloat("Scattering (Anisotropy)", &pp.VolumetricScattering, -0.8f, 0.9f, "%.2f");
+					DrawTooltip("Henyey-Greenstein phase anisotropy. Higher positive values make beams glow brighter when looking toward the light.");
+					ImGui::SliderFloat("Volumetric Max Distance", &pp.VolumetricMaxDistance, 5.0f, 150.0f, "%.1f m");
+					DrawTooltip("Maximum raymarch distance from the camera for volumetric light scattering.");
+					ImGui::SliderInt("Raymarch Steps", &pp.VolumetricSteps, 8, 48);
+					DrawTooltip("Number of raymarching samples per ray. Higher values reduce noise at higher GPU cost.");
+					ImGui::Unindent();
+				}
 			}
 
 			if (auto render2DSys = scene->GetSystem<Render2DSystem>())

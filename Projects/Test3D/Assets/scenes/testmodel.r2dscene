@@ -10,6 +10,11 @@ RenderSettings:
   AntiAliasingMode: 2
   AAEdgeThreshold: 0.08
   AASubpixelBlend: 0.5
+  VolumetricEnabled: true
+  VolumetricIntensity: 0.5
+  VolumetricScattering: 0.1
+  VolumetricMaxDistance: 26.8
+  VolumetricSteps: 20
   Ambient3DColor: [0, 0, 0]
   Ambient3DIntensity: 1.004
   SkyMode: 0
@@ -82,21 +87,22 @@ Entities:
       Tag: FlashLight
       Order: 56
     TransformComponent:
-      Translation: [2.179415e-21, 0.03690672, -1.9138327]
-      Rotation: [-0.061086524, 0, -5.905218e-20]
-      Scale: [1, 1, 1]
+      Translation: [3.3875835e-09, 0.03549075, -1.9137015]
+      Rotation: [-0.06108652, 0, -5.905218e-20]
+      Scale: [1, 0.99999785, 0.99999785]
     RelationshipComponent:
       Parent: 12806045014201173917
     SpotLight3DComponent:
       Enabled: true
-      Color: [0.19905208, 0.27004218, 0.026206631]
-      Intensity: 266.5
-      Range: 165
-      Falloff: 2
-      InnerConeAngle: 12.843
-      OuterConeAngle: 30.818
+      Color: [1, 1, 1]
+      Intensity: 2.75
+      Range: 20.5
+      Falloff: 0.3
+      InnerConeAngle: 10.71
+      OuterConeAngle: 21.036
       CastShadows: true
       ShadowBias: 0.0008
+      VolumetricIntensity: 2.1
   - EntityID: 15476516167548790690
     TagComponent:
       Tag: WeaponPlaceholder
@@ -420,20 +426,21 @@ Entities:
       Order: 122
     TransformComponent:
       Translation: [-17.342617, -1.3143181, 17.962551]
-      Rotation: [-2.7181275, 1.5687248, 2.1579632e-05]
-      Scale: [0.9999892, 0.9999915, 0.99997884]
+      Rotation: [-2.7181275, 1.5687248, 2.157963e-05]
+      Scale: [0.99999076, 0.9999947, 0.99997884]
     RelationshipComponent:
       Parent: 0
     SpotLight3DComponent:
       Enabled: true
       Color: [0.9535865, 0, 0]
-      Intensity: 111.25
+      Intensity: 52.5
       Range: 24.75
       Falloff: 0.85
       InnerConeAngle: 29.741
       OuterConeAngle: 37.929
       CastShadows: true
       ShadowBias: 0.0082
+      VolumetricIntensity: 0.6
   - EntityID: 13752007279665211843
     TagComponent:
       Tag: Point Light 3D
@@ -447,44 +454,6 @@ Entities:
     PointLight3DComponent:
       Enabled: true
       Color: [0.8649789, 0.13503891, 0.13503891]
-      Intensity: 16.7
-      Radius: 35.6
-      Falloff: 1
-      CastShadows: false
-      ShadowBias: 0.04
-  - EntityID: 15970112364748306955
-    TagComponent:
-      Tag: Spot Light 3D
-      Order: 125
-    TransformComponent:
-      Translation: [0.0032054484, -1.3143187, 0.86972845]
-      Rotation: [-2.7182052, 0, 0]
-      Scale: [0.99999774, 0.99998975, 0.99998975]
-    RelationshipComponent:
-      Parent: 0
-    SpotLight3DComponent:
-      Enabled: true
-      Color: [0.5552529, 0.9535865, 0]
-      Intensity: 111.25
-      Range: 24.75
-      Falloff: 0.85
-      InnerConeAngle: 29.741
-      OuterConeAngle: 37.929
-      CastShadows: true
-      ShadowBias: 0.0082
-  - EntityID: 17227482791401640326
-    TagComponent:
-      Tag: Point Light 3D
-      Order: 126
-    TransformComponent:
-      Translation: [-0.014192402, -1.2947981, 0.87463033]
-      Rotation: [0, 0, 0]
-      Scale: [1, 1, 1]
-    RelationshipComponent:
-      Parent: 0
-    PointLight3DComponent:
-      Enabled: true
-      Color: [0.5600673, 0.8649789, 0.13503891]
       Intensity: 16.7
       Radius: 35.6
       Falloff: 1
@@ -507,4 +476,22 @@ Entities:
       Radius: 11
       Falloff: 1.65
       CastShadows: true
+      ShadowBias: 0.04
+  - EntityID: 17227482791401640326
+    TagComponent:
+      Tag: Point Light 3D
+      Order: 126
+    TransformComponent:
+      Translation: [-0.014192402, -1.2947981, 0.87463033]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 0
+    PointLight3DComponent:
+      Enabled: true
+      Color: [0.5600673, 0.8649789, 0.13503891]
+      Intensity: 16.7
+      Radius: 35.6
+      Falloff: 1
+      CastShadows: false
       ShadowBias: 0.04

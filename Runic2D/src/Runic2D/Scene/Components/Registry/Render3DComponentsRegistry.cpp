@@ -467,6 +467,7 @@ namespace Runic2D {
 				ImGui::Checkbox("Cast Shadows", &c.CastShadows);
 				if (c.CastShadows)
 					ImGui::DragFloat("Shadow Bias", &c.ShadowBias, 0.0001f, 0.0f, 0.02f, "%.5f");
+				ImGui::DragFloat("Volumetric Intensity", &c.VolumetricIntensity, 0.05f, 0.0f, 10.0f);
 			},
 #else
 			nullptr,
@@ -484,6 +485,7 @@ namespace Runic2D {
 				out << YAML::Key << "OuterConeAngle" << YAML::Value << c.OuterConeAngle;
 				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
 				out << YAML::Key << "ShadowBias" << YAML::Value << c.ShadowBias;
+				out << YAML::Key << "VolumetricIntensity" << YAML::Value << c.VolumetricIntensity;
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<SpotLight3DComponent>();
@@ -496,6 +498,7 @@ namespace Runic2D {
 				if (node["OuterConeAngle"]) c.OuterConeAngle = node["OuterConeAngle"].as<float>();
 				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
 				if (node["ShadowBias"]) c.ShadowBias = node["ShadowBias"].as<float>();
+				if (node["VolumetricIntensity"]) c.VolumetricIntensity = node["VolumetricIntensity"].as<float>();
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<SpotLight3DComponent>();
@@ -508,6 +511,7 @@ namespace Runic2D {
 				out.WriteRaw(c.OuterConeAngle);
 				out.WriteRaw(c.CastShadows);
 				out.WriteRaw(c.ShadowBias);
+				out.WriteRaw(c.VolumetricIntensity);
 			},
 			[](BufferStreamReader& in, Entity e) {
 				SpotLight3DComponent c;
@@ -520,6 +524,7 @@ namespace Runic2D {
 				in.ReadRaw(c.OuterConeAngle);
 				in.ReadRaw(c.CastShadows);
 				in.ReadRaw(c.ShadowBias);
+				in.ReadRaw(c.VolumetricIntensity);
 				e.AddOrReplaceComponent<SpotLight3DComponent>(c);
 			},
 			true

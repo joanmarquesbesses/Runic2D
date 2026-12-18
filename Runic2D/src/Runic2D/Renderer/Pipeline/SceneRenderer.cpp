@@ -54,6 +54,18 @@ namespace Runic2D {
 		m_MainHDR_FBO->Resize(width, height);
 		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), width, height);
 
+		if (m_VolumetricFBO && m_VolumetricBlurFBO)
+		{
+			uint32_t halfW = std::max(1u, width / 2);
+			uint32_t halfH = std::max(1u, height / 2);
+			m_VolumetricFBO->Resize(halfW, halfH);
+			m_VolumetricTexture = Texture2D::Create(m_VolumetricFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_VolumetricBlurFBO->Resize(halfW, halfH);
+			m_VolumetricBlurTexture = Texture2D::Create(m_VolumetricBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_VolumetricWidth = halfW;
+			m_VolumetricHeight = halfH;
+		}
+
 		PostProcessing::OnWindowResize(width, height);
 	}
 
@@ -175,6 +187,43 @@ namespace Runic2D {
 	{
 		if (m_PointShadowMapFBO)
 			m_PointShadowMapFBO->BindDepthTexture(slot);
+	}
+
+	void SceneRenderer::BindMainHDRDepthTexture(uint32_t slot) const
+	{
+		if (m_MainHDR_FBO)
+			m_MainHDR_FBO->BindDepthTexture(slot);
+	}
+
+	void SceneRenderer::EnsureVolumetricResources()
+	{
+		uint32_t halfW = std::max(1u, m_ViewportWidth / 2);
+		uint32_t halfH = std::max(1u, m_ViewportHeight / 2);
+
+		if (!m_VolumetricFBO)
+		{
+			FrameBufferSpecification volSpec;
+			volSpec.Attachments = { FramebufferTextureFormat::RGBA16F };
+			volSpec.Width = halfW;
+			volSpec.Height = halfH;
+			m_VolumetricFBO = FrameBuffer::Create(volSpec);
+			m_VolumetricTexture = Texture2D::Create(m_VolumetricFBO->GetColorAttachmentRendererID(), halfW, halfH);
+
+			m_VolumetricBlurFBO = FrameBuffer::Create(volSpec);
+			m_VolumetricBlurTexture = Texture2D::Create(m_VolumetricBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+
+			m_VolumetricWidth = halfW;
+			m_VolumetricHeight = halfH;
+		}
+		else if (m_VolumetricWidth != halfW || m_VolumetricHeight != halfH)
+		{
+			m_VolumetricFBO->Resize(halfW, halfH);
+			m_VolumetricTexture = Texture2D::Create(m_VolumetricFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_VolumetricBlurFBO->Resize(halfW, halfH);
+			m_VolumetricBlurTexture = Texture2D::Create(m_VolumetricBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_VolumetricWidth = halfW;
+			m_VolumetricHeight = halfH;
+		}
 	}
 
 	void SceneRenderer::UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight)

@@ -306,6 +306,7 @@ namespace Runic2D {
 		float OuterConeAngle = 28.0f; // Graus
 		bool CastShadows = false;
 		float ShadowBias = 0.0008f;
+		float VolumetricIntensity = 1.0f;
 
 		SpotLight3DComponent() = default;
 		SpotLight3DComponent(const SpotLight3DComponent&) = default;

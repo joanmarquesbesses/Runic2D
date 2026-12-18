@@ -15,6 +15,7 @@ struct PointLightData
 	vec4 ColorIntensity;
 	vec4 Params;
 	vec4 DirectionInner;
+	vec4 VolumetricParams;
 };
 
 layout(std430, binding = 3) readonly buffer ClusterAABBs

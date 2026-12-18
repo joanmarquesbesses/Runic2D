@@ -215,6 +215,7 @@ namespace Runic2D {
 				dst.ColorIntensity = glm::vec4(sl.Color, sl.Intensity);
 				dst.Params = glm::vec4(sl.Falloff, 1.0f, outerCos, (float)spotShadowSlot);
 				dst.DirectionInner = glm::vec4(worldDir, innerCos);
+				dst.VolumetricParams = glm::vec4(sl.VolumetricIntensity, 0.0f, 0.0f, 0.0f);
 				m_PointLights.push_back(dst);
 			});
 
@@ -527,6 +528,9 @@ namespace Runic2D {
 			}
 			RenderCommand::SetDepthMask(true);
 		}
+
+		if (auto sceneRenderer = scene->GetSceneRenderer())
+			Renderer3D::RenderVolumetricLights(*sceneRenderer, viewMatrix, projMatrix);
 
 		Renderer3D::EndScene();
 

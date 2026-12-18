@@ -29,6 +29,11 @@ namespace Runic2D {
 		AntiAliasingMode AAMode = AntiAliasingMode::None;
 		float AAEdgeThreshold = 0.08f;
 		float AASubpixelBlend = 0.75f;
+		bool VolumetricEnabled = false;
+		float VolumetricIntensity = 0.35f;
+		float VolumetricScattering = 0.65f;
+		float VolumetricMaxDistance = 40.0f;
+		int VolumetricSteps = 20;
 	};
 
 	enum class SkyboxMode
@@ -82,6 +87,12 @@ namespace Runic2D {
 		void BindPointShadowLayer(uint32_t layer);
 		void EndPointShadowPass();
 		void BindPointShadowMap(uint32_t slot = 9) const;
+		void BindMainHDRDepthTexture(uint32_t slot = 0) const;
+		void EnsureVolumetricResources();
+		const Ref<FrameBuffer>& GetVolumetricFramebuffer() const { return m_VolumetricFBO; }
+		const Ref<Texture2D>& GetVolumetricTexture() const { return m_VolumetricTexture; }
+		const Ref<FrameBuffer>& GetVolumetricBlurFramebuffer() const { return m_VolumetricBlurFBO; }
+		const Ref<Texture2D>& GetVolumetricBlurTexture() const { return m_VolumetricBlurTexture; }
 
 		const Ref<FrameBuffer>& GetMainHDRFramebuffer() const { return m_MainHDR_FBO; }
 		const Ref<Texture2D>& GetMainHDRTexture() const { return m_MainHDRTexture; }
@@ -116,6 +127,12 @@ namespace Runic2D {
 		Ref<FrameBuffer> m_ShadowMapFBO;
 		Ref<FrameBuffer> m_SpotShadowMapFBO;
 		Ref<FrameBuffer> m_PointShadowMapFBO;
+		Ref<FrameBuffer> m_VolumetricFBO;
+		Ref<Texture2D> m_VolumetricTexture;
+		Ref<FrameBuffer> m_VolumetricBlurFBO;
+		Ref<Texture2D> m_VolumetricBlurTexture;
+		uint32_t m_VolumetricWidth = 0;
+		uint32_t m_VolumetricHeight = 0;
 
 		PostProcessSettings m_PostProcessSettings;
 		EnvironmentSettings m_EnvironmentSettings;

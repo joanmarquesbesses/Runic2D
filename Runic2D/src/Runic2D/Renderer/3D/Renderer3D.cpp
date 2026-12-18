@@ -48,6 +48,8 @@ namespace Runic2D {
 		Ref<StorageBuffer> BoneMatricesBuffer;
 
 		Ref<Shader> DepthPrepassShader;
+		Ref<Shader> VolumetricShader;
+		Ref<Shader> VolumetricBlurShader;
 
 		Ref<Shader> ClusterBuildGridShader;
 		Ref<Shader> ClusterCullLightsShader;
@@ -279,6 +281,9 @@ namespace Runic2D {
 		s_Data.PointShadowShader->Bind();
 		s_Data.PointShadowShader->SetInt("u_AlbedoMap", 0);
 
+		s_Data.VolumetricShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Volumetric.glsl");
+		s_Data.VolumetricBlurShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_VolumetricBlur.glsl");
+
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
 		s_Data.SkyboxShader->Bind();
 		s_Data.SkyboxShader->SetInt("u_EquirectangularMap", 0);
@@ -311,6 +316,8 @@ namespace Runic2D {
 		s_Data.BrdfLUT = nullptr;
 		s_Data.FallbackCubemap = nullptr;
 		s_Data.DepthPrepassShader = nullptr;
+		s_Data.VolumetricShader = nullptr;
+		s_Data.VolumetricBlurShader = nullptr;
 		s_Data.ClusterBuildGridShader = nullptr;
 		s_Data.ClusterCullLightsShader = nullptr;
 		s_Data.BoneMatricesBuffer = nullptr;
@@ -826,6 +833,98 @@ namespace Runic2D {
 			}
 		}
 
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetDepthTest(true);
+	}
+
+	void Renderer3D::RenderVolumetricLights(SceneRenderer& sceneRenderer, const glm::mat4& viewMatrix, const glm::mat4& projMatrix)
+	{
+		const auto& pp = sceneRenderer.GetPostProcessSettings();
+		if (!pp.VolumetricEnabled || pp.VolumetricIntensity <= 0.001f)
+			return;
+		if (!s_Data.VolumetricShader || !s_Data.VolumetricBlurShader || !s_Data.FullscreenQuadVAO)
+			return;
+
+		R2D_PROFILE_SCOPE("Renderer3D: RenderVolumetricLights");
+
+		sceneRenderer.EnsureVolumetricResources();
+		const auto& volFBO = sceneRenderer.GetVolumetricFramebuffer();
+		const auto& volTex = sceneRenderer.GetVolumetricTexture();
+		const auto& blurFBO = sceneRenderer.GetVolumetricBlurFramebuffer();
+		const auto& blurTex = sceneRenderer.GetVolumetricBlurTexture();
+		if (!volFBO || !volTex || !blurFBO || !blurTex)
+			return;
+
+		uint32_t halfW = volFBO->GetSpecification().Width;
+		uint32_t halfH = volFBO->GetSpecification().Height;
+		uint32_t fullW = sceneRenderer.GetViewportWidth();
+		uint32_t fullH = sceneRenderer.GetViewportHeight();
+
+		glm::mat4 invViewProj = glm::inverse(projMatrix * viewMatrix);
+		glm::mat4 invProj = glm::inverse(projMatrix);
+
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetDepthMask(false);
+		RenderCommand::SetBlendMode(BlendMode::None);
+		RenderCommand::EnableEntityIDWriting(false);
+
+		// 1. Raymarching half-res
+		volFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		RenderCommand::SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
+		RenderCommand::Clear();
+
+		sceneRenderer.BindMainHDRDepthTexture(0);
+		sceneRenderer.BindShadowMap(4);
+		sceneRenderer.BindSpotShadowMap(8);
+		sceneRenderer.BindClusterBuffers();
+
+		s_Data.VolumetricShader->Bind();
+		s_Data.VolumetricShader->SetInt("u_DepthMap", 0);
+		s_Data.VolumetricShader->SetInt("u_ShadowMap", 4);
+		s_Data.VolumetricShader->SetInt("u_SpotShadowMap", 8);
+		s_Data.VolumetricShader->SetMat4("u_InvViewProj", invViewProj);
+		s_Data.VolumetricShader->SetFloat("u_VolumetricIntensity", pp.VolumetricIntensity);
+		s_Data.VolumetricShader->SetFloat("u_VolumetricScattering", pp.VolumetricScattering);
+		s_Data.VolumetricShader->SetFloat("u_VolumetricMaxDistance", pp.VolumetricMaxDistance);
+		s_Data.VolumetricShader->SetInt("u_VolumetricSteps", pp.VolumetricSteps);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// 2. Blur bilateral separable (half-res)
+		glm::vec2 halfTexel(1.0f / (float)std::max(halfW, 1u), 1.0f / (float)std::max(halfH, 1u));
+		s_Data.VolumetricBlurShader->Bind();
+		s_Data.VolumetricBlurShader->SetInt("u_SourceTex", 0);
+		s_Data.VolumetricBlurShader->SetInt("u_DepthMap", 1);
+		s_Data.VolumetricBlurShader->SetMat4("u_InvProj", invProj);
+		s_Data.VolumetricBlurShader->SetFloat2("u_TexelSize", halfTexel);
+
+		// Horitzontal: volTex -> blurFBO
+		blurFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		volTex->Bind(0);
+		sceneRenderer.BindMainHDRDepthTexture(1);
+		s_Data.VolumetricBlurShader->SetInt("u_Pass", 0);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// Vertical: blurTex -> volFBO
+		volFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		blurTex->Bind(0);
+		s_Data.VolumetricBlurShader->SetInt("u_Pass", 1);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// 3. Composició additiva sobre m_MainHDR_FBO (sense trencar o_EntityID!)
+		sceneRenderer.BindMainHDRFramebuffer();
+		RenderCommand::SetViewport(0, 0, fullW, fullH);
+		RenderCommand::SetBlendMode(BlendMode::Additive);
+		volTex->Bind(0);
+		s_Data.VolumetricBlurShader->SetInt("u_Pass", 2);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// Restaurem estat de render estàndard
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
+		RenderCommand::EnableEntityIDWriting(true);
 		RenderCommand::SetDepthMask(true);
 		RenderCommand::SetDepthTest(true);
 	}

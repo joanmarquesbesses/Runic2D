@@ -276,6 +276,11 @@ namespace Runic2D {
 			out << YAML::Key << "AntiAliasingMode" << YAML::Value << (int)pp.AAMode;
 			out << YAML::Key << "AAEdgeThreshold" << YAML::Value << pp.AAEdgeThreshold;
 			out << YAML::Key << "AASubpixelBlend" << YAML::Value << pp.AASubpixelBlend;
+			out << YAML::Key << "VolumetricEnabled" << YAML::Value << pp.VolumetricEnabled;
+			out << YAML::Key << "VolumetricIntensity" << YAML::Value << pp.VolumetricIntensity;
+			out << YAML::Key << "VolumetricScattering" << YAML::Value << pp.VolumetricScattering;
+			out << YAML::Key << "VolumetricMaxDistance" << YAML::Value << pp.VolumetricMaxDistance;
+			out << YAML::Key << "VolumetricSteps" << YAML::Value << pp.VolumetricSteps;
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
@@ -324,7 +329,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera i versió numèrica del format binari
-		static constexpr uint32_t s_CurrentBinaryVersion = 1;
+		static constexpr uint32_t s_CurrentBinaryVersion = 2;
 		out.WriteString("R2DBV");
 		out.WriteRaw(s_CurrentBinaryVersion);
 
@@ -366,6 +371,11 @@ namespace Runic2D {
 			float pointShadowFadeStart = render3DSys ? render3DSys->GetPointShadowFadeStart() : 0.75f;
 			out.WriteRaw(pointShadowMaxDist);
 			out.WriteRaw(pointShadowFadeStart);
+			out.WriteRaw(pp.VolumetricEnabled);
+			out.WriteRaw(pp.VolumetricIntensity);
+			out.WriteRaw(pp.VolumetricScattering);
+			out.WriteRaw(pp.VolumetricMaxDistance);
+			out.WriteRaw(pp.VolumetricSteps);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -610,6 +620,11 @@ namespace Runic2D {
 				if (renderSettings["AntiAliasingMode"]) pp.AAMode = (AntiAliasingMode)renderSettings["AntiAliasingMode"].as<int>();
 				if (renderSettings["AAEdgeThreshold"]) pp.AAEdgeThreshold = renderSettings["AAEdgeThreshold"].as<float>();
 				if (renderSettings["AASubpixelBlend"]) pp.AASubpixelBlend = renderSettings["AASubpixelBlend"].as<float>();
+				if (renderSettings["VolumetricEnabled"]) pp.VolumetricEnabled = renderSettings["VolumetricEnabled"].as<bool>();
+				if (renderSettings["VolumetricIntensity"]) pp.VolumetricIntensity = renderSettings["VolumetricIntensity"].as<float>();
+				if (renderSettings["VolumetricScattering"]) pp.VolumetricScattering = renderSettings["VolumetricScattering"].as<float>();
+				if (renderSettings["VolumetricMaxDistance"]) pp.VolumetricMaxDistance = renderSettings["VolumetricMaxDistance"].as<float>();
+				if (renderSettings["VolumetricSteps"]) pp.VolumetricSteps = renderSettings["VolumetricSteps"].as<int>();
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
@@ -780,7 +795,7 @@ namespace Runic2D {
 
 		uint32_t binaryVersion = 0;
 		in.ReadRaw(binaryVersion);
-		static constexpr uint32_t s_CurrentBinaryVersion = 1;
+		static constexpr uint32_t s_CurrentBinaryVersion = 2;
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
@@ -836,6 +851,18 @@ namespace Runic2D {
 			in.ReadRaw(spotShadowFadeStart);
 			in.ReadRaw(pointShadowMaxDist);
 			in.ReadRaw(pointShadowFadeStart);
+			bool volumetricEnabled = false;
+			float volumetricIntensity = 0.35f;
+			float volumetricScattering = 0.65f;
+			float volumetricMaxDistance = 40.0f;
+			int volumetricSteps = 20;
+			if (binaryVersion >= 2) {
+				in.ReadRaw(volumetricEnabled);
+				in.ReadRaw(volumetricIntensity);
+				in.ReadRaw(volumetricScattering);
+				in.ReadRaw(volumetricMaxDistance);
+				in.ReadRaw(volumetricSteps);
+			}
 
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
@@ -861,6 +888,11 @@ namespace Runic2D {
 				pp.AAMode = aaMode;
 				pp.AAEdgeThreshold = aaEdgeThreshold;
 				pp.AASubpixelBlend = aaSubpixelBlend;
+				pp.VolumetricEnabled = volumetricEnabled;
+				pp.VolumetricIntensity = volumetricIntensity;
+				pp.VolumetricScattering = volumetricScattering;
+				pp.VolumetricMaxDistance = volumetricMaxDistance;
+				pp.VolumetricSteps = volumetricSteps;
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				env.AmbientColor = ambient3DColor;
