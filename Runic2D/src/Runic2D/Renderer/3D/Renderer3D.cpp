@@ -189,6 +189,7 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_SpotShadowMap", 8);
 		s_Data.BasicShader->SetInt("u_PointShadowMaps", 9);
 		s_Data.BasicShader->SetInt("u_SSAOMap", 10);
+		s_Data.BasicShader->SetInt("u_ContactDepthMap", 11);
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
@@ -397,6 +398,9 @@ namespace Runic2D {
 		{
 			s_Data.BasicShader->Bind();
 			s_Data.BasicShader->SetFloat4("u_SSAOParams", lighting.SSAOParams);
+			s_Data.BasicShader->SetFloat4("u_ContactShadowParams", lighting.ContactShadowParams);
+			s_Data.BasicShader->SetInt("u_ContactShadowSteps", lighting.ContactShadowSteps);
+			s_Data.BasicShader->SetMat4("u_InvProj", lighting.InvProjection);
 		}
 	}
 

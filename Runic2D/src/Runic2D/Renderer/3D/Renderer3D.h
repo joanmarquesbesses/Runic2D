@@ -60,6 +60,9 @@ namespace Runic2D {
 		}; // x = activa (1/0), y = bias, z = radius/farPlane, w = strength (0..1)
 		uint32_t ActivePointShadowCount = 0;
 		glm::vec4 SSAOParams{ 0.0f, 0.35f, 0.0f, 0.0f }; // x = active (1/0), y = directLightInfluence
+		glm::vec4 ContactShadowParams{ 0.0f, 0.35f, 0.08f, 0.85f }; // x = enabled, y = length, z = thickness, w = intensity
+		int ContactShadowSteps = 10;
+		glm::mat4 InvProjection{ 1.0f };
 		int PointLightCount = 0; // Total de llums puntuals + focus al cluster buffer
 		uint32_t DirectionalLightStatsCount = 0;
 		uint32_t PointLightStatsCount = 0;

@@ -269,6 +269,15 @@ namespace Runic2D {
 			const auto& pp = sceneRenderer->GetPostProcessSettings();
 			lighting.SSAOParams = glm::vec4(pp.SSAOEnabled ? 1.0f : 0.0f, pp.SSAODirectInfluence, 0.0f, 0.0f);
 			sceneRenderer->BindSSAOMap(10);
+			lighting.InvProjection = pp.ContactShadowsEnabled ? glm::inverse(projMatrix) : glm::mat4(1.0f);
+			lighting.ContactShadowParams = glm::vec4(
+				pp.ContactShadowsEnabled ? 1.0f : 0.0f,
+				pp.ContactShadowLength,
+				pp.ContactShadowBias,
+				pp.ContactShadowIntensity
+			);
+			lighting.ContactShadowSteps = pp.ContactShadowSteps;
+			sceneRenderer->BindContactDepthMap(11);
 			sceneRenderer->BindIBL(5, 6, 7);
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
@@ -314,7 +323,8 @@ namespace Runic2D {
 
 		const auto& sceneRendererPtr = scene->GetSceneRenderer();
 		const bool ssaoActive = (sceneRendererPtr != nullptr) && sceneRendererPtr->GetPostProcessSettings().SSAOEnabled;
-		const bool depthPrepassActive = m_DepthPrepassEnabled || ssaoActive;
+		const bool contactShadowsActive = (sceneRendererPtr != nullptr) && sceneRendererPtr->GetPostProcessSettings().ContactShadowsEnabled;
+		const bool depthPrepassActive = m_DepthPrepassEnabled || ssaoActive || contactShadowsActive;
 
 		auto drawItemRange = [&](size_t beginIdx, size_t endIdx)
 			{
@@ -487,10 +497,17 @@ namespace Runic2D {
 				RenderCommand::SetColorMask(true);
 				RenderCommand::EnableEntityIDWriting(true);
 			}
+
 			if (ssaoActive)
 			{
 				Renderer3D::RenderSSAO(*sceneRendererPtr, projMatrix);
 				sceneRendererPtr->BindSSAOMap(10);
+			}
+
+			if (contactShadowsActive)
+			{
+				sceneRendererPtr->CopyMainHDRDepthForContactShadows();
+				sceneRendererPtr->BindContactDepthMap(11);
 			}
 
 			// 2a. Passada PBR de Color (Opaque i AlphaMasked)

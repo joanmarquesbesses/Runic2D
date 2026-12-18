@@ -189,6 +189,7 @@ uniform sampler2D u_BrdfLUT;
 uniform sampler2DArray u_SpotShadowMap;
 uniform samplerCubeArray u_PointShadowMaps;
 uniform sampler2D u_SSAOMap;
+uniform sampler2D u_ContactDepthMap;
 
 uniform vec4 u_AlbedoColor;
 uniform float u_Metallic;
@@ -202,6 +203,9 @@ uniform int u_HasMetallicRoughnessMap;
 uniform int u_UseInstancing;
 uniform int u_EntityID;
 uniform vec4 u_SSAOParams;
+uniform vec4 u_ContactShadowParams;
+uniform int  u_ContactShadowSteps;
+uniform mat4 u_InvProj;
 
 const float PI = 3.14159265359;
 
@@ -402,6 +406,69 @@ float CalculatePointShadow(int slot, vec3 worldPos, vec3 lightPos, vec3 N, vec3 
 	return (shadow / 9.0) * u_PointShadowParams[slot].w;
 }
 
+float CalculateContactShadow(vec3 worldPos, vec3 N, vec3 L)
+{
+	if (u_ContactShadowParams.x < 0.5)
+		return 0.0;
+
+	if (dot(N, L) <= 0.001)
+		return 0.0;
+
+	float camDist = -v_ViewZ;
+	if (u_ClusterGridInfo.w == 0 && (camDist < 0.80 || camDist > 28.0))
+		return 0.0;
+
+	float nearFade = (u_ClusterGridInfo.w == 0) ? smoothstep(0.80, 1.40, camDist) : 1.0;
+	float distFade = (u_ClusterGridInfo.w == 0) ? (1.0 - smoothstep(16.0, 28.0, camDist)) : 1.0;
+
+	float rayLength = max(u_ContactShadowParams.y, 0.05);
+	float thickness = max(u_ContactShadowParams.z, 0.01);
+	float intensity = clamp(u_ContactShadowParams.w, 0.0, 1.0);
+	int steps = clamp(u_ContactShadowSteps, 4, 24);
+
+	ivec2 depthSize = textureSize(u_ContactDepthMap, 0);
+	float stepSize = rayLength / float(steps);
+	float normalBias = 0.012 + 0.0015 * max(camDist, 0.0);
+	vec3 rayOrigin = worldPos + N * normalBias;
+
+	float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+
+	float shadow = 0.0;
+	for (int i = 1; i <= steps; ++i)
+	{
+		float stepIndex = float(i) - 0.25 + (jitter - 0.5) * 0.5;
+		float frac = clamp(stepIndex / float(steps), 0.0, 1.0);
+		vec3 rayPos = rayOrigin + L * (stepSize * stepIndex);
+
+		vec4 clipPos = u_ViewProjection * vec4(rayPos, 1.0);
+		if (clipPos.w <= 0.0001)
+			break;
+
+		vec2 sampleUV = (clipPos.xy / clipPos.w) * 0.5 + 0.5;
+		if (sampleUV.x < 0.0 || sampleUV.x > 1.0 || sampleUV.y < 0.0 || sampleUV.y > 1.0)
+			break;
+
+		ivec2 texCoord = clamp(ivec2(sampleUV * vec2(depthSize)), ivec2(0), depthSize - ivec2(1));
+		float sceneDepth = texelFetch(u_ContactDepthMap, texCoord, 0).r;
+		if (sceneDepth >= 0.99999)
+			continue;
+
+		vec4 vp = u_InvProj * vec4(sampleUV * 2.0 - 1.0, sceneDepth * 2.0 - 1.0, 1.0);
+		float sceneViewZ = vp.z / (sign(vp.w) * max(abs(vp.w), 0.00001));
+		float rayViewZ = (u_ViewMatrix * vec4(rayPos, 1.0)).z;
+
+		float depthDiff = sceneViewZ - rayViewZ;
+		float minBias = 0.004 + 0.001 * max(camDist, 0.0);
+		if (depthDiff > minBias && depthDiff < thickness)
+		{
+			shadow = 1.0 - frac * 0.35;
+			break;
+		}
+	}
+
+		return shadow * intensity * nearFade * distFade;
+}
+
 void main()
 {
 	vec4 albedoSample = texture(u_AlbedoMap, v_TexCoord) * u_AlbedoColor * v_InstanceColor;
@@ -447,10 +514,12 @@ void main()
 		vec3 L = normalize(-u_DirLightDirection.xyz);
 		vec3 radiance = u_DirLightColorIntensity.rgb * u_DirLightColorIntensity.w;
 		float shadow = (u_ShadowParams.x > 0.5) ? CalculateShadow(v_WorldPos, v_ViewZ, N, L) : 0.0;
+		if (u_ContactShadowParams.x > 0.5 && shadow < 0.99)
+			shadow = max(shadow, CalculateContactShadow(v_WorldPos, N, L));
 		Lo += (1.0 - shadow) * CalculatePBR(L, radiance, N, V, albedo, metallic, roughness, F0);
 	}
 
-		// 2. Point Lights 3D (Clustered Forward+)
+	// 2. Point Lights 3D (Clustered Forward+)
 	if (u_LightCounts.y == 1)
 	{
 		uint tileX = clamp(uint((gl_FragCoord.x / max(u_ClusterParams.z, 1.0)) * float(u_ClusterGridInfo.x)), 0u, uint(u_ClusterGridInfo.x - 1));
@@ -509,15 +578,24 @@ void main()
 
 					int spotShadowSlot = int(floor(light.Params.w + 0.5));
 					if (spotShadowSlot >= 0 && spotShadowSlot < 4)
-						spotFactor *= (1.0 - CalculateSpotShadow(spotShadowSlot, v_WorldPos, N, L));
+					{
+						float spotShadow = CalculateSpotShadow(spotShadowSlot, v_WorldPos, N, L);
+						if (u_ContactShadowParams.x > 0.5 && spotShadow < 0.99)
+							spotShadow = max(spotShadow, CalculateContactShadow(v_WorldPos, N, L));
+						spotFactor *= (1.0 - spotShadow);
+					}
 				}
 				else
 				{
 					int pointShadowSlot = int(floor(light.Params.w + 0.5));
 					if (pointShadowSlot >= 0 && pointShadowSlot < 4)
-						spotFactor *= (1.0 - CalculatePointShadow(pointShadowSlot, v_WorldPos, light.PositionRadius.xyz, N, L));
+					{
+						float pointShadow = CalculatePointShadow(pointShadowSlot, v_WorldPos, light.PositionRadius.xyz, N, L);
+						if (u_ContactShadowParams.x > 0.5 && pointShadow < 0.99)
+							pointShadow = max(pointShadow, CalculateContactShadow(v_WorldPos, N, L));
+						spotFactor *= (1.0 - pointShadow);
+					}
 				}
-
 				float falloff = max(light.Params.x, 0.01);
 				float window = clamp(1.0 - pow(distance / radius, 4.0), 0.0, 1.0);
 				float attenuation = (window * window) / (1.0 + falloff * distance * distance);

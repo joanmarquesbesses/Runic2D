@@ -78,6 +78,13 @@ namespace Runic2D {
 			m_SSAOHeight = halfH;
 		}
 
+		if (m_ContactDepthCopyFBO)
+		{
+			m_ContactDepthCopyFBO->Resize(width, height);
+			m_ContactDepthWidth = width;
+			m_ContactDepthHeight = height;
+		}
+
 		PostProcessing::OnWindowResize(width, height);
 	}
 
@@ -273,6 +280,41 @@ namespace Runic2D {
 	{
 		if (m_PostProcessSettings.SSAOEnabled && m_SSAOTexture)
 			m_SSAOTexture->Bind(slot);
+		else if (const auto& white = Renderer3D::GetWhiteTexture())
+			white->Bind(slot);
+	}
+
+	void SceneRenderer::EnsureContactDepthResources()
+	{
+		if (!m_ContactDepthCopyFBO)
+		{
+			FrameBufferSpecification depthSpec;
+			depthSpec.Attachments = { FramebufferTextureFormat::Depth };
+			depthSpec.Width = m_ViewportWidth;
+			depthSpec.Height = m_ViewportHeight;
+			m_ContactDepthCopyFBO = FrameBuffer::Create(depthSpec);
+			m_ContactDepthWidth = m_ViewportWidth;
+			m_ContactDepthHeight = m_ViewportHeight;
+		}
+		else if (m_ContactDepthWidth != m_ViewportWidth || m_ContactDepthHeight != m_ViewportHeight)
+		{
+			m_ContactDepthCopyFBO->Resize(m_ViewportWidth, m_ViewportHeight);
+			m_ContactDepthWidth = m_ViewportWidth;
+			m_ContactDepthHeight = m_ViewportHeight;
+		}
+	}
+
+	void SceneRenderer::CopyMainHDRDepthForContactShadows()
+	{
+		EnsureContactDepthResources();
+		if (m_MainHDR_FBO && m_ContactDepthCopyFBO)
+			m_MainHDR_FBO->CopyDepthTo(m_ContactDepthCopyFBO);
+	}
+
+	void SceneRenderer::BindContactDepthMap(uint32_t slot) const
+	{
+		if (m_PostProcessSettings.ContactShadowsEnabled && m_ContactDepthCopyFBO)
+			m_ContactDepthCopyFBO->BindDepthTexture(slot);
 		else if (const auto& white = Renderer3D::GetWhiteTexture())
 			white->Bind(slot);
 	}

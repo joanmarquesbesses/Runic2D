@@ -21,6 +21,11 @@ RenderSettings:
   SSAOStrength: 2.2
   SSAODirectInfluence: 0.75
   SSAOSamples: 16
+  ContactShadowsEnabled: true
+  ContactShadowLength: 0.4
+  ContactShadowBias: 0.08
+  ContactShadowIntensity: 1
+  ContactShadowSteps: 14
   Ambient3DColor: [0, 0, 0]
   Ambient3DIntensity: 1.004
   SkyMode: 0
@@ -108,7 +113,7 @@ Entities:
       OuterConeAngle: 21.036
       CastShadows: true
       ShadowBias: 0.0008
-      VolumetricIntensity: 2.1
+      VolumetricIntensity: 1.2
   - EntityID: 15476516167548790690
     TagComponent:
       Tag: WeaponPlaceholder
@@ -488,7 +493,7 @@ Entities:
       Tag: Point Light 3D
       Order: 126
     TransformComponent:
-      Translation: [-0.014192402, -1.2947981, 0.87463033]
+      Translation: [-0.014192402, -1.3671135, 0.9450159]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -496,8 +501,8 @@ Entities:
     PointLight3DComponent:
       Enabled: true
       Color: [0.5600673, 0.8649789, 0.13503891]
-      Intensity: 16.7
-      Radius: 35.6
-      Falloff: 1
-      CastShadows: false
-      ShadowBias: 0.04
+      Intensity: 5
+      Radius: 3.4
+      Falloff: 0.8
+      CastShadows: true
+      ShadowBias: 0.041

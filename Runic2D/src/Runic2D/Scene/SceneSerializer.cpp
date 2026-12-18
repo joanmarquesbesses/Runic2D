@@ -287,6 +287,11 @@ namespace Runic2D {
 			out << YAML::Key << "SSAOStrength" << YAML::Value << pp.SSAOStrength;
 			out << YAML::Key << "SSAODirectInfluence" << YAML::Value << pp.SSAODirectInfluence;
 			out << YAML::Key << "SSAOSamples" << YAML::Value << pp.SSAOSamples;
+			out << YAML::Key << "ContactShadowsEnabled" << YAML::Value << pp.ContactShadowsEnabled;
+			out << YAML::Key << "ContactShadowLength" << YAML::Value << pp.ContactShadowLength;
+			out << YAML::Key << "ContactShadowBias" << YAML::Value << pp.ContactShadowBias;
+			out << YAML::Key << "ContactShadowIntensity" << YAML::Value << pp.ContactShadowIntensity;
+			out << YAML::Key << "ContactShadowSteps" << YAML::Value << pp.ContactShadowSteps;
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
@@ -335,7 +340,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera i versió numèrica del format binari
-		static constexpr uint32_t s_CurrentBinaryVersion = 3;
+		static constexpr uint32_t s_CurrentBinaryVersion = 4;
 		out.WriteString("R2DBV");
 		out.WriteRaw(s_CurrentBinaryVersion);
 
@@ -388,6 +393,11 @@ namespace Runic2D {
 			out.WriteRaw(pp.SSAOStrength);
 			out.WriteRaw(pp.SSAODirectInfluence);
 			out.WriteRaw(pp.SSAOSamples);
+			out.WriteRaw(pp.ContactShadowsEnabled);
+			out.WriteRaw(pp.ContactShadowLength);
+			out.WriteRaw(pp.ContactShadowBias);
+			out.WriteRaw(pp.ContactShadowIntensity);
+			out.WriteRaw(pp.ContactShadowSteps);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -643,6 +653,11 @@ namespace Runic2D {
 				if (renderSettings["SSAOStrength"]) pp.SSAOStrength = renderSettings["SSAOStrength"].as<float>();
 				if (renderSettings["SSAODirectInfluence"]) pp.SSAODirectInfluence = renderSettings["SSAODirectInfluence"].as<float>();
 				if (renderSettings["SSAOSamples"]) pp.SSAOSamples = renderSettings["SSAOSamples"].as<int>();
+				if (renderSettings["ContactShadowsEnabled"]) pp.ContactShadowsEnabled = renderSettings["ContactShadowsEnabled"].as<bool>();
+				if (renderSettings["ContactShadowLength"]) pp.ContactShadowLength = renderSettings["ContactShadowLength"].as<float>();
+				if (renderSettings["ContactShadowBias"]) pp.ContactShadowBias = renderSettings["ContactShadowBias"].as<float>();
+				if (renderSettings["ContactShadowIntensity"]) pp.ContactShadowIntensity = renderSettings["ContactShadowIntensity"].as<float>();
+				if (renderSettings["ContactShadowSteps"]) pp.ContactShadowSteps = renderSettings["ContactShadowSteps"].as<int>();
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
@@ -813,7 +828,7 @@ namespace Runic2D {
 
 		uint32_t binaryVersion = 0;
 		in.ReadRaw(binaryVersion);
-		static constexpr uint32_t s_CurrentBinaryVersion = 3;
+		static constexpr uint32_t s_CurrentBinaryVersion = 4;
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
@@ -869,6 +884,7 @@ namespace Runic2D {
 			in.ReadRaw(spotShadowFadeStart);
 			in.ReadRaw(pointShadowMaxDist);
 			in.ReadRaw(pointShadowFadeStart);
+
 			bool volumetricEnabled = false;
 			float volumetricIntensity = 0.35f;
 			float volumetricScattering = 0.65f;
@@ -881,6 +897,7 @@ namespace Runic2D {
 				in.ReadRaw(volumetricMaxDistance);
 				in.ReadRaw(volumetricSteps);
 			}
+
 			bool ssaoEnabled = false;
 			float ssaoRadius = 0.55f;
 			float ssaoBias = 0.025f;
@@ -894,6 +911,19 @@ namespace Runic2D {
 				in.ReadRaw(ssaoStrength);
 				in.ReadRaw(ssaoDirectInfluence);
 				in.ReadRaw(ssaoSamples);
+			}
+
+			bool contactShadowsEnabled = false;
+			float contactShadowLength = 0.35f;
+			float contactShadowBias = 0.08f;
+			float contactShadowIntensity = 0.85f;
+			int contactShadowSteps = 10;
+			if (binaryVersion >= 4) {
+				in.ReadRaw(contactShadowsEnabled);
+				in.ReadRaw(contactShadowLength);
+				in.ReadRaw(contactShadowBias);
+				in.ReadRaw(contactShadowIntensity);
+				in.ReadRaw(contactShadowSteps);
 			}
 
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
@@ -931,6 +961,11 @@ namespace Runic2D {
 				pp.SSAOStrength = ssaoStrength;
 				pp.SSAODirectInfluence = ssaoDirectInfluence;
 				pp.SSAOSamples = ssaoSamples;
+				pp.ContactShadowsEnabled = contactShadowsEnabled;
+				pp.ContactShadowLength = contactShadowLength;
+				pp.ContactShadowBias = contactShadowBias;
+				pp.ContactShadowIntensity = contactShadowIntensity;
+				pp.ContactShadowSteps = contactShadowSteps;
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				env.AmbientColor = ambient3DColor;

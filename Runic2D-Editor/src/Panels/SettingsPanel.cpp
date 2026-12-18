@@ -406,6 +406,25 @@ namespace Runic2D {
 					DrawTooltip("Number of hemisphere samples per pixel.");
 					ImGui::Unindent();
 				}
+
+				ImGui::Spacing();
+				ImGui::SeparatorText("Contact Shadows");
+				ImGui::Checkbox("Enable Contact Shadows", &pp.ContactShadowsEnabled);
+				HelpMarker("Short screen-space shadows toward shadow-casting lights to fix small contact gaps. Automatically ensures Depth Pre-Pass runs when enabled.");
+
+				if (pp.ContactShadowsEnabled)
+				{
+					ImGui::Indent();
+					ImGui::SliderFloat("Contact Shadow Length", &pp.ContactShadowLength, 0.1f, 1.0f, "%.2f m");
+					DrawTooltip("World-space raymarch length toward each light.");
+					ImGui::SliderFloat("Contact Shadow Thickness", &pp.ContactShadowBias, 0.01f, 0.25f, "%.3f m");
+					DrawTooltip("Depth thickness threshold for occluders; higher values bridge gaps between steps.");
+					ImGui::SliderFloat("Contact Shadow Intensity", &pp.ContactShadowIntensity, 0.0f, 1.0f, "%.2f");
+					DrawTooltip("Darkening strength of screen-space contact shadows.");
+					ImGui::SliderInt("Contact Shadow Steps", &pp.ContactShadowSteps, 4, 24);
+					DrawTooltip("Raymarch steps per shadow-casting light.");
+					ImGui::Unindent();
+				}
 			}
 
 			if (auto render2DSys = scene->GetSystem<Render2DSystem>())

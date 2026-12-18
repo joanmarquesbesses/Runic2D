@@ -88,6 +88,7 @@ namespace Runic2D
 		static Ref<FrameBuffer> Create(const FrameBufferSpecification& spec);
 
 		virtual void CopyEntityIDsTo(uint32_t targetFramebufferID, uint32_t width, uint32_t height) = 0;
+		virtual void CopyDepthTo(const Ref<FrameBuffer>& targetFBO) const = 0;
 	};
 }
 

@@ -40,6 +40,11 @@ namespace Runic2D {
 		float SSAOStrength = 1.2f;
 		float SSAODirectInfluence = 0.35f;
 		int SSAOSamples = 16;
+		bool ContactShadowsEnabled = false;
+		float ContactShadowLength = 0.35f;
+		float ContactShadowBias = 0.08f;
+		float ContactShadowIntensity = 0.85f;
+		int ContactShadowSteps = 10;
 	};
 
 	enum class SkyboxMode
@@ -105,6 +110,9 @@ namespace Runic2D {
 		const Ref<Texture2D>& GetSSAOTexture() const { return m_SSAOTexture; }
 		const Ref<FrameBuffer>& GetSSAOBlurFramebuffer() const { return m_SSAOBlurFBO; }
 		const Ref<Texture2D>& GetSSAOBlurTexture() const { return m_SSAOBlurTexture; }
+		void EnsureContactDepthResources();
+		void CopyMainHDRDepthForContactShadows();
+		void BindContactDepthMap(uint32_t slot = 11) const;
 
 		const Ref<FrameBuffer>& GetMainHDRFramebuffer() const { return m_MainHDR_FBO; }
 		const Ref<Texture2D>& GetMainHDRTexture() const { return m_MainHDRTexture; }
@@ -151,6 +159,9 @@ namespace Runic2D {
 		Ref<Texture2D> m_SSAOBlurTexture;
 		uint32_t m_SSAOWidth = 0;
 		uint32_t m_SSAOHeight = 0;
+		Ref<FrameBuffer> m_ContactDepthCopyFBO;
+		uint32_t m_ContactDepthWidth = 0;
+		uint32_t m_ContactDepthHeight = 0;
 
 		PostProcessSettings m_PostProcessSettings;
 		EnvironmentSettings m_EnvironmentSettings;

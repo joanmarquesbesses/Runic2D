@@ -289,6 +289,24 @@ namespace Runic2D
 		glDrawBuffers(2, buffers);
 	}
 
+	void OpenGLFrameBuffer::CopyDepthTo(const Ref<FrameBuffer>& targetFBO) const
+	{
+		auto* target = static_cast<OpenGLFrameBuffer*>(targetFBO.get());
+		if (!target || m_DepthAttachment == 0 || target->m_DepthAttachment == 0)
+			return;
+
+		uint32_t copyW = std::min(m_Specification.Width, target->m_Specification.Width);
+		uint32_t copyH = std::min(m_Specification.Height, target->m_Specification.Height);
+		if (copyW == 0 || copyH == 0)
+			return;
+
+		glCopyImageSubData(
+			m_DepthAttachment, GL_TEXTURE_2D, 0, 0, 0, 0,
+			target->m_DepthAttachment, GL_TEXTURE_2D, 0, 0, 0, 0,
+			(GLsizei)copyW, (GLsizei)copyH, 1
+		);
+	}
+
 	void OpenGLFrameBuffer::BindDepthTexture(uint32_t slot) const
 	{
 		glActiveTexture(GL_TEXTURE0 + slot);
