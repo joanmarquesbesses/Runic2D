@@ -10,6 +10,17 @@ RenderSettings:
   AntiAliasingMode: 0
   AAEdgeThreshold: 0.08
   AASubpixelBlend: 0.75
+  VolumetricEnabled: false
+  VolumetricIntensity: 0.35
+  VolumetricScattering: 0.65
+  VolumetricMaxDistance: 40
+  VolumetricSteps: 20
+  SSAOEnabled: false
+  SSAORadius: 0.55
+  SSAOBias: 0.025
+  SSAOStrength: 1.2
+  SSAODirectInfluence: 0.35
+  SSAOSamples: 16
   Ambient3DColor: [0.15, 0.17, 0.22]
   Ambient3DIntensity: 1
   SkyMode: 0

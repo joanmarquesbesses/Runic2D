@@ -385,6 +385,27 @@ namespace Runic2D {
 					DrawTooltip("Number of raymarching samples per ray. Higher values reduce noise at higher GPU cost.");
 					ImGui::Unindent();
 				}
+
+				ImGui::Spacing();
+				ImGui::SeparatorText("SSAO (Screen Space Ambient Occlusion)");
+				ImGui::Checkbox("Enable SSAO", &pp.SSAOEnabled);
+				HelpMarker("Adds soft contact shadows in corners, crevices, and object bases. Automatically ensures Depth Pre-Pass runs when enabled.");
+
+				if (pp.SSAOEnabled)
+				{
+					ImGui::Indent();
+					ImGui::SliderFloat("SSAO Radius", &pp.SSAORadius, 0.1f, 2.5f, "%.2f m");
+					DrawTooltip("World-space sampling hemisphere radius for ambient occlusion.");
+					ImGui::SliderFloat("SSAO Bias", &pp.SSAOBias, 0.001f, 0.1f, "%.3f");
+					DrawTooltip("Depth bias to avoid self-occlusion banding on flat surfaces.");
+					ImGui::SliderFloat("SSAO Strength", &pp.SSAOStrength, 0.1f, 3.0f, "%.2f");
+					DrawTooltip("Contrast exponent applied to the occlusion factor.");
+					ImGui::SliderFloat("Direct Light AO", &pp.SSAODirectInfluence, 0.0f, 1.0f, "%.2f");
+					DrawTooltip("How much SSAO also darkens direct Point/Spot lights (helpful in dark interiors with low ambient light).");
+					ImGui::SliderInt("SSAO Samples", &pp.SSAOSamples, 8, 32);
+					DrawTooltip("Number of hemisphere samples per pixel.");
+					ImGui::Unindent();
+				}
 			}
 
 			if (auto render2DSys = scene->GetSystem<Render2DSystem>())

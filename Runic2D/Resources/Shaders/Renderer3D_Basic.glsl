@@ -188,6 +188,7 @@ uniform samplerCube u_PrefilterMap;
 uniform sampler2D u_BrdfLUT;
 uniform sampler2DArray u_SpotShadowMap;
 uniform samplerCubeArray u_PointShadowMaps;
+uniform sampler2D u_SSAOMap;
 
 uniform vec4 u_AlbedoColor;
 uniform float u_Metallic;
@@ -200,6 +201,7 @@ uniform int u_HasEmissiveMap;
 uniform int u_HasMetallicRoughnessMap;
 uniform int u_UseInstancing;
 uniform int u_EntityID;
+uniform vec4 u_SSAOParams;
 
 const float PI = 3.14159265359;
 
@@ -546,6 +548,15 @@ void main()
 
 		ambient = (kD * diffuseIBL + specularIBL) * u_ShadowParams.w;
 	}
+	
+	float ssao = 1.0;
+	if (u_SSAOParams.x > 0.5)
+	{
+		vec2 ssaoUV = gl_FragCoord.xy / max(u_ClusterParams.zw, vec2(1.0));
+		ssao = texture(u_SSAOMap, ssaoUV).r;
+	}
+	ambient *= ssao;
+	Lo *= mix(1.0, ssao, clamp(u_SSAOParams.y, 0.0, 1.0));
 	vec3 color = ambient + Lo;
 
 	// Tone mapping Reinhard + correcció gamma per al PBR

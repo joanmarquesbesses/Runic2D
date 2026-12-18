@@ -66,6 +66,18 @@ namespace Runic2D {
 			m_VolumetricHeight = halfH;
 		}
 
+		if (m_SSAOFBO && m_SSAOBlurFBO)
+		{
+			uint32_t halfW = std::max(1u, width / 2);
+			uint32_t halfH = std::max(1u, height / 2);
+			m_SSAOFBO->Resize(halfW, halfH);
+			m_SSAOTexture = Texture2D::Create(m_SSAOFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_SSAOBlurFBO->Resize(halfW, halfH);
+			m_SSAOBlurTexture = Texture2D::Create(m_SSAOBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_SSAOWidth = halfW;
+			m_SSAOHeight = halfH;
+		}
+
 		PostProcessing::OnWindowResize(width, height);
 	}
 
@@ -224,6 +236,45 @@ namespace Runic2D {
 			m_VolumetricWidth = halfW;
 			m_VolumetricHeight = halfH;
 		}
+	}
+
+	void SceneRenderer::EnsureSSAOResources()
+	{
+		uint32_t halfW = std::max(1u, m_ViewportWidth / 2);
+		uint32_t halfH = std::max(1u, m_ViewportHeight / 2);
+
+		if (!m_SSAOFBO)
+		{
+			FrameBufferSpecification ssaoSpec;
+			ssaoSpec.Attachments = { FramebufferTextureFormat::RGBA8 };
+			ssaoSpec.Width = halfW;
+			ssaoSpec.Height = halfH;
+			m_SSAOFBO = FrameBuffer::Create(ssaoSpec);
+			m_SSAOTexture = Texture2D::Create(m_SSAOFBO->GetColorAttachmentRendererID(), halfW, halfH);
+
+			m_SSAOBlurFBO = FrameBuffer::Create(ssaoSpec);
+			m_SSAOBlurTexture = Texture2D::Create(m_SSAOBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+
+			m_SSAOWidth = halfW;
+			m_SSAOHeight = halfH;
+		}
+		else if (m_SSAOWidth != halfW || m_SSAOHeight != halfH)
+		{
+			m_SSAOFBO->Resize(halfW, halfH);
+			m_SSAOTexture = Texture2D::Create(m_SSAOFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_SSAOBlurFBO->Resize(halfW, halfH);
+			m_SSAOBlurTexture = Texture2D::Create(m_SSAOBlurFBO->GetColorAttachmentRendererID(), halfW, halfH);
+			m_SSAOWidth = halfW;
+			m_SSAOHeight = halfH;
+		}
+	}
+
+	void SceneRenderer::BindSSAOMap(uint32_t slot) const
+	{
+		if (m_PostProcessSettings.SSAOEnabled && m_SSAOTexture)
+			m_SSAOTexture->Bind(slot);
+		else if (const auto& white = Renderer3D::GetWhiteTexture())
+			white->Bind(slot);
 	}
 
 	void SceneRenderer::UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight)

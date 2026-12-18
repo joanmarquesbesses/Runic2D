@@ -34,6 +34,12 @@ namespace Runic2D {
 		float VolumetricScattering = 0.65f;
 		float VolumetricMaxDistance = 40.0f;
 		int VolumetricSteps = 20;
+		bool SSAOEnabled = false;
+		float SSAORadius = 0.55f;
+		float SSAOBias = 0.025f;
+		float SSAOStrength = 1.2f;
+		float SSAODirectInfluence = 0.35f;
+		int SSAOSamples = 16;
 	};
 
 	enum class SkyboxMode
@@ -93,6 +99,12 @@ namespace Runic2D {
 		const Ref<Texture2D>& GetVolumetricTexture() const { return m_VolumetricTexture; }
 		const Ref<FrameBuffer>& GetVolumetricBlurFramebuffer() const { return m_VolumetricBlurFBO; }
 		const Ref<Texture2D>& GetVolumetricBlurTexture() const { return m_VolumetricBlurTexture; }
+		void EnsureSSAOResources();
+		void BindSSAOMap(uint32_t slot = 10) const;
+		const Ref<FrameBuffer>& GetSSAOFramebuffer() const { return m_SSAOFBO; }
+		const Ref<Texture2D>& GetSSAOTexture() const { return m_SSAOTexture; }
+		const Ref<FrameBuffer>& GetSSAOBlurFramebuffer() const { return m_SSAOBlurFBO; }
+		const Ref<Texture2D>& GetSSAOBlurTexture() const { return m_SSAOBlurTexture; }
 
 		const Ref<FrameBuffer>& GetMainHDRFramebuffer() const { return m_MainHDR_FBO; }
 		const Ref<Texture2D>& GetMainHDRTexture() const { return m_MainHDRTexture; }
@@ -133,6 +145,12 @@ namespace Runic2D {
 		Ref<Texture2D> m_VolumetricBlurTexture;
 		uint32_t m_VolumetricWidth = 0;
 		uint32_t m_VolumetricHeight = 0;
+		Ref<FrameBuffer> m_SSAOFBO;
+		Ref<Texture2D> m_SSAOTexture;
+		Ref<FrameBuffer> m_SSAOBlurFBO;
+		Ref<Texture2D> m_SSAOBlurTexture;
+		uint32_t m_SSAOWidth = 0;
+		uint32_t m_SSAOHeight = 0;
 
 		PostProcessSettings m_PostProcessSettings;
 		EnvironmentSettings m_EnvironmentSettings;

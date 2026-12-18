@@ -50,6 +50,7 @@ namespace Runic2D {
 		Ref<Shader> DepthPrepassShader;
 		Ref<Shader> VolumetricShader;
 		Ref<Shader> VolumetricBlurShader;
+		Ref<Shader> SSAOShader;
 
 		Ref<Shader> ClusterBuildGridShader;
 		Ref<Shader> ClusterCullLightsShader;
@@ -187,6 +188,7 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_BrdfLUT", 7);
 		s_Data.BasicShader->SetInt("u_SpotShadowMap", 8);
 		s_Data.BasicShader->SetInt("u_PointShadowMaps", 9);
+		s_Data.BasicShader->SetInt("u_SSAOMap", 10);
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
@@ -283,6 +285,7 @@ namespace Runic2D {
 
 		s_Data.VolumetricShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Volumetric.glsl");
 		s_Data.VolumetricBlurShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_VolumetricBlur.glsl");
+		s_Data.SSAOShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_SSAO.glsl");
 
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
 		s_Data.SkyboxShader->Bind();
@@ -318,6 +321,7 @@ namespace Runic2D {
 		s_Data.DepthPrepassShader = nullptr;
 		s_Data.VolumetricShader = nullptr;
 		s_Data.VolumetricBlurShader = nullptr;
+		s_Data.SSAOShader = nullptr;
 		s_Data.ClusterBuildGridShader = nullptr;
 		s_Data.ClusterCullLightsShader = nullptr;
 		s_Data.BoneMatricesBuffer = nullptr;
@@ -389,6 +393,11 @@ namespace Runic2D {
 		s_Data.Stats.PointShadowCount = lighting.ActivePointShadowCount;
 
 		s_Data.LightsUniformBuffer->SetData(&s_Data.LightsBuffer, sizeof(Renderer3DData::LightsUBOData));
+		if (s_Data.BasicShader)
+		{
+			s_Data.BasicShader->Bind();
+			s_Data.BasicShader->SetFloat4("u_SSAOParams", lighting.SSAOParams);
+		}
 	}
 
 	void Renderer3D::EndScene()
@@ -927,6 +936,86 @@ namespace Runic2D {
 		RenderCommand::EnableEntityIDWriting(true);
 		RenderCommand::SetDepthMask(true);
 		RenderCommand::SetDepthTest(true);
+	}
+
+	void Renderer3D::RenderSSAO(SceneRenderer& sceneRenderer, const glm::mat4& projMatrix)
+	{
+		const auto& pp = sceneRenderer.GetPostProcessSettings();
+		if (!pp.SSAOEnabled || !s_Data.SSAOShader || !s_Data.VolumetricBlurShader || !s_Data.FullscreenQuadVAO)
+			return;
+
+		R2D_PROFILE_SCOPE("Renderer3D: RenderSSAO");
+
+		sceneRenderer.EnsureSSAOResources();
+		const auto& ssaoFBO = sceneRenderer.GetSSAOFramebuffer();
+		const auto& ssaoTex = sceneRenderer.GetSSAOTexture();
+		const auto& blurFBO = sceneRenderer.GetSSAOBlurFramebuffer();
+		const auto& blurTex = sceneRenderer.GetSSAOBlurTexture();
+		if (!ssaoFBO || !ssaoTex || !blurFBO || !blurTex)
+			return;
+
+		uint32_t halfW = ssaoFBO->GetSpecification().Width;
+		uint32_t halfH = ssaoFBO->GetSpecification().Height;
+		uint32_t fullW = sceneRenderer.GetViewportWidth();
+		uint32_t fullH = sceneRenderer.GetViewportHeight();
+
+		glm::mat4 invProj = glm::inverse(projMatrix);
+		glm::vec2 halfTexel(1.0f / (float)std::max(halfW, 1u), 1.0f / (float)std::max(halfH, 1u));
+
+		RenderCommand::SetCullMode(CullMode::None);
+		RenderCommand::SetDepthTest(false);
+		RenderCommand::SetDepthMask(false);
+		RenderCommand::SetBlendMode(BlendMode::None);
+		RenderCommand::EnableEntityIDWriting(false);
+		RenderCommand::SetColorMask(true);
+
+		// 1. Càlcul SSAO half-res
+		ssaoFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		RenderCommand::SetClearColor({ 1.0f, 1.0f, 1.0f, 1.0f });
+		RenderCommand::Clear();
+
+		sceneRenderer.BindMainHDRDepthTexture(0);
+		s_Data.SSAOShader->Bind();
+		s_Data.SSAOShader->SetInt("u_DepthMap", 0);
+		s_Data.SSAOShader->SetMat4("u_InvProj", invProj);
+		s_Data.SSAOShader->SetMat4("u_Proj", projMatrix);
+		s_Data.SSAOShader->SetFloat2("u_TexelSize", halfTexel);
+		s_Data.SSAOShader->SetFloat("u_SSAORadius", pp.SSAORadius);
+		s_Data.SSAOShader->SetFloat("u_SSAOBias", pp.SSAOBias);
+		s_Data.SSAOShader->SetFloat("u_SSAOStrength", pp.SSAOStrength);
+		s_Data.SSAOShader->SetInt("u_SSAOSamples", pp.SSAOSamples);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// 2. Blur bilateral separable reutilitzant VolumetricBlurShader
+		s_Data.VolumetricBlurShader->Bind();
+		s_Data.VolumetricBlurShader->SetInt("u_SourceTex", 0);
+		s_Data.VolumetricBlurShader->SetInt("u_DepthMap", 1);
+		s_Data.VolumetricBlurShader->SetMat4("u_InvProj", invProj);
+		s_Data.VolumetricBlurShader->SetFloat2("u_TexelSize", halfTexel);
+
+		blurFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		ssaoTex->Bind(0);
+		sceneRenderer.BindMainHDRDepthTexture(1);
+		s_Data.VolumetricBlurShader->SetInt("u_Pass", 0);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		ssaoFBO->Bind();
+		RenderCommand::SetViewport(0, 0, halfW, halfH);
+		blurTex->Bind(0);
+		s_Data.VolumetricBlurShader->SetInt("u_Pass", 1);
+		RenderCommand::DrawIndexed(s_Data.FullscreenQuadVAO);
+
+		// Restaurem Main HDR FBO i estat per a la passada PBR de Color
+		sceneRenderer.BindMainHDRFramebuffer();
+		RenderCommand::SetViewport(0, 0, fullW, fullH);
+		RenderCommand::SetDepthTest(true);
+		RenderCommand::SetDepthFunc(DepthFunc::Less);
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::SetBlendMode(BlendMode::Alpha);
+		RenderCommand::EnableEntityIDWriting(true);
+		RenderCommand::SetCullMode(CullMode::Back);
 	}
 
 	void Renderer3D::BuildClusterGrid(const glm::mat4& inverseProjection, float viewNearZ, float viewFarZ, bool isOrtho)

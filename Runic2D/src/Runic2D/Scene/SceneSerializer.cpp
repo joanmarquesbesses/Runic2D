@@ -281,6 +281,12 @@ namespace Runic2D {
 			out << YAML::Key << "VolumetricScattering" << YAML::Value << pp.VolumetricScattering;
 			out << YAML::Key << "VolumetricMaxDistance" << YAML::Value << pp.VolumetricMaxDistance;
 			out << YAML::Key << "VolumetricSteps" << YAML::Value << pp.VolumetricSteps;
+			out << YAML::Key << "SSAOEnabled" << YAML::Value << pp.SSAOEnabled;
+			out << YAML::Key << "SSAORadius" << YAML::Value << pp.SSAORadius;
+			out << YAML::Key << "SSAOBias" << YAML::Value << pp.SSAOBias;
+			out << YAML::Key << "SSAOStrength" << YAML::Value << pp.SSAOStrength;
+			out << YAML::Key << "SSAODirectInfluence" << YAML::Value << pp.SSAODirectInfluence;
+			out << YAML::Key << "SSAOSamples" << YAML::Value << pp.SSAOSamples;
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
 			out << YAML::Key << "Ambient3DColor" << YAML::Value << env.AmbientColor;
@@ -329,7 +335,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera i versió numèrica del format binari
-		static constexpr uint32_t s_CurrentBinaryVersion = 2;
+		static constexpr uint32_t s_CurrentBinaryVersion = 3;
 		out.WriteString("R2DBV");
 		out.WriteRaw(s_CurrentBinaryVersion);
 
@@ -376,6 +382,12 @@ namespace Runic2D {
 			out.WriteRaw(pp.VolumetricScattering);
 			out.WriteRaw(pp.VolumetricMaxDistance);
 			out.WriteRaw(pp.VolumetricSteps);
+			out.WriteRaw(pp.SSAOEnabled);
+			out.WriteRaw(pp.SSAORadius);
+			out.WriteRaw(pp.SSAOBias);
+			out.WriteRaw(pp.SSAOStrength);
+			out.WriteRaw(pp.SSAODirectInfluence);
+			out.WriteRaw(pp.SSAOSamples);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -625,6 +637,12 @@ namespace Runic2D {
 				if (renderSettings["VolumetricScattering"]) pp.VolumetricScattering = renderSettings["VolumetricScattering"].as<float>();
 				if (renderSettings["VolumetricMaxDistance"]) pp.VolumetricMaxDistance = renderSettings["VolumetricMaxDistance"].as<float>();
 				if (renderSettings["VolumetricSteps"]) pp.VolumetricSteps = renderSettings["VolumetricSteps"].as<int>();
+				if (renderSettings["SSAOEnabled"]) pp.SSAOEnabled = renderSettings["SSAOEnabled"].as<bool>();
+				if (renderSettings["SSAORadius"]) pp.SSAORadius = renderSettings["SSAORadius"].as<float>();
+				if (renderSettings["SSAOBias"]) pp.SSAOBias = renderSettings["SSAOBias"].as<float>();
+				if (renderSettings["SSAOStrength"]) pp.SSAOStrength = renderSettings["SSAOStrength"].as<float>();
+				if (renderSettings["SSAODirectInfluence"]) pp.SSAODirectInfluence = renderSettings["SSAODirectInfluence"].as<float>();
+				if (renderSettings["SSAOSamples"]) pp.SSAOSamples = renderSettings["SSAOSamples"].as<int>();
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
@@ -795,7 +813,7 @@ namespace Runic2D {
 
 		uint32_t binaryVersion = 0;
 		in.ReadRaw(binaryVersion);
-		static constexpr uint32_t s_CurrentBinaryVersion = 2;
+		static constexpr uint32_t s_CurrentBinaryVersion = 3;
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
@@ -863,6 +881,20 @@ namespace Runic2D {
 				in.ReadRaw(volumetricMaxDistance);
 				in.ReadRaw(volumetricSteps);
 			}
+			bool ssaoEnabled = false;
+			float ssaoRadius = 0.55f;
+			float ssaoBias = 0.025f;
+			float ssaoStrength = 1.2f;
+			float ssaoDirectInfluence = 0.35f;
+			int ssaoSamples = 16;
+			if (binaryVersion >= 3) {
+				in.ReadRaw(ssaoEnabled);
+				in.ReadRaw(ssaoRadius);
+				in.ReadRaw(ssaoBias);
+				in.ReadRaw(ssaoStrength);
+				in.ReadRaw(ssaoDirectInfluence);
+				in.ReadRaw(ssaoSamples);
+			}
 
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
@@ -893,6 +925,12 @@ namespace Runic2D {
 				pp.VolumetricScattering = volumetricScattering;
 				pp.VolumetricMaxDistance = volumetricMaxDistance;
 				pp.VolumetricSteps = volumetricSteps;
+				pp.SSAOEnabled = ssaoEnabled;
+				pp.SSAORadius = ssaoRadius;
+				pp.SSAOBias = ssaoBias;
+				pp.SSAOStrength = ssaoStrength;
+				pp.SSAODirectInfluence = ssaoDirectInfluence;
+				pp.SSAOSamples = ssaoSamples;
 
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				env.AmbientColor = ambient3DColor;

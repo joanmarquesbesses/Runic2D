@@ -59,6 +59,7 @@ namespace Runic2D {
 			glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f)
 		}; // x = activa (1/0), y = bias, z = radius/farPlane, w = strength (0..1)
 		uint32_t ActivePointShadowCount = 0;
+		glm::vec4 SSAOParams{ 0.0f, 0.35f, 0.0f, 0.0f }; // x = active (1/0), y = directLightInfluence
 		int PointLightCount = 0; // Total de llums puntuals + focus al cluster buffer
 		uint32_t DirectionalLightStatsCount = 0;
 		uint32_t PointLightStatsCount = 0;
@@ -130,6 +131,7 @@ namespace Runic2D {
 			const Ref<TextureCube>& outPrefilterMap);
 
 		static void RenderVolumetricLights(SceneRenderer& sceneRenderer, const glm::mat4& viewMatrix, const glm::mat4& projMatrix);
+		static void RenderSSAO(SceneRenderer& sceneRenderer, const glm::mat4& projMatrix);
 
 		static void BuildClusterGrid(const glm::mat4& inverseProjection, float viewNearZ, float viewFarZ, bool isOrtho);
 		static void CullClusterLights(const glm::mat4& viewMatrix, uint32_t pointLightCount);

@@ -266,6 +266,9 @@ namespace Runic2D {
 			sceneRenderer->BindShadowMap(4);
 			sceneRenderer->BindSpotShadowMap(8);
 			sceneRenderer->BindPointShadowMap(9);
+			const auto& pp = sceneRenderer->GetPostProcessSettings();
+			lighting.SSAOParams = glm::vec4(pp.SSAOEnabled ? 1.0f : 0.0f, pp.SSAODirectInfluence, 0.0f, 0.0f);
+			sceneRenderer->BindSSAOMap(10);
 			sceneRenderer->BindIBL(5, 6, 7);
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
@@ -309,6 +312,10 @@ namespace Runic2D {
 
 		size_t translucentStart = 0;
 
+		const auto& sceneRendererPtr = scene->GetSceneRenderer();
+		const bool ssaoActive = (sceneRendererPtr != nullptr) && sceneRendererPtr->GetPostProcessSettings().SSAOEnabled;
+		const bool depthPrepassActive = m_DepthPrepassEnabled || ssaoActive;
+
 		auto drawItemRange = [&](size_t beginIdx, size_t endIdx)
 			{
 				int lastModeInt = -1;
@@ -321,8 +328,8 @@ namespace Runic2D {
 						switch (mode)
 						{
 						case MaterialDepthMode::Opaque:
-							RenderCommand::SetDepthMask(!m_DepthPrepassEnabled);
-							RenderCommand::SetDepthFunc(m_DepthPrepassEnabled ? DepthFunc::LessEqual : DepthFunc::Less);
+							RenderCommand::SetDepthMask(!depthPrepassActive);
+							RenderCommand::SetDepthFunc(depthPrepassActive ? DepthFunc::LessEqual : DepthFunc::Less);
 							break;
 						case MaterialDepthMode::AlphaMasked:
 							RenderCommand::SetDepthMask(true);
@@ -419,7 +426,7 @@ namespace Runic2D {
 				});
 
 			// 1. Depth Pre-Pass (nom�s per a opacs)
-			if (m_DepthPrepassEnabled)
+			if (depthPrepassActive)
 			{
 				R2D_PROFILE_SCOPE("Render3D: Depth Pre-Pass");
 
@@ -479,6 +486,11 @@ namespace Runic2D {
 				Renderer3D::EndDepthPrepass();
 				RenderCommand::SetColorMask(true);
 				RenderCommand::EnableEntityIDWriting(true);
+			}
+			if (ssaoActive)
+			{
+				Renderer3D::RenderSSAO(*sceneRendererPtr, projMatrix);
+				sceneRendererPtr->BindSSAOMap(10);
 			}
 
 			// 2a. Passada PBR de Color (Opaque i AlphaMasked)
