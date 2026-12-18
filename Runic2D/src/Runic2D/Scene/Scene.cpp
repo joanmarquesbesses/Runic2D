@@ -135,6 +135,18 @@ namespace Runic2D {
 			newRenderSys->SetShadowBlurIterations(oldRenderSys->GetShadowBlurIterations());
 		}
 
+		auto newRender3DSys = newScene->GetSystem<Render3DSystem>();
+		auto oldRender3DSys = other->GetSystem<Render3DSystem>();
+		if (newRender3DSys && oldRender3DSys) {
+			newRender3DSys->SetFrustumCullingEnabled(oldRender3DSys->IsFrustumCullingEnabled());
+			newRender3DSys->SetInstancingEnabled(oldRender3DSys->IsInstancingEnabled());
+			newRender3DSys->SetDepthPrepassEnabled(oldRender3DSys->IsDepthPrepassEnabled());
+			newRender3DSys->SetSpotShadowMaxDistance(oldRender3DSys->GetSpotShadowMaxDistance());
+			newRender3DSys->SetSpotShadowFadeStart(oldRender3DSys->GetSpotShadowFadeStart());
+			newRender3DSys->SetPointShadowMaxDistance(oldRender3DSys->GetPointShadowMaxDistance());
+			newRender3DSys->SetPointShadowFadeStart(oldRender3DSys->GetPointShadowFadeStart());
+		}
+
 		auto& srcSceneRegistry = other->m_Registry;
 		auto& dstSceneRegistry = newScene->m_Registry;
 

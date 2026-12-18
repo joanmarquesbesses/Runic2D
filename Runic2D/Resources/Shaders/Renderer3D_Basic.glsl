@@ -35,8 +35,9 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
-	mat4 u_SpotLightSpaceMatrix;
-	vec4 u_SpotShadowParams;
+	mat4 u_SpotLightSpaceMatrices[4];
+	vec4 u_SpotShadowParams[4];
+	vec4 u_PointShadowParams[4];
 };
 
 layout(std430, binding = 9) readonly buffer BoneMatricesSSBO
@@ -147,8 +148,9 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
-	mat4 u_SpotLightSpaceMatrix;
-	vec4 u_SpotShadowParams;
+	mat4 u_SpotLightSpaceMatrices[4];
+	vec4 u_SpotShadowParams[4];
+	vec4 u_PointShadowParams[4];
 };
 
 struct PointLightData
@@ -183,7 +185,8 @@ uniform sampler2DArray u_ShadowMap;
 uniform samplerCube u_IrradianceMap;
 uniform samplerCube u_PrefilterMap;
 uniform sampler2D u_BrdfLUT;
-uniform sampler2D u_SpotShadowMap;
+uniform sampler2DArray u_SpotShadowMap;
+uniform samplerCubeArray u_PointShadowMaps;
 
 uniform vec4 u_AlbedoColor;
 uniform float u_Metallic;
@@ -335,9 +338,12 @@ float CalculateShadow(vec3 worldPos, float viewZ, vec3 N, vec3 L)
 	return shadow;
 }
 
-float CalculateSpotShadow(vec3 worldPos, vec3 N, vec3 L)
+float CalculateSpotShadow(int slot, vec3 worldPos, vec3 N, vec3 L)
 {
-	vec4 lightSpacePos = u_SpotLightSpaceMatrix * vec4(worldPos, 1.0);
+	if (slot < 0 || slot >= 4 || u_SpotShadowParams[slot].x < 0.5)
+		return 0.0;
+
+	vec4 lightSpacePos = u_SpotLightSpaceMatrices[slot] * vec4(worldPos, 1.0);
 	if (lightSpacePos.w <= 0.0001)
 		return 0.0;
 
@@ -345,18 +351,52 @@ float CalculateSpotShadow(vec3 worldPos, vec3 N, vec3 L)
 	if (projCoords.z > 1.0 || projCoords.x < 0.0 || projCoords.x > 1.0 || projCoords.y < 0.0 || projCoords.y > 1.0)
 		return 0.0;
 
-	float bias = max(u_SpotShadowParams.y * (1.0 - dot(N, L)), 0.00015);
+	float bias = max(u_SpotShadowParams[slot].y * (1.0 - dot(N, L)), 0.00015);
 	float shadow = 0.0;
-	vec2 texelSize = 1.0 / vec2(textureSize(u_SpotShadowMap, 0));
+	vec2 texelSize = 1.0 / vec2(textureSize(u_SpotShadowMap, 0).xy);
 	for (int x = -1; x <= 1; ++x)
 	{
 		for (int y = -1; y <= 1; ++y)
 		{
-			float pcfDepth = texture(u_SpotShadowMap, projCoords.xy + vec2(x, y) * texelSize).r;
+			float pcfDepth = texture(u_SpotShadowMap, vec3(projCoords.xy + vec2(x, y) * texelSize, float(slot))).r;
 			shadow += (projCoords.z - bias) > pcfDepth ? 1.0 : 0.0;
 		}
 	}
-	return shadow / 9.0;
+	return (shadow / 9.0) * u_SpotShadowParams[slot].w;
+}
+
+const vec3 g_PointShadowOffsets[8] = vec3[](
+	vec3( 1.0,  1.0,  1.0), vec3( 1.0, -1.0,  1.0), vec3(-1.0, -1.0,  1.0), vec3(-1.0,  1.0,  1.0),
+	vec3( 1.0,  1.0, -1.0), vec3( 1.0, -1.0, -1.0), vec3(-1.0, -1.0, -1.0), vec3(-1.0,  1.0, -1.0)
+);
+
+float CalculatePointShadow(int slot, vec3 worldPos, vec3 lightPos, vec3 N, vec3 L)
+{
+	if (slot < 0 || slot >= 4 || u_PointShadowParams[slot].x < 0.5)
+		return 0.0;
+
+	vec3 fragToLight = worldPos - lightPos;
+	float currentDepth = length(fragToLight);
+	float farPlane = max(u_PointShadowParams[slot].z, 0.001);
+	if (currentDepth >= farPlane)
+		return 0.0;
+
+	float bias = max(u_PointShadowParams[slot].y * (1.0 - max(dot(N, L), 0.0)), u_PointShadowParams[slot].y * 0.25);
+	float viewDistance = length(u_CameraPosition.xyz - worldPos);
+	float diskRadius = 0.01 + viewDistance * 0.0015;
+
+	float shadow = 0.0;
+	float closestCenter = texture(u_PointShadowMaps, vec4(fragToLight, float(slot))).r * farPlane;
+	shadow += (currentDepth - bias > closestCenter) ? 1.0 : 0.0;
+
+	for (int i = 0; i < 8; ++i)
+	{
+		vec3 sampleDir = fragToLight + g_PointShadowOffsets[i] * diskRadius;
+		float closestDepth = texture(u_PointShadowMaps, vec4(sampleDir, float(slot))).r * farPlane;
+		shadow += (currentDepth - bias > closestDepth) ? 1.0 : 0.0;
+	}
+
+	return (shadow / 9.0) * u_PointShadowParams[slot].w;
 }
 
 void main()
@@ -448,12 +488,12 @@ void main()
 			float distance = length(lightVec);
 			float radius = max(light.PositionRadius.w, 0.001);
 
-						if (distance < radius)
+			if (distance < radius)
 			{
 				vec3 L = lightVec / max(distance, 0.0001);
 
 				float spotFactor = 1.0;
-				if (light.Params.y > 0.5)
+								if (light.Params.y > 0.5)
 				{
 					vec3 spotDir = normalize(light.DirectionInner.xyz);
 					float theta = dot(L, -spotDir);
@@ -464,8 +504,15 @@ void main()
 					if (spotFactor <= 0.0001)
 						continue;
 
-					if (light.Params.w > 0.5 && u_SpotShadowParams.x > 0.5)
-						spotFactor *= (1.0 - CalculateSpotShadow(v_WorldPos, N, L));
+					int spotShadowSlot = int(floor(light.Params.w + 0.5));
+					if (spotShadowSlot >= 0 && spotShadowSlot < 4)
+						spotFactor *= (1.0 - CalculateSpotShadow(spotShadowSlot, v_WorldPos, N, L));
+				}
+				else
+				{
+					int pointShadowSlot = int(floor(light.Params.w + 0.5));
+					if (pointShadowSlot >= 0 && pointShadowSlot < 4)
+						spotFactor *= (1.0 - CalculatePointShadow(pointShadowSlot, v_WorldPos, light.PositionRadius.xyz, N, L));
 				}
 
 				float falloff = max(light.Params.x, 0.01);

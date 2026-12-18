@@ -23,13 +23,16 @@ namespace Runic2D {
 	static constexpr uint32_t MAX_TOTAL_BONE_MATRICES = 16384;
 	static constexpr uint32_t SHADOW_CASCADE_COUNT = 4;
 	static constexpr uint32_t SHADOW_MAP_RESOLUTION = 2048;
+	static constexpr uint32_t MAX_SPOT_SHADOWS = 4;
 	static constexpr uint32_t SPOT_SHADOW_MAP_RESOLUTION = 1024;
+	static constexpr uint32_t MAX_POINT_SHADOWS = 4;
+	static constexpr uint32_t POINT_SHADOW_MAP_RESOLUTION = 512;
 
 	struct PointLight3DData
 	{
 		glm::vec4 PositionRadius{ 0.0f };    // xyz = pos, w = radius/range
 		glm::vec4 ColorIntensity{ 0.0f };    // rgb = color, w = intensity
-		glm::vec4 Params{ 1.0f, 0.0f, 0.0f, 0.0f }; // x = falloff, y = isSpot (0/1), z = outerCos, w = castsSpotShadow (0/1)
+		glm::vec4 Params{ 1.0f, 0.0f, 0.0f, -1.0f }; // x = falloff, y = isSpot (0/1), z = outerCos, w = spotShadowSlot (-1 = none, 0..3)
 		glm::vec4 DirectionInner{ 0.0f, -1.0f, 0.0f, 1.0f }; // xyz = worldDir, w = innerCos
 	};
 
@@ -44,8 +47,17 @@ namespace Runic2D {
 		glm::vec4 CascadePlaneDistances{ 10.0f, 25.0f, 50.0f, 100.0f };
 		glm::vec4 CascadeBiasScales{ 1.0f, 1.0f, 1.0f, 1.0f };
 		glm::vec4 ShadowParams{ 0.0f, 0.005f, 0.0f, 0.0f }; // x = activa (1/0), y = bias, z = IBL actiu, w = IBL intensity
-		glm::mat4 SpotLightSpaceMatrix{ 1.0f };
-		glm::vec4 SpotShadowParams{ 0.0f, 0.0008f, 20.0f, 0.0f }; // x = activa (1/0), y = bias, z = range
+		std::array<glm::mat4, MAX_SPOT_SHADOWS> SpotLightSpaceMatrices{
+			glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f), glm::mat4(1.0f)
+		};
+		std::array<glm::vec4, MAX_SPOT_SHADOWS> SpotShadowParams{
+			glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f)
+		}; // x = activa (1/0), y = bias, z = range, w = strength (0..1)
+		uint32_t ActiveSpotShadowCount = 0;
+		std::array<glm::vec4, MAX_POINT_SHADOWS> PointShadowParams{
+			glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f), glm::vec4(0.0f)
+		}; // x = activa (1/0), y = bias, z = radius/farPlane, w = strength (0..1)
+		uint32_t ActivePointShadowCount = 0;
 		int PointLightCount = 0; // Total de llums puntuals + focus al cluster buffer
 		uint32_t DirectionalLightStatsCount = 0;
 		uint32_t PointLightStatsCount = 0;
@@ -86,6 +98,7 @@ namespace Runic2D {
 
 		static void BeginShadowPass();
 		static void BeginShadowPass(const glm::mat4& lightSpaceMatrix);
+		static void BeginPointShadowPass(const glm::vec3& lightPos, float farPlane);
 		static void SetShadowCascadeMatrix(const glm::mat4& lightSpaceMatrix);
 		static void EndShadowPass();
 		static void DrawShadowCube(const glm::mat4& transform);
@@ -142,8 +155,9 @@ namespace Runic2D {
 			uint32_t DirectionalLightCount = 0;
 			uint32_t PointLightCount = 0;
 			uint32_t SpotLightCount = 0;
+			uint32_t SpotShadowCount = 0;
+			uint32_t PointShadowCount = 0;
 			bool HasDirectionalShadow = false;
-			bool HasSpotShadow = false;
 		};
 
 		static void AddCulledCount(uint32_t count);

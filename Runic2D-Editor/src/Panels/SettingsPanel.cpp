@@ -227,6 +227,26 @@ namespace Runic2D {
 				if (ImGui::Checkbox("Depth Pre-Pass (Z-Prepass)", &depthPrepass))
 					render3DSys->SetDepthPrepassEnabled(depthPrepass);
 				HelpMarker("Renders opaque geometry depth first so the PBR color pass skips occluded pixels (reduces overdraw).");
+
+				float spotShadowDist = render3DSys->GetSpotShadowMaxDistance();
+				if (ImGui::SliderFloat("Spot Shadow Distance", &spotShadowDist, 5.0f, 150.0f, "%.1f m"))
+					render3DSys->SetSpotShadowMaxDistance(spotShadowDist);
+				DrawTooltip("Maximum distance from the active camera at which shadow-casting spotlights render shadow maps.");
+
+				float spotShadowFade = render3DSys->GetSpotShadowFadeStart();
+				if (ImGui::SliderFloat("Spot Shadow Fade Start", &spotShadowFade, 0.10f, 0.95f, "%.2f"))
+					render3DSys->SetSpotShadowFadeStart(spotShadowFade);
+				DrawTooltip("Fraction of Spot Shadow Distance where spotlight shadows begin fading out smoothly.");
+
+				float pointShadowDist = render3DSys->GetPointShadowMaxDistance();
+				if (ImGui::SliderFloat("Point Shadow Distance", &pointShadowDist, 5.0f, 150.0f, "%.1f m"))
+					render3DSys->SetPointShadowMaxDistance(pointShadowDist);
+				DrawTooltip("Maximum distance from the active camera at which shadow-casting point lights render cubemap shadows.");
+
+				float pointShadowFade = render3DSys->GetPointShadowFadeStart();
+				if (ImGui::SliderFloat("Point Shadow Fade Start", &pointShadowFade, 0.10f, 0.95f, "%.2f"))
+					render3DSys->SetPointShadowFadeStart(pointShadowFade);
+				DrawTooltip("Fraction of Point Shadow Distance where point light shadows begin fading out smoothly.");
 			}
 
 			if (auto sceneRenderer = scene->GetSceneRenderer())
@@ -570,15 +590,21 @@ namespace Runic2D {
 				std::snprintf(dirBuf, sizeof(dirBuf), "%u (%s)",
 					stats3D.DirectionalLightCount,
 					stats3D.HasDirectionalShadow ? "CSM Shadows" : "No Shadows");
-				DrawStatRowText("Directional Lights", dirBuf, "Directional sun lights in scene (only the first active one casts 4-cascade CSM shadows).");
-
-				DrawStatRowU32("Point Lights", stats3D.PointLightCount, "Active 3D point lights uploaded to the Clustered Forward+ grid.");
+				DrawStatRowText("Directional Lights", dirBuf, "Active directional sun lights in scene (only the first enabled one casts 4-cascade CSM shadows).");
 
 				char spotBuf[48];
-				std::snprintf(spotBuf, sizeof(spotBuf), "%u (%s)",
+				std::snprintf(spotBuf, sizeof(spotBuf), "%u (%u / %u shadows)",
 					stats3D.SpotLightCount,
-					stats3D.HasSpotShadow ? "Shadow Active" : "No Shadow");
-				DrawStatRowText("Spot Lights", spotBuf, "Active 3D spotlights in the clustered light grid (first shadow-casting spotlight renders a shadow map).");
+					stats3D.SpotShadowCount,
+					MAX_SPOT_SHADOWS);
+				DrawStatRowText("Spot Lights", spotBuf, "Active 3D spotlights in the clustered light grid and closest frustum-visible shadow maps (up to MAX_SPOT_SHADOWS).");
+
+				char pointBuf[48];
+				std::snprintf(pointBuf, sizeof(pointBuf), "%u (%u / %u shadows)",
+					stats3D.PointLightCount,
+					stats3D.PointShadowCount,
+					MAX_POINT_SHADOWS);
+				DrawStatRowText("Point Lights", pointBuf, "Active 3D point lights in the clustered light grid and closest frustum-visible cubemap shadows (up to MAX_POINT_SHADOWS).");
 
 				uint32_t clusteredUsed = stats3D.PointLightCount + stats3D.SpotLightCount;
 				char clusterBuf[48];

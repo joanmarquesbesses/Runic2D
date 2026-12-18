@@ -20,6 +20,8 @@
 
 #include <glm/gtc/matrix_transform.hpp>
 
+#include <algorithm>
+
 namespace Runic2D {
 
 	static const AABB s_CubeBounds = { glm::vec3(-0.5f), glm::vec3(0.5f) };
@@ -135,6 +137,9 @@ namespace Runic2D {
 		auto dirLightView = registry.view<TransformComponent, DirectionalLightComponent>();
 		dirLightView.each([&](auto entityID, auto& tc, auto& dl)
 			{
+				if (!dl.Enabled)
+					return;
+
 				dirLightCount++;
 				if (foundDirLight)
 					return;
@@ -153,17 +158,27 @@ namespace Runic2D {
 		auto pointLightView = registry.view<TransformComponent, PointLight3DComponent>();
 		pointLightView.each([&](auto entityID, auto& tc, auto& pl)
 			{
-				if (m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
+				if (!pl.Enabled || m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
 					return;
 
 				pointLightCount++;
 				Entity lightEntity{ entityID, scene };
 				glm::vec3 worldPos = glm::vec3(lightEntity.GetWorldTransform()[3]);
 
+				int pointShadowSlot = -1;
+				for (uint32_t p = 0; p < m_PointShadowCount; ++p)
+				{
+					if (m_PointShadowSlots[p].EntityID == (uint32_t)entityID)
+					{
+						pointShadowSlot = (int)p;
+						break;
+					}
+				}
+
 				PointLight3DData dst;
 				dst.PositionRadius = glm::vec4(worldPos, pl.Radius);
 				dst.ColorIntensity = glm::vec4(pl.Color, pl.Intensity);
-				dst.Params = glm::vec4(pl.Falloff, 0.0f, 0.0f, 0.0f);
+				dst.Params = glm::vec4(pl.Falloff, 0.0f, 0.0f, (float)pointShadowSlot);
 				m_PointLights.push_back(dst);
 			});
 
@@ -171,7 +186,7 @@ namespace Runic2D {
 		auto spotLightView = registry.view<TransformComponent, SpotLight3DComponent>();
 		spotLightView.each([&](auto entityID, auto& tc, auto& sl)
 			{
-				if (m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
+				if (!sl.Enabled || m_PointLights.size() >= MAX_CLUSTER_POINT_LIGHTS)
 					return;
 
 				spotLightCount++;
@@ -184,12 +199,21 @@ namespace Runic2D {
 				float innerDeg = std::clamp(sl.InnerConeAngle, 0.5f, outerDeg);
 				float innerCos = std::cos(glm::radians(innerDeg));
 				float outerCos = std::cos(glm::radians(outerDeg));
-				float castsSpotShadow = (m_HasActiveSpotShadow && (uint32_t)entityID == m_SpotShadowEntity) ? 1.0f : 0.0f;
+
+				int spotShadowSlot = -1;
+				for (uint32_t s = 0; s < m_SpotShadowCount; ++s)
+				{
+					if (m_SpotShadowSlots[s].EntityID == (uint32_t)entityID)
+					{
+						spotShadowSlot = (int)s;
+						break;
+					}
+				}
 
 				PointLight3DData dst;
 				dst.PositionRadius = glm::vec4(worldPos, sl.Range);
 				dst.ColorIntensity = glm::vec4(sl.Color, sl.Intensity);
-				dst.Params = glm::vec4(sl.Falloff, 1.0f, outerCos, castsSpotShadow);
+				dst.Params = glm::vec4(sl.Falloff, 1.0f, outerCos, (float)spotShadowSlot);
 				dst.DirectionInner = glm::vec4(worldDir, innerCos);
 				m_PointLights.push_back(dst);
 			});
@@ -202,8 +226,29 @@ namespace Runic2D {
 		lighting.CascadePlaneDistances = m_CascadePlaneDistances;
 		lighting.CascadeBiasScales = m_CascadeBiasScales;
 		lighting.ShadowParams = glm::vec4(m_HasActiveShadows ? 1.0f : 0.0f, m_ShadowBias, 0.0f, 0.0f);
-		lighting.SpotLightSpaceMatrix = m_SpotLightMatrix;
-		lighting.SpotShadowParams = glm::vec4(m_HasActiveSpotShadow ? 1.0f : 0.0f, m_SpotShadowBias, m_SpotShadowRange, 0.0f);
+		lighting.ActiveSpotShadowCount = m_SpotShadowCount;
+		for (uint32_t s = 0; s < MAX_SPOT_SHADOWS; ++s)
+		{
+			if (s < m_SpotShadowCount)
+			{
+				lighting.SpotLightSpaceMatrices[s] = m_SpotShadowSlots[s].LightSpaceMatrix;
+				lighting.SpotShadowParams[s] = glm::vec4(1.0f, m_SpotShadowSlots[s].Bias, m_SpotShadowSlots[s].Range, m_SpotShadowSlots[s].Strength);
+			}
+			else
+			{
+				lighting.SpotLightSpaceMatrices[s] = glm::mat4(1.0f);
+				lighting.SpotShadowParams[s] = glm::vec4(0.0f);
+			}
+		}
+
+		lighting.ActivePointShadowCount = m_PointShadowCount;
+		for (uint32_t p = 0; p < MAX_POINT_SHADOWS; ++p)
+		{
+			if (p < m_PointShadowCount)
+				lighting.PointShadowParams[p] = glm::vec4(1.0f, m_PointShadowSlots[p].Bias, m_PointShadowSlots[p].Range, m_PointShadowSlots[p].Strength);
+			else
+				lighting.PointShadowParams[p] = glm::vec4(0.0f);
+		}
 
 		glm::vec4 clusterParams(-0.1f, -1000.0f, 1280.0f, 720.0f);
 		bool isOrtho = std::abs(projMatrix[3][3]) > 0.5f;
@@ -219,6 +264,7 @@ namespace Runic2D {
 
 			sceneRenderer->BindShadowMap(4);
 			sceneRenderer->BindSpotShadowMap(8);
+			sceneRenderer->BindPointShadowMap(9);
 			sceneRenderer->BindIBL(5, 6, 7);
 
 			const auto& env = sceneRenderer->GetEnvironmentSettings();
@@ -733,13 +779,50 @@ namespace Runic2D {
 		R2D_PROFILE_SCOPE("Render3D System: OnRenderShadowPass");
 
 		m_HasActiveShadows = false;
-		m_HasActiveSpotShadow = false;
-		m_SpotShadowEntity = 0xFFFFFFFFu;
+		m_SpotShadowCount = 0;
+		m_SpotShadowCandidates.clear();
+		for (auto& slot : m_SpotShadowSlots)
+			slot = SpotShadowSlot{};
+		m_PointShadowCount = 0;
+		m_PointShadowCandidates.clear();
+		for (auto& slot : m_PointShadowSlots)
+			slot = PointShadowSlot{};
 
 		auto sceneRenderer = scene->GetSceneRenderer();
 		if (!sceneRenderer)
 			return;
 
+		// Resolem la càmera activa primer (per CSM i per culling/ordenació de SpotLights)
+		glm::mat4 camView(1.0f);
+		glm::mat4 camProj(1.0f);
+		glm::vec3 camPos(0.0f);
+		glm::vec3 camForward(0.0f, 0.0f, -1.0f);
+		bool hasActiveCam = false;
+
+		if (m_UseCustomCamera)
+		{
+			camView = m_CustomView;
+			camProj = m_CustomProj;
+			camPos = m_CustomCameraPos;
+			glm::mat4 invV = glm::inverse(camView);
+			camForward = -glm::normalize(glm::vec3(invV[2]));
+			hasActiveCam = true;
+		}
+		else if (Entity camEntity = scene->GetPrimaryCameraEntity())
+		{
+			auto& camera = camEntity.GetComponent<CameraComponent>().Camera;
+			glm::mat4 camTx = camEntity.GetWorldTransform();
+			camPos = glm::vec3(camTx[3]);
+			camForward = -glm::normalize(glm::vec3(camTx[2]));
+			camView = glm::inverse(camTx);
+			camProj = camera.GetProjection();
+			hasActiveCam = true;
+		}
+
+		if (!hasActiveCam)
+			return;
+
+		const Frustum camFrustum = Frustum::FromViewProjection(camProj * camView);
 		auto& registry = scene->GetEntityRegistry();
 
 		bool foundShadowLight = false;
@@ -749,7 +832,7 @@ namespace Runic2D {
 		auto dirLightView = registry.view<TransformComponent, DirectionalLightComponent>();
 		dirLightView.each([&](auto entityID, auto& tc, auto& dl)
 			{
-				if (foundShadowLight)
+				if (!dl.Enabled || foundShadowLight)
 					return;
 
 				if (!dl.CastShadows)
@@ -770,13 +853,47 @@ namespace Runic2D {
 		auto spotLightView = registry.view<TransformComponent, SpotLight3DComponent>();
 		spotLightView.each([&](auto entityID, auto& tc, auto& sl)
 			{
-				if (m_HasActiveSpotShadow || !sl.CastShadows)
+				if (!sl.Enabled || !sl.CastShadows)
 					return;
 
 				Entity lightEntity{ entityID, scene };
 				glm::mat4 worldTx = lightEntity.GetWorldTransform();
 				glm::vec3 spotPos = glm::vec3(worldTx[3]);
 				glm::vec3 spotDir = -glm::normalize(glm::vec3(worldTx[2]));
+
+				float outerDeg = std::clamp(sl.OuterConeAngle, 1.0f, 89.0f);
+				float range = std::max(sl.Range, 0.5f);
+
+				glm::vec3 toSpot = spotPos - camPos;
+				float distSq = glm::dot(toSpot, toSpot);
+				float maxShadowDist = std::max(m_SpotShadowMaxDistance, 2.0f);
+				if (distSq > maxShadowDist * maxShadowDist)
+					return;
+
+				if (m_FrustumCullingEnabled)
+				{
+					if (!camFrustum.IsSphereVisible(spotPos, range))
+						return;
+
+					if (outerDeg < 60.0f)
+					{
+						float halfRange = range * 0.5f;
+						float endRad = range * std::tan(glm::radians(outerDeg));
+						glm::vec3 coneCenter = spotPos + spotDir * halfRange;
+						float coneRadius = std::sqrt(halfRange * halfRange + endRad * endRad);
+						if (!camFrustum.IsSphereVisible(coneCenter, coneRadius))
+							return;
+					}
+				}
+
+				float dist = std::sqrt(distSq);
+				float fadeStart = maxShadowDist * std::clamp(m_SpotShadowFadeStart, 0.05f, 0.99f);
+				float strength = 1.0f;
+				if (dist > fadeStart)
+					strength = std::clamp(1.0f - (dist - fadeStart) / std::max(maxShadowDist - fadeStart, 0.001f), 0.0f, 1.0f);
+				if (strength <= 0.01f)
+					return;
+
 				glm::vec3 spotUp = glm::normalize(glm::vec3(worldTx[1]));
 				if (glm::length(spotUp) < 0.001f || std::abs(glm::dot(spotDir, spotUp)) > 0.99f)
 				{
@@ -785,166 +902,190 @@ namespace Runic2D {
 						: glm::vec3(0.0f, 1.0f, 0.0f);
 				}
 
-				float outerDeg = std::clamp(sl.OuterConeAngle, 1.0f, 89.0f);
-				float range = std::max(sl.Range, 0.5f);
 				glm::mat4 spotProj = glm::perspective(glm::radians(outerDeg * 2.0f), 1.0f, 0.05f, range);
 				glm::mat4 spotView = glm::lookAt(spotPos, spotPos + spotDir, spotUp);
 
-				m_SpotLightMatrix = spotProj * spotView;
-				m_SpotShadowBias = sl.ShadowBias;
-				m_SpotShadowRange = range;
-				m_SpotShadowEntity = (uint32_t)entityID;
-				m_HasActiveSpotShadow = true;
+				SpotShadowSlot cand;
+				cand.EntityID = (uint32_t)entityID;
+				cand.LightSpaceMatrix = spotProj * spotView;
+				cand.Bias = sl.ShadowBias;
+				cand.Range = range;
+				cand.Strength = strength;
+				cand.DistanceSq = distSq;
+				m_SpotShadowCandidates.push_back(cand);
 			});
 
-		if (!m_HasActiveShadows && !m_HasActiveSpotShadow)
+		if (!m_SpotShadowCandidates.empty())
+		{
+			std::sort(m_SpotShadowCandidates.begin(), m_SpotShadowCandidates.end(),
+				[](const SpotShadowSlot& a, const SpotShadowSlot& b) { return a.DistanceSq < b.DistanceSq; });
+
+			m_SpotShadowCount = (uint32_t)std::min<size_t>(m_SpotShadowCandidates.size(), MAX_SPOT_SHADOWS);
+			for (uint32_t s = 0; s < m_SpotShadowCount; ++s)
+				m_SpotShadowSlots[s] = m_SpotShadowCandidates[s];
+		}
+
+		auto pointLightView = registry.view<TransformComponent, PointLight3DComponent>();
+		pointLightView.each([&](auto entityID, auto& tc, auto& pl)
+			{
+				if (!pl.Enabled || !pl.CastShadows)
+					return;
+
+				Entity lightEntity{ entityID, scene };
+				glm::vec3 pointPos = glm::vec3(lightEntity.GetWorldTransform()[3]);
+				float range = std::max(pl.Radius, 0.5f);
+
+				glm::vec3 toPoint = pointPos - camPos;
+				float distSq = glm::dot(toPoint, toPoint);
+				float maxShadowDist = std::max(m_PointShadowMaxDistance, 2.0f);
+				if (distSq > maxShadowDist * maxShadowDist)
+					return;
+
+				if (m_FrustumCullingEnabled && !camFrustum.IsSphereVisible(pointPos, range))
+					return;
+
+				float dist = std::sqrt(distSq);
+				float fadeStart = maxShadowDist * std::clamp(m_PointShadowFadeStart, 0.05f, 0.99f);
+				float strength = 1.0f;
+				if (dist > fadeStart)
+					strength = std::clamp(1.0f - (dist - fadeStart) / std::max(maxShadowDist - fadeStart, 0.001f), 0.0f, 1.0f);
+				if (strength <= 0.01f)
+					return;
+
+				PointShadowSlot cand;
+				cand.EntityID = (uint32_t)entityID;
+				cand.Position = pointPos;
+				cand.Bias = pl.ShadowBias;
+				cand.Range = range;
+				cand.Strength = strength;
+				cand.DistanceSq = distSq;
+				m_PointShadowCandidates.push_back(cand);
+			});
+
+		if (!m_PointShadowCandidates.empty())
+		{
+			std::sort(m_PointShadowCandidates.begin(), m_PointShadowCandidates.end(),
+				[](const PointShadowSlot& a, const PointShadowSlot& b) { return a.DistanceSq < b.DistanceSq; });
+
+			m_PointShadowCount = (uint32_t)std::min<size_t>(m_PointShadowCandidates.size(), MAX_POINT_SHADOWS);
+			for (uint32_t p = 0; p < m_PointShadowCount; ++p)
+				m_PointShadowSlots[p] = m_PointShadowCandidates[p];
+		}
+
+		if (!m_HasActiveShadows && m_SpotShadowCount == 0 && m_PointShadowCount == 0)
 			return;
 
 		if (m_HasActiveShadows)
 		{
-			// Obtenim la càmera activa (Editor o Joc) per ajustar-hi les 4 cascades
-			glm::mat4 camView(1.0f);
-			glm::mat4 camProj(1.0f);
-			glm::vec3 camPos(0.0f);
-			glm::vec3 camForward(0.0f, 0.0f, -1.0f);
+			bool isOrtho = std::abs(camProj[3][3]) > 0.5f;
+			glm::mat4 invProj = glm::inverse(camProj);
+			glm::vec4 nearPt = invProj * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f);
+			glm::vec4 farPt = invProj * glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
+			float viewNearZ = nearPt.z / nearPt.w;
+			float viewFarZ = farPt.z / farPt.w;
 
-			if (m_UseCustomCamera)
+			glm::vec3 up = (std::abs(glm::dot(lightDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
+				? glm::vec3(0.0f, 0.0f, 1.0f)
+				: glm::vec3(0.0f, 1.0f, 0.0f);
+			glm::mat4 lightRot = glm::lookAt(glm::vec3(0.0f), lightDir, up);
+			glm::mat4 invLightRot = glm::inverse(lightRot);
+
+			float zPullBack = std::max(50.0f, shadowDistance * 1.5f);
+
+			if (isOrtho)
 			{
-				camView = m_CustomView;
-				camProj = m_CustomProj;
-				camPos = m_CustomCameraPos;
-				glm::mat4 invV = glm::inverse(camView);
-				camForward = -glm::normalize(glm::vec3(invV[2]));
-			}
-			else if (Entity camEntity = scene->GetPrimaryCameraEntity())
-			{
-				auto& camera = camEntity.GetComponent<CameraComponent>().Camera;
-				glm::mat4 camTx = camEntity.GetWorldTransform();
-				camPos = glm::vec3(camTx[3]);
-				camForward = -glm::normalize(glm::vec3(camTx[2]));
-				camView = glm::inverse(camTx);
-				camProj = camera.GetProjection();
+				glm::vec3 baseCenter = (m_UseCustomCamera && m_HasCustomFocus)
+					? m_CustomFocusPoint
+					: (camPos + camForward * (shadowDistance * 0.5f));
+
+				const float orthoRatios[SHADOW_CASCADE_COUNT] = { 0.15f, 0.35f, 0.65f, 1.0f };
+				for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+				{
+					float splitDist = shadowDistance * orthoRatios[c];
+					m_CascadePlaneDistances[c] = splitDist;
+
+					float radius = splitDist;
+					float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
+
+					glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(baseCenter, 1.0f));
+					centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
+					centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
+					glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
+
+					float zRange = radius * 2.0f + zPullBack * 2.0f;
+					glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
+					glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
+					m_CascadeMatrices[c] = lightProj * lightView;
+					m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
+				}
 			}
 			else
 			{
-				m_HasActiveShadows = false;
-			}
+				float camNear = std::max(0.05f, -viewNearZ);
+				float camFar = std::max(camNear + 1.0f, -viewFarZ);
+				float maxShadowDist = std::clamp(shadowDistance, camNear + 1.0f, camFar);
+				float splitBaseNear = std::max(camNear, 0.5f);
 
-			if (m_HasActiveShadows)
-			{
-				bool isOrtho = std::abs(camProj[3][3]) > 0.5f;
-				glm::mat4 invProj = glm::inverse(camProj);
-				glm::vec4 nearPt = invProj * glm::vec4(0.0f, 0.0f, -1.0f, 1.0f);
-				glm::vec4 farPt = invProj * glm::vec4(0.0f, 0.0f, 1.0f, 1.0f);
-				float viewNearZ = nearPt.z / nearPt.w;
-				float viewFarZ = farPt.z / farPt.w;
-
-				glm::vec3 up = (std::abs(glm::dot(lightDir, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.99f)
-					? glm::vec3(0.0f, 0.0f, 1.0f)
-					: glm::vec3(0.0f, 1.0f, 0.0f);
-				glm::mat4 lightRot = glm::lookAt(glm::vec3(0.0f), lightDir, up);
-				glm::mat4 invLightRot = glm::inverse(lightRot);
-
-				float zPullBack = std::max(50.0f, shadowDistance * 1.5f);
-
-				if (isOrtho)
+				float splitDistances[SHADOW_CASCADE_COUNT + 1];
+				splitDistances[0] = camNear;
+				constexpr float lambda = 0.85f;
+				for (uint32_t i = 1; i <= SHADOW_CASCADE_COUNT; ++i)
 				{
-					glm::vec3 baseCenter = (m_UseCustomCamera && m_HasCustomFocus)
-						? m_CustomFocusPoint
-						: (camPos + camForward * (shadowDistance * 0.5f));
-
-					const float orthoRatios[SHADOW_CASCADE_COUNT] = { 0.15f, 0.35f, 0.65f, 1.0f };
-					for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
-					{
-						float splitDist = shadowDistance * orthoRatios[c];
-						m_CascadePlaneDistances[c] = splitDist;
-
-						float radius = splitDist;
-						float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
-
-						glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(baseCenter, 1.0f));
-						centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-						centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
-						glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
-
-						float zRange = radius * 2.0f + zPullBack * 2.0f;
-						glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
-						glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
-						m_CascadeMatrices[c] = lightProj * lightView;
-						m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
-					}
+					float p = (float)i / (float)SHADOW_CASCADE_COUNT;
+					float logSplit = splitBaseNear * std::pow(maxShadowDist / splitBaseNear, p);
+					float uniformSplit = splitBaseNear + (maxShadowDist - splitBaseNear) * p;
+					splitDistances[i] = lambda * logSplit + (1.0f - lambda) * uniformSplit;
+					m_CascadePlaneDistances[i - 1] = splitDistances[i];
 				}
-				else
+
+				glm::mat4 invViewProj = glm::inverse(camProj * camView);
+				glm::vec3 nearCorners[4];
+				glm::vec3 farCorners[4];
+				const glm::vec2 ndcXY[4] = {
+					{ -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }
+				};
+				for (int i = 0; i < 4; ++i)
 				{
-					float camNear = std::max(0.05f, -viewNearZ);
-					float camFar = std::max(camNear + 1.0f, -viewFarZ);
-					float maxShadowDist = std::clamp(shadowDistance, camNear + 1.0f, camFar);
-					float splitBaseNear = std::max(camNear, 0.5f);
+					glm::vec4 n = invViewProj * glm::vec4(ndcXY[i], -1.0f, 1.0f);
+					glm::vec4 f = invViewProj * glm::vec4(ndcXY[i], 1.0f, 1.0f);
+					nearCorners[i] = glm::vec3(n) / n.w;
+					farCorners[i] = glm::vec3(f) / f.w;
+				}
 
-					float splitDistances[SHADOW_CASCADE_COUNT + 1];
-					splitDistances[0] = camNear;
-					constexpr float lambda = 0.85f;
-					for (uint32_t i = 1; i <= SHADOW_CASCADE_COUNT; ++i)
-					{
-						float p = (float)i / (float)SHADOW_CASCADE_COUNT;
-						float logSplit = splitBaseNear * std::pow(maxShadowDist / splitBaseNear, p);
-						float uniformSplit = splitBaseNear + (maxShadowDist - splitBaseNear) * p;
-						splitDistances[i] = lambda * logSplit + (1.0f - lambda) * uniformSplit;
-						m_CascadePlaneDistances[i - 1] = splitDistances[i];
-					}
+				for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
+				{
+					float tNear = (splitDistances[c] - camNear) / (camFar - camNear);
+					float tFar = (splitDistances[c + 1] - camNear) / (camFar - camNear);
 
-					glm::mat4 invViewProj = glm::inverse(camProj * camView);
-					glm::vec3 nearCorners[4];
-					glm::vec3 farCorners[4];
-					const glm::vec2 ndcXY[4] = {
-						{ -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f }
-					};
+					glm::vec3 frustumCorners[8];
+					glm::vec3 center(0.0f);
 					for (int i = 0; i < 4; ++i)
 					{
-						glm::vec4 n = invViewProj * glm::vec4(ndcXY[i], -1.0f, 1.0f);
-						glm::vec4 f = invViewProj * glm::vec4(ndcXY[i], 1.0f, 1.0f);
-						nearCorners[i] = glm::vec3(n) / n.w;
-						farCorners[i] = glm::vec3(f) / f.w;
+						frustumCorners[i] = glm::mix(nearCorners[i], farCorners[i], tNear);
+						frustumCorners[i + 4] = glm::mix(nearCorners[i], farCorners[i], tFar);
+						center += frustumCorners[i] + frustumCorners[i + 4];
 					}
+					center /= 8.0f;
 
-					for (uint32_t c = 0; c < SHADOW_CASCADE_COUNT; ++c)
-					{
-						float tNear = (splitDistances[c] - camNear) / (camFar - camNear);
-						float tFar = (splitDistances[c + 1] - camNear) / (camFar - camNear);
+					float radius = 0.0f;
+					for (int i = 0; i < 8; ++i)
+						radius = std::max(radius, glm::length(frustumCorners[i] - center));
+					radius = std::ceil(radius * 16.0f) / 16.0f;
 
-						glm::vec3 frustumCorners[8];
-						glm::vec3 center(0.0f);
-						for (int i = 0; i < 4; ++i)
-						{
-							frustumCorners[i] = glm::mix(nearCorners[i], farCorners[i], tNear);
-							frustumCorners[i + 4] = glm::mix(nearCorners[i], farCorners[i], tFar);
-							center += frustumCorners[i] + frustumCorners[i + 4];
-						}
-						center /= 8.0f;
+					float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
+					glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(center, 1.0f));
+					centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
+					centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
+					glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
 
-						float radius = 0.0f;
-						for (int i = 0; i < 8; ++i)
-							radius = std::max(radius, glm::length(frustumCorners[i] - center));
-						radius = std::ceil(radius * 16.0f) / 16.0f;
-
-						float texelSize = (radius * 2.0f) / (float)SHADOW_MAP_RESOLUTION;
-						glm::vec3 centerLS = glm::vec3(lightRot * glm::vec4(center, 1.0f));
-						centerLS.x = std::floor(centerLS.x / texelSize) * texelSize;
-						centerLS.y = std::floor(centerLS.y / texelSize) * texelSize;
-						glm::vec3 snappedCenter = glm::vec3(invLightRot * glm::vec4(centerLS, 1.0f));
-
-						float zRange = radius * 2.0f + zPullBack * 2.0f;
-						glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
-						glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
-						m_CascadeMatrices[c] = lightProj * lightView;
-						m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
-					}
+					float zRange = radius * 2.0f + zPullBack * 2.0f;
+					glm::mat4 lightView = glm::lookAt(snappedCenter - lightDir * (radius + zPullBack), snappedCenter, up);
+					glm::mat4 lightProj = glm::ortho(-radius, radius, -radius, radius, 0.1f, zRange);
+					m_CascadeMatrices[c] = lightProj * lightView;
+					m_CascadeBiasScales[c] = (radius / 25.0f) * (100.0f / zRange);
 				}
 			}
 		}
-
-		if (!m_HasActiveShadows && !m_HasActiveSpotShadow)
-			return;
 
 		CollectRenderData(scene, true);
 		const auto& cubeVAO = Renderer3D::GetCubeVertexArray();
@@ -996,26 +1137,84 @@ namespace Runic2D {
 			sceneRenderer->EndShadowPass();
 		}
 
-		if (m_HasActiveSpotShadow)
+		if (m_SpotShadowCount > 0)
 		{
 			sceneRenderer->BeginSpotShadowPass();
 			RenderCommand::SetDepthTest(true);
 			RenderCommand::SetDepthFunc(DepthFunc::Less);
 			RenderCommand::SetDepthMask(true);
-			Renderer3D::BeginShadowPass(m_SpotLightMatrix);
+			Renderer3D::BeginShadowPass();
 
-			uint32_t spotCulled = FilterCandidatesByFrustum(
-				m_SpotLightMatrix,
-				m_FrustumCullingEnabled,
-				m_ShadowCandidates,
-				m_VisibleFlags,
-				m_VisibleShadowItems
-			);
-			Renderer3D::AddShadowCulledCount(spotCulled);
-			SubmitShadowItems(cubeVAO);
+			for (uint32_t s = 0; s < m_SpotShadowCount; ++s)
+			{
+				sceneRenderer->BindSpotShadowLayer(s);
+				Renderer3D::SetShadowCascadeMatrix(m_SpotShadowSlots[s].LightSpaceMatrix);
+
+				uint32_t spotCulled = FilterCandidatesByFrustum(
+					m_SpotShadowSlots[s].LightSpaceMatrix,
+					m_FrustumCullingEnabled,
+					m_ShadowCandidates,
+					m_VisibleFlags,
+					m_VisibleShadowItems
+				);
+				Renderer3D::AddShadowCulledCount(spotCulled);
+				SubmitShadowItems(cubeVAO);
+			}
 
 			Renderer3D::EndShadowPass();
 			sceneRenderer->EndSpotShadowPass();
+		}
+
+		if (m_PointShadowCount > 0)
+		{
+			static const glm::vec3 s_CubeDirs[6] = {
+				{  1.0f,  0.0f,  0.0f },
+				{ -1.0f,  0.0f,  0.0f },
+				{  0.0f,  1.0f,  0.0f },
+				{  0.0f, -1.0f,  0.0f },
+				{  0.0f,  0.0f,  1.0f },
+				{  0.0f,  0.0f, -1.0f }
+			};
+			static const glm::vec3 s_CubeUps[6] = {
+				{  0.0f, -1.0f,  0.0f },
+				{  0.0f, -1.0f,  0.0f },
+				{  0.0f,  0.0f,  1.0f },
+				{  0.0f,  0.0f, -1.0f },
+				{  0.0f, -1.0f,  0.0f },
+				{  0.0f, -1.0f,  0.0f }
+			};
+
+			sceneRenderer->BeginPointShadowPass();
+			RenderCommand::SetDepthTest(true);
+			RenderCommand::SetDepthFunc(DepthFunc::Less);
+			RenderCommand::SetDepthMask(true);
+
+			for (uint32_t p = 0; p < m_PointShadowCount; ++p)
+			{
+				const auto& slot = m_PointShadowSlots[p];
+				glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.05f, slot.Range);
+				Renderer3D::BeginPointShadowPass(slot.Position, slot.Range);
+
+				for (uint32_t face = 0; face < 6; ++face)
+				{
+					sceneRenderer->BindPointShadowLayer(p * 6 + face);
+					glm::mat4 faceVP = shadowProj * glm::lookAt(slot.Position, slot.Position + s_CubeDirs[face], s_CubeUps[face]);
+					Renderer3D::SetShadowCascadeMatrix(faceVP);
+
+					uint32_t pointCulled = FilterCandidatesByFrustum(
+						faceVP,
+						m_FrustumCullingEnabled,
+						m_ShadowCandidates,
+						m_VisibleFlags,
+						m_VisibleShadowItems
+					);
+					Renderer3D::AddShadowCulledCount(pointCulled);
+					SubmitShadowItems(cubeVAO);
+				}
+			}
+
+			Renderer3D::EndShadowPass();
+			sceneRenderer->EndPointShadowPass();
 		}
 
 		m_ShadowCandidates.clear();

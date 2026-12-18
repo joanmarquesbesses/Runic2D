@@ -47,6 +47,18 @@ namespace Runic2D {
 		void SetDepthPrepassEnabled(bool enabled) { m_DepthPrepassEnabled = enabled; }
 		bool IsDepthPrepassEnabled() const { return m_DepthPrepassEnabled; }
 
+		void SetSpotShadowMaxDistance(float distance) { m_SpotShadowMaxDistance = std::max(distance, 2.0f); }
+		float GetSpotShadowMaxDistance() const { return m_SpotShadowMaxDistance; }
+
+		void SetSpotShadowFadeStart(float fraction) { m_SpotShadowFadeStart = std::clamp(fraction, 0.05f, 0.99f); }
+		float GetSpotShadowFadeStart() const { return m_SpotShadowFadeStart; }
+
+		void SetPointShadowMaxDistance(float distance) { m_PointShadowMaxDistance = std::max(distance, 2.0f); }
+		float GetPointShadowMaxDistance() const { return m_PointShadowMaxDistance; }
+
+		void SetPointShadowFadeStart(float fraction) { m_PointShadowFadeStart = std::clamp(fraction, 0.05f, 0.99f); }
+		float GetPointShadowFadeStart() const { return m_PointShadowFadeStart; }
+
 	private:
 		struct RenderCandidate
 		{
@@ -80,6 +92,26 @@ namespace Runic2D {
 			float AlbedoAlpha = 1.0f;
 		};
 
+		struct SpotShadowSlot
+		{
+			uint32_t EntityID = 0xFFFFFFFFu;
+			glm::mat4 LightSpaceMatrix{ 1.0f };
+			float Bias = 0.0008f;
+			float Range = 20.0f;
+			float Strength = 0.0f;
+			float DistanceSq = 0.0f;
+		};
+
+		struct PointShadowSlot
+		{
+			uint32_t EntityID = 0xFFFFFFFFu;
+			glm::vec3 Position{ 0.0f };
+			float Bias = 0.04f;
+			float Range = 10.0f;
+			float Strength = 0.0f;
+			float DistanceSq = 0.0f;
+		};
+
 	private:
 		void CollectRenderData(Scene* scene, bool collectShadows);
 		void SubmitShadowItems(const Ref<VertexArray>& cubeVAO);
@@ -102,16 +134,19 @@ namespace Runic2D {
 		glm::vec4 m_CascadeBiasScales{ 1.0f, 1.0f, 1.0f, 1.0f };
 		bool m_HasActiveShadows = false;
 		bool m_FrameDataCollected = false;
-		glm::mat4 m_SpotLightMatrix{ 1.0f };
-		float m_SpotShadowBias = 0.0008f;
-		float m_SpotShadowRange = 20.0f;
-		uint32_t m_SpotShadowEntity = 0xFFFFFFFFu;
-		bool m_HasActiveSpotShadow = false;
+		std::array<SpotShadowSlot, MAX_SPOT_SHADOWS> m_SpotShadowSlots{};
+		uint32_t m_SpotShadowCount = 0;
+		std::array<PointShadowSlot, MAX_POINT_SHADOWS> m_PointShadowSlots{};
+		uint32_t m_PointShadowCount = 0;
 
 		bool m_FrustumCullingEnabled = true;
 		bool m_InstancingEnabled = true;
 
 		bool m_DepthPrepassEnabled = true;
+		float m_SpotShadowMaxDistance = 45.0f;
+		float m_SpotShadowFadeStart = 0.75f;
+		float m_PointShadowMaxDistance = 45.0f;
+		float m_PointShadowFadeStart = 0.75f;
 		bool m_BoneBufferOverflowWarned = false;
 
 		// Buffers persistents per evitar reserves de memòria per frame
@@ -125,6 +160,8 @@ namespace Runic2D {
 		std::vector<PointLight3DData> m_PointLights;
 		std::vector<glm::mat4> m_FrameBoneMatrices;
 		std::unordered_map<const Mesh*, int> m_MeshBindPoseOffsets;
+		std::vector<SpotShadowSlot> m_SpotShadowCandidates;
+		std::vector<PointShadowSlot> m_PointShadowCandidates;
 	};
 
 }

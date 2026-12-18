@@ -32,6 +32,9 @@ layout(std140, binding = 2) uniform Lights3D
 	vec4 u_CascadeBiasScales;
 	vec4 u_ShadowParams;
 	ivec4 u_LightCounts;
+	mat4 u_SpotLightSpaceMatrices[4];
+	vec4 u_SpotShadowParams[4];
+	vec4 u_PointShadowParams[4];
 };
 
 uniform int u_SkyboxMode; // 1 = Procedural, 2 = Equirectangular HDR

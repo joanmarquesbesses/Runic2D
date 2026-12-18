@@ -326,6 +326,7 @@ namespace Runic2D {
 #ifndef R2D_DIST
 			[](Entity e) {
 				auto& c = e.GetComponent<DirectionalLightComponent>();
+				ImGui::Checkbox("Enabled", &c.Enabled);
 				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
 				ImGui::DragFloat("Intensity", &c.Intensity, 0.1f, 0.0f, 50.0f);
 				glm::vec3 dir = -glm::normalize(glm::vec3(e.GetWorldTransform()[2]));
@@ -344,6 +345,7 @@ namespace Runic2D {
 			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<DirectionalLightComponent>(src.GetComponent<DirectionalLightComponent>()); },
 			[](YAML::Emitter& out, Entity e) {
 				auto& c = e.GetComponent<DirectionalLightComponent>();
+				out << YAML::Key << "Enabled" << YAML::Value << c.Enabled;
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
 				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
 				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
@@ -352,6 +354,7 @@ namespace Runic2D {
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<DirectionalLightComponent>();
+				if (node["Enabled"]) c.Enabled = node["Enabled"].as<bool>();
 				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
 				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
 				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
@@ -360,6 +363,7 @@ namespace Runic2D {
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<DirectionalLightComponent>();
+				out.WriteRaw(c.Enabled);
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Intensity);
 				out.WriteRaw(c.CastShadows);
@@ -368,6 +372,7 @@ namespace Runic2D {
 			},
 			[](BufferStreamReader& in, Entity e) {
 				DirectionalLightComponent c;
+				in.ReadRaw(c.Enabled);
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Intensity);
 				in.ReadRaw(c.CastShadows);
@@ -385,10 +390,14 @@ namespace Runic2D {
 #ifndef R2D_DIST
 			[](Entity e) {
 				auto& c = e.GetComponent<PointLight3DComponent>();
+				ImGui::Checkbox("Enabled", &c.Enabled);
 				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
 				ImGui::DragFloat("Intensity", &c.Intensity, 0.1f, 0.0f, 100.0f);
 				ImGui::DragFloat("Radius", &c.Radius, 0.2f, 0.1f, 200.0f);
 				ImGui::DragFloat("Falloff", &c.Falloff, 0.05f, 0.1f, 5.0f);
+				ImGui::Checkbox("Cast Shadows", &c.CastShadows);
+				if (c.CastShadows)
+					ImGui::DragFloat("Shadow Bias", &c.ShadowBias, 0.002f, 0.001f, 0.25f, "%.4f");
 			},
 #else
 			nullptr,
@@ -397,31 +406,43 @@ namespace Runic2D {
 			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<PointLight3DComponent>(src.GetComponent<PointLight3DComponent>()); },
 			[](YAML::Emitter& out, Entity e) {
 				auto& c = e.GetComponent<PointLight3DComponent>();
+				out << YAML::Key << "Enabled" << YAML::Value << c.Enabled;
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
 				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
 				out << YAML::Key << "Radius" << YAML::Value << c.Radius;
 				out << YAML::Key << "Falloff" << YAML::Value << c.Falloff;
+				out << YAML::Key << "CastShadows" << YAML::Value << c.CastShadows;
+				out << YAML::Key << "ShadowBias" << YAML::Value << c.ShadowBias;
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<PointLight3DComponent>();
+				if (node["Enabled"]) c.Enabled = node["Enabled"].as<bool>();
 				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
 				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
 				if (node["Radius"]) c.Radius = node["Radius"].as<float>();
 				if (node["Falloff"]) c.Falloff = node["Falloff"].as<float>();
+				if (node["CastShadows"]) c.CastShadows = node["CastShadows"].as<bool>();
+				if (node["ShadowBias"]) c.ShadowBias = node["ShadowBias"].as<float>();
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<PointLight3DComponent>();
+				out.WriteRaw(c.Enabled);
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Intensity);
 				out.WriteRaw(c.Radius);
 				out.WriteRaw(c.Falloff);
+				out.WriteRaw(c.CastShadows);
+				out.WriteRaw(c.ShadowBias);
 			},
 			[](BufferStreamReader& in, Entity e) {
 				PointLight3DComponent c;
+				in.ReadRaw(c.Enabled);
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Intensity);
 				in.ReadRaw(c.Radius);
 				in.ReadRaw(c.Falloff);
+				in.ReadRaw(c.CastShadows);
+				in.ReadRaw(c.ShadowBias);
 				e.AddOrReplaceComponent<PointLight3DComponent>(c);
 			},
 			true
@@ -434,6 +455,7 @@ namespace Runic2D {
 #ifndef R2D_DIST
 			[](Entity e) {
 				auto& c = e.GetComponent<SpotLight3DComponent>();
+				ImGui::Checkbox("Enabled", &c.Enabled);
 				ImGui::ColorEdit3("Color", glm::value_ptr(c.Color));
 				ImGui::DragFloat("Intensity", &c.Intensity, 0.25f, 0.0f, 500.0f);
 				ImGui::DragFloat("Range", &c.Range, 0.25f, 0.5f, 200.0f);
@@ -453,6 +475,7 @@ namespace Runic2D {
 			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<SpotLight3DComponent>(src.GetComponent<SpotLight3DComponent>()); },
 			[](YAML::Emitter& out, Entity e) {
 				auto& c = e.GetComponent<SpotLight3DComponent>();
+				out << YAML::Key << "Enabled" << YAML::Value << c.Enabled;
 				out << YAML::Key << "Color" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.Color.r << c.Color.g << c.Color.b << YAML::EndSeq;
 				out << YAML::Key << "Intensity" << YAML::Value << c.Intensity;
 				out << YAML::Key << "Range" << YAML::Value << c.Range;
@@ -464,6 +487,7 @@ namespace Runic2D {
 			},
 			[](YAML::Node& node, Entity e) {
 				auto& c = e.AddComponent<SpotLight3DComponent>();
+				if (node["Enabled"]) c.Enabled = node["Enabled"].as<bool>();
 				if (node["Color"]) { c.Color.r = node["Color"][0].as<float>(); c.Color.g = node["Color"][1].as<float>(); c.Color.b = node["Color"][2].as<float>(); }
 				if (node["Intensity"]) c.Intensity = node["Intensity"].as<float>();
 				if (node["Range"]) c.Range = node["Range"].as<float>();
@@ -475,6 +499,7 @@ namespace Runic2D {
 			},
 			[](BufferStreamWriter& out, Entity e) {
 				auto& c = e.GetComponent<SpotLight3DComponent>();
+				out.WriteRaw(c.Enabled);
 				out.WriteRaw(c.Color);
 				out.WriteRaw(c.Intensity);
 				out.WriteRaw(c.Range);
@@ -486,6 +511,7 @@ namespace Runic2D {
 			},
 			[](BufferStreamReader& in, Entity e) {
 				SpotLight3DComponent c;
+				in.ReadRaw(c.Enabled);
 				in.ReadRaw(c.Color);
 				in.ReadRaw(c.Intensity);
 				in.ReadRaw(c.Range);

@@ -699,7 +699,7 @@ namespace Runic2D {
 				glm::vec3 up = glm::normalize(glm::vec3(worldTx[1]));
 
 				float size = computeIconSize(pos);
-				glm::vec4 col(dl.Color, 1.0f);
+				glm::vec4 col = dl.Enabled ? glm::vec4(dl.Color, 1.0f) : glm::vec4(0.35f, 0.35f, 0.35f, 0.45f);
 				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
 
 				bool selected = ((uint32_t)entityID == m_SelectedEntityID);
@@ -721,7 +721,7 @@ namespace Runic2D {
 				Entity e{ entityID, scene };
 				glm::vec3 pos = glm::vec3(e.GetWorldTransform()[3]);
 				float size = computeIconSize(pos);
-				glm::vec4 col(pl.Color, 1.0f);
+				glm::vec4 col = pl.Enabled ? glm::vec4(pl.Color, 1.0f) : glm::vec4(0.35f, 0.35f, 0.35f, 0.45f);
 				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
 
 				if ((uint32_t)entityID == m_SelectedEntityID && pl.Radius > 0.01f)
@@ -744,7 +744,7 @@ namespace Runic2D {
 				glm::vec3 up = glm::normalize(glm::vec3(worldTx[1]));
 
 				float size = computeIconSize(pos);
-				glm::vec4 col(sl.Color, 1.0f);
+				glm::vec4 col = sl.Enabled ? glm::vec4(sl.Color, 1.0f) : glm::vec4(0.35f, 0.35f, 0.35f, 0.45f);
 				drawSelectableIcon(pos, size, col, (int)(uint32_t)entityID);
 
 				bool selected = ((uint32_t)entityID == m_SelectedEntityID);

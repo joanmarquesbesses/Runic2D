@@ -26,8 +26,16 @@ namespace Runic2D {
 		spotShadowSpec.Attachments = { FramebufferTextureFormat::DEPTH32F };
 		spotShadowSpec.Width = SPOT_SHADOW_MAP_RESOLUTION;
 		spotShadowSpec.Height = SPOT_SHADOW_MAP_RESOLUTION;
-		spotShadowSpec.Layers = 1;
+		spotShadowSpec.Layers = MAX_SPOT_SHADOWS;
 		m_SpotShadowMapFBO = FrameBuffer::Create(spotShadowSpec);
+
+		FrameBufferSpecification pointShadowSpec;
+		pointShadowSpec.Attachments = { FramebufferTextureFormat::DEPTH32F };
+		pointShadowSpec.Width = POINT_SHADOW_MAP_RESOLUTION;
+		pointShadowSpec.Height = POINT_SHADOW_MAP_RESOLUTION;
+		pointShadowSpec.Layers = MAX_POINT_SHADOWS * 6;
+		pointShadowSpec.IsCubeMap = true;
+		m_PointShadowMapFBO = FrameBuffer::Create(pointShadowSpec);
 
 		m_MainHDRTexture = Texture2D::Create(m_MainHDR_FBO->GetColorAttachmentRendererID(), m_ViewportWidth, m_ViewportHeight);
 	}
@@ -117,6 +125,15 @@ namespace Runic2D {
 		RenderCommand::ClearDepth();
 	}
 
+	void SceneRenderer::BindSpotShadowLayer(uint32_t layer)
+	{
+		if (m_SpotShadowMapFBO)
+		{
+			m_SpotShadowMapFBO->BindDepthLayer(layer);
+			RenderCommand::ClearDepth();
+		}
+	}
+
 	void SceneRenderer::EndSpotShadowPass()
 	{
 		m_SpotShadowMapFBO->Unbind();
@@ -128,6 +145,36 @@ namespace Runic2D {
 	{
 		if (m_SpotShadowMapFBO)
 			m_SpotShadowMapFBO->BindDepthTexture(slot);
+	}
+
+	void SceneRenderer::BeginPointShadowPass()
+	{
+		m_ShadowPreviousFBO = RenderCommand::GetBoundFramebuffer();
+		m_PointShadowMapFBO->Bind();
+		RenderCommand::SetDepthMask(true);
+		RenderCommand::ClearDepth();
+	}
+
+	void SceneRenderer::BindPointShadowLayer(uint32_t layer)
+	{
+		if (m_PointShadowMapFBO)
+		{
+			m_PointShadowMapFBO->BindDepthLayer(layer);
+			RenderCommand::ClearDepth();
+		}
+	}
+
+	void SceneRenderer::EndPointShadowPass()
+	{
+		m_PointShadowMapFBO->Unbind();
+		RenderCommand::BindFramebuffer(m_ShadowPreviousFBO);
+		RenderCommand::SetViewport(0, 0, m_ViewportWidth, m_ViewportHeight);
+	}
+
+	void SceneRenderer::BindPointShadowMap(uint32_t slot) const
+	{
+		if (m_PointShadowMapFBO)
+			m_PointShadowMapFBO->BindDepthTexture(slot);
 	}
 
 	void SceneRenderer::UpdateIBL(const glm::vec3& dirLightDir, const glm::vec3& dirLightColorIntensity, bool hasDirLight)

@@ -7,6 +7,9 @@ RenderSettings:
   BloomIntensity: 2.5
   BloomThreshold: 1
   ShadowBlurIterations: 0
+  AntiAliasingMode: 0
+  AAEdgeThreshold: 0.08
+  AASubpixelBlend: 0.75
   Ambient3DColor: [0.15, 0.17, 0.22]
   Ambient3DIntensity: 1
   SkyMode: 0
@@ -16,10 +19,15 @@ RenderSettings:
   SkyExposure: 1
   SkyboxHDRHandle: 0
   IBLIntensity: 1
+  SpotShadowMaxDistance: 45
+  SpotShadowFadeStart: 0.75
+  PointShadowMaxDistance: 45
+  PointShadowFadeStart: 0.75
 Entities:
   - EntityID: 17659946315792279860
     TagComponent:
       Tag: Camera
+      Order: 0
     TransformComponent:
       Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
@@ -42,6 +50,7 @@ Entities:
   - EntityID: 1157622868981590110
     TagComponent:
       Tag: Player
+      Order: 1
     TransformComponent:
       Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
@@ -141,6 +150,7 @@ Entities:
   - EntityID: 4022698343222994133
     TagComponent:
       Tag: GameManager
+      Order: 2
     TransformComponent:
       Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
@@ -152,6 +162,7 @@ Entities:
   - EntityID: 4877730343245726515
     TagComponent:
       Tag: LevelManager
+      Order: 3
     TransformComponent:
       Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
@@ -163,6 +174,7 @@ Entities:
   - EntityID: 128977243022820735
     TagComponent:
       Tag: Ambient Light
+      Order: 4
     TransformComponent:
       Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
@@ -174,6 +186,7 @@ Entities:
   - EntityID: 5622189927071367965
     TagComponent:
       Tag: Point Light
+      Order: 5
     TransformComponent:
       Translation: [-0.050770637, 5.960464e-09, 0]
       Rotation: [0, -0, 0]
@@ -188,6 +201,7 @@ Entities:
   - EntityID: 896055184330457460
     TagComponent:
       Tag: Plane
+      Order: 6
     TransformComponent:
       Translation: [4.533092, 1.477788, 0]
       Rotation: [0, 0, 0]
@@ -207,6 +221,7 @@ Entities:
   - EntityID: 5237900509821776727
     TagComponent:
       Tag: Emessive plane
+      Order: 7
     TransformComponent:
       Translation: [1.586582, 2.8286483, 0]
       Rotation: [0, 0, 0]

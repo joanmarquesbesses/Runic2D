@@ -30,6 +30,8 @@ namespace Runic2D {
 		Ref<Shader> BasicShader;
 		
 		Ref<Shader> ShadowShader;
+		Ref<Shader> PointShadowShader;
+		Ref<Shader> ActiveShadowShader;
 		
 		Ref<Texture2D> WhiteTexture;
 		Ref<Material> DefaultMaterial;
@@ -70,9 +72,10 @@ namespace Runic2D {
 			glm::vec4 CascadePlaneDistances;
 			glm::vec4 CascadeBiasScales;
 			glm::vec4 ShadowParams;
-			glm::ivec4 Counts; // x = PointLightCount, y = ClusteredEnabled
-			glm::mat4 SpotLightSpaceMatrix;
-			glm::vec4 SpotShadowParams;
+			glm::ivec4 Counts; // x = PointLightCount, y = ClusteredEnabled, z = ActiveSpotShadowCount, w = ActivePointShadowCount
+			glm::mat4 SpotLightSpaceMatrices[MAX_SPOT_SHADOWS];
+			glm::vec4 SpotShadowParams[MAX_SPOT_SHADOWS];
+			glm::vec4 PointShadowParams[MAX_POINT_SHADOWS];
 		};
 		LightsUBOData LightsBuffer;
 		Ref<UniformBuffer> LightsUniformBuffer;
@@ -181,6 +184,7 @@ namespace Runic2D {
 		s_Data.BasicShader->SetInt("u_PrefilterMap", 6);
 		s_Data.BasicShader->SetInt("u_BrdfLUT", 7);
 		s_Data.BasicShader->SetInt("u_SpotShadowMap", 8);
+		s_Data.BasicShader->SetInt("u_PointShadowMaps", 9);
 
 		s_Data.ShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Shadow.glsl");
 
@@ -271,6 +275,10 @@ namespace Runic2D {
 		s_Data.ShadowShader->Bind();
 		s_Data.ShadowShader->SetInt("u_AlbedoMap", 0);
 
+		s_Data.PointShadowShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_PointShadow.glsl");
+		s_Data.PointShadowShader->Bind();
+		s_Data.PointShadowShader->SetInt("u_AlbedoMap", 0);
+
 		s_Data.SkyboxShader = ResourceManager::Get<Shader>("Resources/Shaders/Renderer3D_Skybox.glsl");
 		s_Data.SkyboxShader->Bind();
 		s_Data.SkyboxShader->SetInt("u_EquirectangularMap", 0);
@@ -290,6 +298,8 @@ namespace Runic2D {
 		s_Data.CameraUniformBuffer = nullptr;
 		s_Data.LightsUniformBuffer = nullptr;
 		s_Data.ShadowShader = nullptr;
+		s_Data.PointShadowShader = nullptr;
+		s_Data.ActiveShadowShader = nullptr;
 		s_Data.SkyboxShader = nullptr;
 		s_Data.InstanceVertexBuffer = nullptr;
 		s_Data.FullscreenQuadVAO = nullptr;
@@ -351,14 +361,25 @@ namespace Runic2D {
 		s_Data.LightsBuffer.CascadePlaneDistances = lighting.CascadePlaneDistances;
 		s_Data.LightsBuffer.CascadeBiasScales = lighting.CascadeBiasScales;
 		s_Data.LightsBuffer.ShadowParams = lighting.ShadowParams;
-		s_Data.LightsBuffer.Counts = glm::ivec4(lighting.PointLightCount, lighting.ClusteredEnabled ? 1 : 0, 0, 0);
-		s_Data.LightsBuffer.SpotLightSpaceMatrix = lighting.SpotLightSpaceMatrix;
-		s_Data.LightsBuffer.SpotShadowParams = lighting.SpotShadowParams;
+		s_Data.LightsBuffer.Counts = glm::ivec4(
+			lighting.PointLightCount,
+			lighting.ClusteredEnabled ? 1 : 0,
+			(int)lighting.ActiveSpotShadowCount,
+			(int)lighting.ActivePointShadowCount
+		);
+		for (uint32_t i = 0; i < MAX_SPOT_SHADOWS; ++i)
+		{
+			s_Data.LightsBuffer.SpotLightSpaceMatrices[i] = lighting.SpotLightSpaceMatrices[i];
+			s_Data.LightsBuffer.SpotShadowParams[i] = lighting.SpotShadowParams[i];
+		}
+		for (uint32_t i = 0; i < MAX_POINT_SHADOWS; ++i)
+			s_Data.LightsBuffer.PointShadowParams[i] = lighting.PointShadowParams[i];
 		s_Data.Stats.DirectionalLightCount = lighting.DirectionalLightStatsCount;
 		s_Data.Stats.PointLightCount = lighting.PointLightStatsCount;
 		s_Data.Stats.SpotLightCount = lighting.SpotLightStatsCount;
 		s_Data.Stats.HasDirectionalShadow = lighting.ShadowParams.x > 0.5f;
-		s_Data.Stats.HasSpotShadow = lighting.SpotShadowParams.x > 0.5f;
+		s_Data.Stats.SpotShadowCount = lighting.ActiveSpotShadowCount;
+		s_Data.Stats.PointShadowCount = lighting.ActivePointShadowCount;
 
 		s_Data.LightsUniformBuffer->SetData(&s_Data.LightsBuffer, sizeof(Renderer3DData::LightsUBOData));
 	}
@@ -370,8 +391,9 @@ namespace Runic2D {
 	void Renderer3D::BeginShadowPass()
 	{
 		R2D_PROFILE_SCOPE("Renderer3D: BeginShadowPass");
-		if (s_Data.ShadowShader)
-			s_Data.ShadowShader->Bind();
+		s_Data.ActiveShadowShader = s_Data.ShadowShader;
+		if (s_Data.ActiveShadowShader)
+			s_Data.ActiveShadowShader->Bind();
 	}
 
 	void Renderer3D::BeginShadowPass(const glm::mat4& lightSpaceMatrix)
@@ -380,26 +402,39 @@ namespace Runic2D {
 		SetShadowCascadeMatrix(lightSpaceMatrix);
 	}
 
+	void Renderer3D::BeginPointShadowPass(const glm::vec3& lightPos, float farPlane)
+	{
+		R2D_PROFILE_SCOPE("Renderer3D: BeginPointShadowPass");
+		s_Data.ActiveShadowShader = s_Data.PointShadowShader;
+		if (s_Data.ActiveShadowShader)
+		{
+			s_Data.ActiveShadowShader->Bind();
+			s_Data.ActiveShadowShader->SetFloat3("u_LightPos", lightPos);
+			s_Data.ActiveShadowShader->SetFloat("u_FarPlane", farPlane);
+		}
+	}
+
 	void Renderer3D::SetShadowCascadeMatrix(const glm::mat4& lightSpaceMatrix)
 	{
-		if (s_Data.ShadowShader)
-			s_Data.ShadowShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
+		if (s_Data.ActiveShadowShader)
+			s_Data.ActiveShadowShader->SetMat4("u_LightSpaceMatrix", lightSpaceMatrix);
 	}
 
 	void Renderer3D::EndShadowPass()
 	{
+		s_Data.ActiveShadowShader = nullptr;
 	}
 
 	void Renderer3D::DrawShadowCube(const glm::mat4& transform)
 	{
-		if (!s_Data.CubeVertexArray)
+		if (!s_Data.ActiveShadowShader || !s_Data.CubeVertexArray)
 			return;
 
 		RenderCommand::SetCullMode(CullMode::Back);
-		s_Data.ShadowShader->SetMat4("u_Transform", transform);
-		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
-		s_Data.ShadowShader->SetInt("u_IsSkinned", 0);
-		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", 0.0f);
+		s_Data.ActiveShadowShader->SetMat4("u_Transform", transform);
+		s_Data.ActiveShadowShader->SetInt("u_UseInstancing", 0);
+		s_Data.ActiveShadowShader->SetInt("u_IsSkinned", 0);
+		s_Data.ActiveShadowShader->SetFloat("u_AlphaCutoff", 0.0f);
 		RenderCommand::DrawIndexed(s_Data.CubeVertexArray);
 		s_Data.Stats.ShadowDrawCalls++;
 	}
@@ -407,16 +442,16 @@ namespace Runic2D {
 	void Renderer3D::DrawShadowSubmesh(const Ref<VertexArray>& vertexArray, const glm::mat4& transform, bool twoSided, int boneOffset,
 		const Ref<Texture2D>& alphaMap, float alphaCutoff, float albedoAlpha)
 	{
-		if (!s_Data.ShadowShader || !vertexArray || !vertexArray->GetIndexBuffer())
+		if (!s_Data.ActiveShadowShader || !vertexArray || !vertexArray->GetIndexBuffer())
 			return;
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
-		s_Data.ShadowShader->SetMat4("u_Transform", transform);
-		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
-		s_Data.ShadowShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
-		s_Data.ShadowShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
-		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
-		s_Data.ShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
+		s_Data.ActiveShadowShader->SetMat4("u_Transform", transform);
+		s_Data.ActiveShadowShader->SetInt("u_UseInstancing", 0);
+		s_Data.ActiveShadowShader->SetInt("u_IsSkinned", boneOffset >= 0 ? 1 : 0);
+		s_Data.ActiveShadowShader->SetInt("u_BoneOffset", boneOffset >= 0 ? boneOffset : 0);
+		s_Data.ActiveShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
+		s_Data.ActiveShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
 		if (alphaCutoff > 0.0f)
 		{
 			const Ref<Texture2D>& tex = alphaMap ? alphaMap : s_Data.WhiteTexture;
@@ -634,13 +669,13 @@ namespace Runic2D {
 	void Renderer3D::DrawShadowSubmeshInstanced(const Ref<VertexArray>& vertexArray, const std::vector<InstanceData>& instances, bool twoSided,
 		const Ref<Texture2D>& alphaMap, float alphaCutoff, float albedoAlpha)
 	{
-		if (!vertexArray || !vertexArray->GetIndexBuffer() || instances.empty())
+		if (!vertexArray || !vertexArray->GetIndexBuffer() || instances.empty() || !s_Data.ActiveShadowShader)
 			return;
 
 		RenderCommand::SetCullMode(twoSided ? CullMode::None : CullMode::Back);
-		s_Data.ShadowShader->SetInt("u_UseInstancing", 1);
-		s_Data.ShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
-		s_Data.ShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
+		s_Data.ActiveShadowShader->SetInt("u_UseInstancing", 1);
+		s_Data.ActiveShadowShader->SetFloat("u_AlphaCutoff", alphaCutoff);
+		s_Data.ActiveShadowShader->SetFloat("u_AlbedoAlpha", albedoAlpha);
 		if (alphaCutoff > 0.0f)
 		{
 			const Ref<Texture2D>& tex = alphaMap ? alphaMap : s_Data.WhiteTexture;
@@ -660,7 +695,7 @@ namespace Runic2D {
 			offset += batchCount;
 		}
 
-		s_Data.ShadowShader->SetInt("u_UseInstancing", 0);
+		s_Data.ActiveShadowShader->SetInt("u_UseInstancing", 0);
 	}
 
 	const Ref<VertexArray>& Renderer3D::GetCubeVertexArray()

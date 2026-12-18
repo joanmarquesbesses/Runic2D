@@ -270,6 +270,7 @@ namespace Runic2D {
 
 	struct RUNIC_API DirectionalLightComponent
 	{
+		bool Enabled = true;
 		glm::vec3 Color = { 1.0f, 0.98f, 0.95f };
 		float Intensity = 2.0f;
 		bool CastShadows = true;
@@ -282,10 +283,13 @@ namespace Runic2D {
 
 	struct RUNIC_API PointLight3DComponent
 	{
+		bool Enabled = true;
 		glm::vec3 Color = { 1.0f, 1.0f, 1.0f };
 		float Intensity = 5.0f;
 		float Radius = 10.0f;
 		float Falloff = 1.0f;
+		bool CastShadows = false;
+		float ShadowBias = 0.04f;
 
 		PointLight3DComponent() = default;
 		PointLight3DComponent(const PointLight3DComponent&) = default;
@@ -293,6 +297,7 @@ namespace Runic2D {
 
 	struct RUNIC_API SpotLight3DComponent
 	{
+		bool Enabled = true;
 		glm::vec3 Color = { 1.0f, 0.96f, 0.90f };
 		float Intensity = 20.0f;
 		float Range = 20.0f;

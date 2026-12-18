@@ -64,6 +64,15 @@ namespace Runic2D {
 
 			return true;
 		}
-	};
 
+		bool IsSphereVisible(const glm::vec3& center, float radius) const
+		{
+			for (const auto& plane : Planes)
+			{
+				if (glm::dot(glm::vec3(plane), center) + plane.w + radius < 0.0f)
+					return false;
+			}
+			return true;
+		}
+	};
 }

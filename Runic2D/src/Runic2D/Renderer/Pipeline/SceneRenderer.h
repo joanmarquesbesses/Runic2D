@@ -75,8 +75,13 @@ namespace Runic2D {
 		const Ref<FrameBuffer>& GetShadowMapFramebuffer() const { return m_ShadowMapFBO; }
 
 		void BeginSpotShadowPass();
+		void BindSpotShadowLayer(uint32_t layer);
 		void EndSpotShadowPass();
 		void BindSpotShadowMap(uint32_t slot = 8) const;
+		void BeginPointShadowPass();
+		void BindPointShadowLayer(uint32_t layer);
+		void EndPointShadowPass();
+		void BindPointShadowMap(uint32_t slot = 9) const;
 
 		const Ref<FrameBuffer>& GetMainHDRFramebuffer() const { return m_MainHDR_FBO; }
 		const Ref<Texture2D>& GetMainHDRTexture() const { return m_MainHDRTexture; }
@@ -110,6 +115,7 @@ namespace Runic2D {
 		Ref<Texture2D> m_MainHDRTexture;
 		Ref<FrameBuffer> m_ShadowMapFBO;
 		Ref<FrameBuffer> m_SpotShadowMapFBO;
+		Ref<FrameBuffer> m_PointShadowMapFBO;
 
 		PostProcessSettings m_PostProcessSettings;
 		EnvironmentSettings m_EnvironmentSettings;

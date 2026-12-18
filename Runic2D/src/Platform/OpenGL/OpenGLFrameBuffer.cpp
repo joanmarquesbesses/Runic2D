@@ -164,7 +164,20 @@ namespace Runic2D
 
 		if (m_DepthAttachmentSpecification.TextureFormat != FramebufferTextureFormat::None)
 		{
-			if (m_Specification.Layers > 1 && m_DepthAttachmentSpecification.TextureFormat == FramebufferTextureFormat::DEPTH32F && !multisample)
+			if (m_Specification.IsCubeMap && m_Specification.Layers >= 6 && m_DepthAttachmentSpecification.TextureFormat == FramebufferTextureFormat::DEPTH32F && !multisample)
+			{
+				glCreateTextures(GL_TEXTURE_CUBE_MAP_ARRAY, 1, &m_DepthAttachment);
+				glTextureStorage3D(m_DepthAttachment, 1, GL_DEPTH_COMPONENT32F, m_Specification.Width, m_Specification.Height, m_Specification.Layers);
+
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+				glTextureParameteri(m_DepthAttachment, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
+
+				glFramebufferTextureLayer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, m_DepthAttachment, 0, 0);
+			}
+			else if (m_Specification.Layers > 1 && m_DepthAttachmentSpecification.TextureFormat == FramebufferTextureFormat::DEPTH32F && !multisample)
 			{
 				glCreateTextures(GL_TEXTURE_2D_ARRAY, 1, &m_DepthAttachment);
 				glTextureStorage3D(m_DepthAttachment, 1, GL_DEPTH_COMPONENT32F, m_Specification.Width, m_Specification.Height, m_Specification.Layers);
@@ -279,7 +292,10 @@ namespace Runic2D
 	void OpenGLFrameBuffer::BindDepthTexture(uint32_t slot) const
 	{
 		glActiveTexture(GL_TEXTURE0 + slot);
-		glBindTexture(m_Specification.Layers > 1 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D, m_DepthAttachment);
+		GLenum target = m_Specification.IsCubeMap
+			? GL_TEXTURE_CUBE_MAP_ARRAY
+			: (m_Specification.Layers > 1 ? GL_TEXTURE_2D_ARRAY : GL_TEXTURE_2D);
+		glBindTexture(target, m_DepthAttachment);
 	}
 
 	void OpenGLFrameBuffer::BindDepthLayer(uint32_t layer)

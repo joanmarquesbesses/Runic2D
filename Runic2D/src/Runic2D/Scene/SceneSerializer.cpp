@@ -16,6 +16,7 @@
 
 #include "Runic2D/Renderer/Pipeline/SceneRenderer.h"
 #include "Runic2D/Systems/Render/Render2DSystem.h"
+#include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
@@ -287,6 +288,14 @@ namespace Runic2D {
 			out << YAML::Key << "SkyboxHDRHandle" << YAML::Value << (uint64_t)env.SkyboxHDRHandle;
 			out << YAML::Key << "IBLIntensity" << YAML::Value << env.IBLIntensity;
 
+			if (auto render3DSys = m_Scene->GetSystem<Render3DSystem>())
+			{
+				out << YAML::Key << "SpotShadowMaxDistance" << YAML::Value << render3DSys->GetSpotShadowMaxDistance();
+				out << YAML::Key << "SpotShadowFadeStart" << YAML::Value << render3DSys->GetSpotShadowFadeStart();
+				out << YAML::Key << "PointShadowMaxDistance" << YAML::Value << render3DSys->GetPointShadowMaxDistance();
+				out << YAML::Key << "PointShadowFadeStart" << YAML::Value << render3DSys->GetPointShadowFadeStart();
+			}
+
 			out << YAML::EndMap;
 		}
 
@@ -314,8 +323,10 @@ namespace Runic2D {
 	{
 		BufferStreamWriter out;
 
-		// 1. Escrivim capçalera 
-		out.WriteString("R2DB5");
+		// 1. Escrivim capçalera i versió numèrica del format binari
+		static constexpr uint32_t s_CurrentBinaryVersion = 1;
+		out.WriteString("R2DBV");
+		out.WriteRaw(s_CurrentBinaryVersion);
 
 		auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 		auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -345,6 +356,16 @@ namespace Runic2D {
 			out.WriteRaw(env.SkyExposure);
 			out.WriteRaw((uint64_t)env.SkyboxHDRHandle);
 			out.WriteRaw(env.IBLIntensity);
+
+			auto render3DSys = m_Scene->GetSystem<Render3DSystem>();
+			float spotShadowMaxDist = render3DSys ? render3DSys->GetSpotShadowMaxDistance() : 45.0f;
+			float spotShadowFadeStart = render3DSys ? render3DSys->GetSpotShadowFadeStart() : 0.75f;
+			out.WriteRaw(spotShadowMaxDist);
+			out.WriteRaw(spotShadowFadeStart);
+			float pointShadowMaxDist = render3DSys ? render3DSys->GetPointShadowMaxDistance() : 45.0f;
+			float pointShadowFadeStart = render3DSys ? render3DSys->GetPointShadowFadeStart() : 0.75f;
+			out.WriteRaw(pointShadowMaxDist);
+			out.WriteRaw(pointShadowFadeStart);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -572,6 +593,13 @@ namespace Runic2D {
 				if (renderSettings["ShadowsEnabled"]) renderSys->SetShadowsEnabled(renderSettings["ShadowsEnabled"].as<bool>());
 				if (renderSettings["ShadowBlurIterations"]) renderSys->SetShadowBlurIterations(renderSettings["ShadowBlurIterations"].as<int>());
 			}
+			if (auto render3DSys = m_Scene->GetSystem<Render3DSystem>()) {
+				if (renderSettings["SpotShadowMaxDistance"]) render3DSys->SetSpotShadowMaxDistance(renderSettings["SpotShadowMaxDistance"].as<float>());
+				if (renderSettings["SpotShadowFadeStart"]) render3DSys->SetSpotShadowFadeStart(renderSettings["SpotShadowFadeStart"].as<float>());
+				if (renderSettings["PointShadowMaxDistance"]) render3DSys->SetPointShadowMaxDistance(renderSettings["PointShadowMaxDistance"].as<float>());
+				if (renderSettings["PointShadowFadeStart"]) render3DSys->SetPointShadowFadeStart(renderSettings["PointShadowFadeStart"].as<float>());
+			}
+
 			auto sceneRenderer = m_Scene->GetSceneRenderer();
 			if (sceneRenderer) {
 				auto& pp = sceneRenderer->GetPostProcessSettings();
@@ -741,12 +769,21 @@ namespace Runic2D {
 
 		BufferStreamReader in(rawBuffer);
 
-		// 4. Verifiquem Header (Magic Number)
+		// 4. Verifiquem Header (Magic Number) i versió numèrica
 		std::string header;
 		in.ReadString(header);
-		if (header != "R2DB" && header != "R2DB2" && header != "R2DB3" && header != "R2DB4" && header != "R2DB5")
+		if (header != "R2DBV")
 		{
-			R2D_CORE_ERROR("Arxiu invàlid o corrupte!");
+			R2D_CORE_WARN("SceneSerializer: capçalera binària antiga o invàlida ('{0}'). Es farà fallback a YAML.", header);
+			return false;
+		}
+
+		uint32_t binaryVersion = 0;
+		in.ReadRaw(binaryVersion);
+		static constexpr uint32_t s_CurrentBinaryVersion = 1;
+		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
+		{
+			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
 			return false;
 		}
 
@@ -764,15 +801,17 @@ namespace Runic2D {
 			in.ReadRaw(bThresh);
 			in.ReadRaw(sIters);
 
-			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
-			float ambient3DIntensity = 1.0f;
 			AntiAliasingMode aaMode = AntiAliasingMode::None;
 			float aaEdgeThreshold = 0.08f;
 			float aaSubpixelBlend = 0.75f;
-			if (header == "R2DB2" || header == "R2DB3" || header == "R2DB4" || header == "R2DB5") {
-				in.ReadRaw(ambient3DColor);
-				in.ReadRaw(ambient3DIntensity);
-			}
+			in.ReadRaw(aaMode);
+			in.ReadRaw(aaEdgeThreshold);
+			in.ReadRaw(aaSubpixelBlend);
+
+			glm::vec3 ambient3DColor = { 0.15f, 0.17f, 0.22f };
+			float ambient3DIntensity = 1.0f;
+			in.ReadRaw(ambient3DColor);
+			in.ReadRaw(ambient3DIntensity);
 
 			SkyboxMode skyMode = SkyboxMode::None;
 			glm::vec3 skyZenith = { 0.12f, 0.34f, 0.72f };
@@ -780,31 +819,36 @@ namespace Runic2D {
 			glm::vec3 skyGround = { 0.18f, 0.16f, 0.14f };
 			float skyExposure = 1.0f;
 			uint64_t skyHDRHandle = 0;
-
 			float iblIntensity = 1.0f;
+			in.ReadRaw(skyMode);
+			in.ReadRaw(skyZenith);
+			in.ReadRaw(skyHorizon);
+			in.ReadRaw(skyGround);
+			in.ReadRaw(skyExposure);
+			in.ReadRaw(skyHDRHandle);
+			in.ReadRaw(iblIntensity);
 
-			if (header == "R2DB3" || header == "R2DB4" || header == "R2DB5") {
-				in.ReadRaw(skyMode);
-				in.ReadRaw(skyZenith);
-				in.ReadRaw(skyHorizon);
-				in.ReadRaw(skyGround);
-				in.ReadRaw(skyExposure);
-				in.ReadRaw(skyHDRHandle);
-			}
-			if (header == "R2DB4" || header == "R2DB5") {
-				in.ReadRaw(iblIntensity);
-			}
-			if (header == "R2DB5") {
-				in.ReadRaw(aaMode);
-				in.ReadRaw(aaEdgeThreshold);
-				in.ReadRaw(aaSubpixelBlend);
-			}
+			float spotShadowMaxDist = 45.0f;
+			float spotShadowFadeStart = 0.75f;
+			float pointShadowMaxDist = 45.0f;
+			float pointShadowFadeStart = 0.75f;
+			in.ReadRaw(spotShadowMaxDist);
+			in.ReadRaw(spotShadowFadeStart);
+			in.ReadRaw(pointShadowMaxDist);
+			in.ReadRaw(pointShadowFadeStart);
 
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
 				renderSys->SetShadowsEnabled(shadows);
 				renderSys->SetShadowBlurIterations(sIters);
+			}
+
+			if (auto render3DSys = m_Scene->GetSystem<Render3DSystem>()) {
+				render3DSys->SetSpotShadowMaxDistance(spotShadowMaxDist);
+				render3DSys->SetSpotShadowFadeStart(spotShadowFadeStart);
+				render3DSys->SetPointShadowMaxDistance(pointShadowMaxDist);
+				render3DSys->SetPointShadowFadeStart(pointShadowFadeStart);
 			}
 
 			auto sceneRenderer = m_Scene->GetSceneRenderer();
@@ -835,7 +879,7 @@ namespace Runic2D {
 					if (!path.empty() && std::filesystem::exists(resolved))
 						env.SkyboxHDRTexture = Texture2D::CreateHDR(resolved.string());
 				}
-			}	
+			}
 		}
 
 		// 5. Creem les entitats

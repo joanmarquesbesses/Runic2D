@@ -57,6 +57,7 @@ namespace Runic2D
 		bool SwapChainTarget = false;
 		uint32_t Samples = 1;
 		uint32_t Layers = 1;
+		bool IsCubeMap = false;
 		// TODO: Add more specification options
 		// e.g. Texture formats, depth buffer, etc.
 	};
