@@ -455,6 +455,9 @@ float CalculateContactShadow(vec3 worldPos, vec3 N, vec3 L)
 
 		vec4 vp = u_InvProj * vec4(sampleUV * 2.0 - 1.0, sceneDepth * 2.0 - 1.0, 1.0);
 		float sceneViewZ = vp.z / (sign(vp.w) * max(abs(vp.w), 0.00001));
+		if (u_ClusterGridInfo.w == 0 && -sceneViewZ < 0.95)
+			continue;
+
 		float rayViewZ = (u_ViewMatrix * vec4(rayPos, 1.0)).z;
 
 		float depthDiff = sceneViewZ - rayViewZ;
