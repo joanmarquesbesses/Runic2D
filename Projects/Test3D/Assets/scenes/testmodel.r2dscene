@@ -169,7 +169,7 @@ Entities:
         ProjectionType: 0
         PerspectiveFOV: 1.2217305
         PerspectiveNear: 0.05
-        PerspectiveFar: 1000
+        PerspectiveFar: 64
         OrthographicSize: 10
         OrthographicNear: -1
         OrthographicFar: 1

@@ -129,6 +129,9 @@ namespace Runic2D {
 		std::vector<glm::mat4> BoneMatrices;
 		std::vector<glm::mat4> NodeGlobalTransforms;
 		AABB DynamicBounds;
+		// Estat intern de LOD / Culling en runtime (no es serialitza)
+		float LODAccumulator = 0.0f;
+		bool WasCulled = true;
 
 		Animator3DComponent() = default;
 		Animator3DComponent(const Animator3DComponent&) = default;

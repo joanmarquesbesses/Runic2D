@@ -412,7 +412,9 @@ namespace Runic2D {
 		}
 
 		if (auto animation3DSystem = GetSystem<Animation3DSystem>()) {
+			animation3DSystem->SetCustomCamera(camera.GetViewMatrix(), camera.GetProjection(), camera.GetPosition());
 			animation3DSystem->OnUpdate(ts, this);
+			animation3DSystem->ClearCustomCamera();
 		}
 
 		auto particle3DSystem = GetSystem<Particle3DSystem>();

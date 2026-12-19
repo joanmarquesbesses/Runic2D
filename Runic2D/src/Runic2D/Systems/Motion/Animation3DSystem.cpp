@@ -7,6 +7,8 @@
 #include "Runic2D/Scene/Components/RenderComponents.h"
 #include "Runic2D/Assets/ResourceManager.h"
 #include "Runic2D/Core/Threading/JobSystem.h"
+#include "Runic2D/Scene/Components/CoreComponents.h"
+#include "Runic2D/Math/Frustum.h"
 
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
@@ -92,24 +94,33 @@ namespace Runic2D {
 		}
 	}
 
-	static void EvaluateAnimator(Animator3DComponent& anim, const SkeletonData& skeleton, float dt, bool paused)
+	static void AdvanceAnimatorState(
+		Animator3DComponent& anim,
+		const SkeletonData& skeleton,
+		float dt,
+		bool paused,
+		const AnimationClip*& outActiveClip,
+		const AnimationClip*& outPrevClip,
+		bool& outIsBlending)
 	{
+		outActiveClip = nullptr;
+		outPrevClip = nullptr;
+		outIsBlending = false;
+
 		if (!skeleton.IsValid())
 			return;
 
-		const AnimationClip* activeClip = nullptr;
 		if (!skeleton.Clips.empty())
 		{
 			anim.ClipIndex = ResolveClipIndex(skeleton, anim.ClipIndex, anim.ClipName);
-			activeClip = &skeleton.Clips[anim.ClipIndex];
+			outActiveClip = &skeleton.Clips[anim.ClipIndex];
 
 			if (!paused)
-				AdvanceClipTime(*activeClip, dt, anim.Speed, anim.Loop, anim.CurrentTime, anim.Playing);
+				AdvanceClipTime(*outActiveClip, dt, anim.Speed, anim.Loop, anim.CurrentTime, anim.Playing);
 		}
 
-		bool isBlending = anim.IsBlending() && !skeleton.Clips.empty();
-		const AnimationClip* prevClip = nullptr;
-		if (isBlending)
+		outIsBlending = anim.IsBlending() && !skeleton.Clips.empty();
+		if (outIsBlending)
 		{
 			if (!paused)
 				anim.BlendElapsed += dt;
@@ -117,7 +128,7 @@ namespace Runic2D {
 			if (anim.BlendElapsed >= anim.BlendDuration)
 			{
 				anim.ClearBlend();
-				isBlending = false;
+				outIsBlending = false;
 			}
 			else
 			{
@@ -125,17 +136,28 @@ namespace Runic2D {
 				if (prevIdx >= 0 && prevIdx < (int)skeleton.Clips.size())
 				{
 					anim.PrevClipIndex = prevIdx;
-					prevClip = &skeleton.Clips[prevIdx];
+					outPrevClip = &skeleton.Clips[prevIdx];
 					if (!paused)
-						AdvanceClipTime(*prevClip, dt, anim.PrevSpeed, anim.PrevLoop, anim.PrevTime, anim.PrevPlaying);
+						AdvanceClipTime(*outPrevClip, dt, anim.PrevSpeed, anim.PrevLoop, anim.PrevTime, anim.PrevPlaying);
 				}
 				else
 				{
 					anim.ClearBlend();
-					isBlending = false;
+					outIsBlending = false;
 				}
 			}
 		}
+	}
+
+	static void EvaluateAnimator(Animator3DComponent& anim, const SkeletonData& skeleton, float dt, bool paused)
+	{
+		if (!skeleton.IsValid())
+			return;
+
+		const AnimationClip* activeClip = nullptr;
+		const AnimationClip* prevClip = nullptr;
+		bool isBlending = false;
+		AdvanceAnimatorState(anim, skeleton, dt, paused, activeClip, prevClip, isBlending);
 
 		struct NodeTRS
 		{
@@ -274,19 +296,104 @@ namespace Runic2D {
 		float dt = std::min((float)ts, 0.1f);
 		bool paused = scene->IsPaused();
 
+		bool hasCamera = false;
+		glm::vec3 cameraPos(0.0f);
+		Frustum frustum{};
+
+		if (m_UseCustomCamera)
+		{
+			hasCamera = true;
+			cameraPos = m_CustomCameraPos;
+			frustum = Frustum::FromViewProjection(m_CustomViewProj);
+		}
+		else if (Entity cameraEntity = scene->GetPrimaryCameraEntity())
+		{
+			hasCamera = true;
+			const auto& cam = cameraEntity.GetComponent<CameraComponent>().Camera;
+			glm::mat4 camTransform = cameraEntity.GetWorldTransform();
+			cameraPos = glm::vec3(camTransform[3]);
+			glm::mat4 viewProj = cam.GetProjection() * glm::inverse(camTransform);
+			frustum = Frustum::FromViewProjection(viewProj);
+		}
+
 		auto& registry = scene->GetEntityRegistry();
 		auto view = registry.view<MeshComponent, Animator3DComponent>();
 
 		m_AnimatedEntities.clear();
+		m_LastEvaluatedCount = 0;
+		m_LastSkippedCount = 0;
+
 		view.each([&](auto entityID, auto& mesh, auto& anim)
 			{
 				if (!mesh.MeshAsset && mesh.MeshHandle != 0)
 					mesh.MeshAsset = ResourceManager::Get<Mesh>(mesh.MeshHandle);
 
-				if (mesh.MeshAsset && mesh.MeshAsset->IsLoaded() && mesh.MeshAsset->HasSkeleton())
-					m_AnimatedEntities.push_back(entityID);
+				if (!mesh.MeshAsset || !mesh.MeshAsset->IsLoaded() || !mesh.MeshAsset->HasSkeleton())
+					return;
+
+				bool shouldEvaluate = !m_LODEnabled || !hasCamera || anim.BoneMatrices.empty() || paused;
+				if (!shouldEvaluate)
+				{
+					const auto& skeleton = mesh.MeshAsset->GetSkeleton();
+					glm::mat4 worldTx = Entity{ entityID, scene }.GetWorldTransform();
+					glm::vec3 worldPos = glm::vec3(worldTx[3]);
+					float dist = glm::length(worldPos - cameraPos);
+
+					const AABB& bounds = anim.DynamicBounds.IsValid() ? anim.DynamicBounds : skeleton.BindPoseBounds;
+					bool visible = frustum.IsBoxVisible(worldTx, bounds);
+
+					if (!visible && dist > m_OffscreenCullDistance)
+					{
+						const AnimationClip* activeClip = nullptr;
+						const AnimationClip* prevClip = nullptr;
+						bool isBlending = false;
+						AdvanceAnimatorState(anim, skeleton, dt, paused, activeClip, prevClip, isBlending);
+						anim.WasCulled = true;
+						anim.LODAccumulator = 0.0f;
+						m_LastSkippedCount++;
+						return;
+					}
+
+					float targetInterval = 0.0f;
+					if (visible)
+					{
+						if (dist > m_LODFarDistance)
+							targetInterval = 1.0f / 15.0f;
+						else if (dist > m_LODStartDistance)
+							targetInterval = 1.0f / 30.0f;
+					}
+					else
+					{
+						targetInterval = 1.0f / 10.0f;
+					}
+
+					if (anim.WasCulled || targetInterval <= 0.0f || (anim.LODAccumulator + dt) >= targetInterval)
+					{
+						anim.LODAccumulator = 0.0f;
+						anim.WasCulled = false;
+						shouldEvaluate = true;
+					}
+					else
+					{
+						anim.LODAccumulator += dt;
+						const AnimationClip* activeClip = nullptr;
+						const AnimationClip* prevClip = nullptr;
+						bool isBlending = false;
+						AdvanceAnimatorState(anim, skeleton, dt, paused, activeClip, prevClip, isBlending);
+						m_LastSkippedCount++;
+						return;
+					}
+				}
+				else
+				{
+					anim.LODAccumulator = 0.0f;
+					anim.WasCulled = false;
+				}
+
+				m_AnimatedEntities.push_back(entityID);
 			});
 
+		m_LastEvaluatedCount = (uint32_t)m_AnimatedEntities.size();
 		if (m_AnimatedEntities.empty())
 			return;
 

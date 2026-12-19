@@ -605,7 +605,10 @@ namespace Runic2D {
 		{
 			float fov = camera.GetPerspectiveVerticalFOV();
 			float nearD = std::max(camera.GetPerspectiveNearClip(), 0.01f);
-			float farD = std::min(camera.GetPerspectiveFarClip(), 5.0f);
+			const bool isCameraSelected = (m_SelectedEntityID == (uint32_t)(entt::entity)cam);
+			float farD = isCameraSelected
+				? camera.GetPerspectiveFarClip()
+				: std::min(camera.GetPerspectiveFarClip(), 5.0f);
 			if (farD <= nearD) farD = nearD + 1.0f;
 
 			float tanHalfFov = std::tan(fov * 0.5f);

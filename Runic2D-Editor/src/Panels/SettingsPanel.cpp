@@ -15,6 +15,7 @@
 #include "Runic2D/Systems/Render/Render2DSystem.h"
 #include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
+#include "Runic2D/Systems/Motion/Animation3DSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
 
 #include "Runic2D/Project/Project.h"
@@ -227,6 +228,14 @@ namespace Runic2D {
 				if (ImGui::Checkbox("Depth Pre-Pass (Z-Prepass)", &depthPrepass))
 					render3DSys->SetDepthPrepassEnabled(depthPrepass);
 				HelpMarker("Renders opaque geometry depth first so the PBR color pass skips occluded pixels (reduces overdraw).");
+
+				if (auto anim3DSys = scene->GetSystem<Animation3DSystem>())
+				{
+					bool animLOD = anim3DSys->IsLODEnabled();
+					if (ImGui::Checkbox("Animation 3D LOD & Culling", &animLOD))
+						anim3DSys->SetLODEnabled(animLOD);
+					HelpMarker("Reduces skeletal bone update rate with distance and skips bone evaluation for far off-screen skeletons while keeping timers running.");
+				}
 
 				float spotShadowDist = render3DSys->GetSpotShadowMaxDistance();
 				if (ImGui::SliderFloat("Spot Shadow Distance", &spotShadowDist, 5.0f, 150.0f, "%.1f m"))
@@ -579,6 +588,14 @@ namespace Runic2D {
 					if (p3dSys)
 					{
 						DrawStatRowU32("Active 3D Emitters", p3dSys->GetActiveEmitterCount(), "Active GPU-simulated 3D particle emitters currently running or fading out.");
+					}
+					if (auto anim3DSys = scene->GetSystem<Animation3DSystem>())
+					{
+						char animBuf[48];
+						std::snprintf(animBuf, sizeof(animBuf), "%u eval / %u skipped",
+							anim3DSys->GetEvaluatedCount(),
+							anim3DSys->GetSkippedCount());
+						DrawStatRowText("3D Animations", animBuf, "Skeletal animators evaluated vs LOD-throttled or frustum-culled this frame.");
 					}
 					ImGui::EndTable();
 				}
