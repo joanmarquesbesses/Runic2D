@@ -6,6 +6,7 @@
 #include "Runic2D/Scene/Components/ComponentRegistry.h"
 #include "Runic2D/Scene/Components/MotionComponents.h"
 #include "Runic2D/Scene/Components/RenderComponents.h"
+#include "Runic2D/Scene/Components/CoreComponents.h"
 
 #include <yaml-cpp/yaml.h>
 #include <glm/gtc/type_ptr.hpp>
@@ -417,6 +418,137 @@ namespace Runic2D {
 				MovementComponent c;
 				in.ReadRaw(c);
 				e.AddOrReplaceComponent<MovementComponent>(c);
+			},
+			true
+			}
+		);
+
+		ComponentRegistry::Register({
+			"BoneAttachment3DComponent", "Motion",
+			[](Entity e) { if (!e.HasComponent<BoneAttachment3DComponent>()) e.AddComponent<BoneAttachment3DComponent>(); },
+			[](Entity e) { return e.HasComponent<BoneAttachment3DComponent>(); },
+#ifndef R2D_DIST
+			[](Entity e) {
+				auto& c = e.GetComponent<BoneAttachment3DComponent>();
+
+				Entity skeletonEntity;
+				Scene* scene = e.GetScene();
+				if (scene)
+				{
+					auto& registry = scene->GetEntityRegistry();
+					entt::entity cur = e.HasComponent<RelationshipComponent>()
+						? e.GetComponent<RelationshipComponent>().Parent
+						: entt::null;
+					while (cur != entt::null && registry.valid(cur) && !skeletonEntity)
+					{
+						Entity candidate{ cur, scene };
+						if (candidate.HasComponent<MeshComponent>() && candidate.HasComponent<Animator3DComponent>())
+						{
+							skeletonEntity = candidate;
+							break;
+						}
+
+						if (candidate.HasComponent<RelationshipComponent>())
+						{
+							entt::entity child = candidate.GetComponent<RelationshipComponent>().FirstChild;
+							while (child != entt::null && registry.valid(child))
+							{
+								if (child != (entt::entity)e)
+								{
+									Entity childEntity{ child, scene };
+									if (childEntity.HasComponent<MeshComponent>() && childEntity.HasComponent<Animator3DComponent>())
+									{
+										skeletonEntity = childEntity;
+										break;
+									}
+								}
+								child = registry.get<RelationshipComponent>(child).NextSibling;
+							}
+							cur = candidate.GetComponent<RelationshipComponent>().Parent;
+						}
+						else
+						{
+							cur = entt::null;
+						}
+					}
+				}
+
+				if (skeletonEntity)
+				{
+					ImGui::TextDisabled("Skeleton: %s", skeletonEntity.GetComponent<TagComponent>().Tag.c_str());
+
+					auto& mc = skeletonEntity.GetComponent<MeshComponent>();
+					if (!mc.MeshAsset && mc.MeshHandle != 0)
+						mc.MeshAsset = ResourceManager::Get<Mesh>(mc.MeshHandle);
+
+					if (mc.MeshAsset && mc.MeshAsset->IsLoaded() && mc.MeshAsset->HasSkeleton())
+					{
+						const auto& nodes = mc.MeshAsset->GetSkeleton().Nodes;
+						const char* preview = c.BoneName.empty() ? "<Select Bone>" : c.BoneName.c_str();
+						if (ImGui::BeginCombo("Bone", preview))
+						{
+							for (int i = 0; i < (int)nodes.size(); ++i)
+							{
+								const std::string& nodeName = nodes[i].Name;
+								bool isSelected = (c.BoneName == nodeName);
+								std::string label = "[" + std::to_string(i) + "] " + nodeName + "##bone_" + std::to_string(i);
+								if (ImGui::Selectable(label.c_str(), isSelected))
+									c.BoneName = nodeName;
+								if (isSelected)
+									ImGui::SetItemDefaultFocus();
+							}
+							ImGui::EndCombo();
+						}
+					}
+					else
+					{
+						ImGui::TextDisabled("Loading skeleton...");
+					}
+				}
+				else
+				{
+					ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.2f, 1.0f), "Place as a child (or sibling) of an entity with MeshComponent + Animator3DComponent.");
+					if (!c.BoneName.empty())
+						ImGui::TextDisabled("Bone: %s", c.BoneName.c_str());
+				}
+
+				ImGui::DragFloat3("Position Offset", glm::value_ptr(c.PositionOffset), 0.01f);
+				ImGui::DragFloat3("Rotation Offset", glm::value_ptr(c.RotationOffset), 0.5f);
+				ImGui::Checkbox("Follow Rotation", &c.FollowRotation);
+			},
+#else
+			nullptr,
+#endif
+			[](Entity e) { e.RemoveComponent<BoneAttachment3DComponent>(); },
+			[](Entity src, Entity dst) { dst.AddOrReplaceComponent<BoneAttachment3DComponent>(src.GetComponent<BoneAttachment3DComponent>()); },
+						[](YAML::Emitter& out, Entity e) {
+				auto& c = e.GetComponent<BoneAttachment3DComponent>();
+				out << YAML::Key << "BoneName" << YAML::Value << c.BoneName;
+				out << YAML::Key << "PositionOffset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.PositionOffset.x << c.PositionOffset.y << c.PositionOffset.z << YAML::EndSeq;
+				out << YAML::Key << "RotationOffset" << YAML::Value << YAML::Flow << YAML::BeginSeq << c.RotationOffset.x << c.RotationOffset.y << c.RotationOffset.z << YAML::EndSeq;
+				out << YAML::Key << "FollowRotation" << YAML::Value << c.FollowRotation;
+			},
+			[](YAML::Node& node, Entity e) {
+				auto& c = e.AddComponent<BoneAttachment3DComponent>();
+				if (node["BoneName"]) c.BoneName = node["BoneName"].as<std::string>();
+				if (node["PositionOffset"]) c.PositionOffset = { node["PositionOffset"][0].as<float>(), node["PositionOffset"][1].as<float>(), node["PositionOffset"][2].as<float>() };
+				if (node["RotationOffset"]) c.RotationOffset = { node["RotationOffset"][0].as<float>(), node["RotationOffset"][1].as<float>(), node["RotationOffset"][2].as<float>() };
+				if (node["FollowRotation"]) c.FollowRotation = node["FollowRotation"].as<bool>();
+			},
+			[](BufferStreamWriter& out, Entity e) {
+				auto& c = e.GetComponent<BoneAttachment3DComponent>();
+				out.WriteString(c.BoneName);
+				out.WriteRaw(c.PositionOffset);
+				out.WriteRaw(c.RotationOffset);
+				out.WriteRaw(c.FollowRotation);
+			},
+			[](BufferStreamReader& in, Entity e) {
+				BoneAttachment3DComponent c;
+				in.ReadString(c.BoneName);
+				in.ReadRaw(c.PositionOffset);
+				in.ReadRaw(c.RotationOffset);
+				in.ReadRaw(c.FollowRotation);
+				e.AddOrReplaceComponent<BoneAttachment3DComponent>(c);
 			},
 			true
 			});

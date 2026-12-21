@@ -28,7 +28,7 @@ RenderSettings:
   ContactShadowSteps: 14
   Ambient3DColor: [0, 0, 0]
   Ambient3DIntensity: 1.004
-  SkyMode: 0
+  SkyMode: 1
   SkyZenithColor: [0.12, 0.34, 0.72]
   SkyHorizonColor: [0.55, 0.72, 0.9]
   SkyGroundColor: [0.18, 0.16, 0.14]
@@ -204,9 +204,9 @@ Entities:
       Tag: Floor
       Order: 93
     TransformComponent:
-      Translation: [0, -3.8767738, 22.148613]
+      Translation: [0, -7.846881, 22.148613]
       Rotation: [0, 0, 0]
-      Scale: [77.79002, 0.21192794, 80.212105]
+      Scale: [77.79002, 8.61, 80.212105]
     RelationshipComponent:
       Parent: 8360844224153963434
     Rigidbody3DComponent:
@@ -224,9 +224,9 @@ Entities:
       AllowSleeping: true
       IsContinuous: false
       CategoryBits: 1
-      MaskBits: 4294967295
-      EnableContactEvents: true
-      EnableSensorEvents: true
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
     BoxCollider3DComponent:
       Offset: [0, 0, 0]
       Size: [1, 1, 1]
@@ -284,7 +284,7 @@ Entities:
       Tag: Caixa boxcollider
       Order: 53
     TransformComponent:
-      Translation: [-0.035550356, -3.2229419, 19.904827]
+      Translation: [-0.035550356, -3.0401824, 19.904827]
       Rotation: [0, 0, 2.044143e-08]
       Scale: [0.9999999, 0.99999976, 0.9999994]
     RelationshipComponent:
@@ -388,7 +388,7 @@ Entities:
       Tag: Caixa boxcollider
       Order: 41
     TransformComponent:
-      Translation: [1.3438858, -3.1184485, 19.747984]
+      Translation: [1.3438858, -3.044301, 19.747984]
       Rotation: [0, 0, 2.044143e-08]
       Scale: [0.9999999, 0.99999976, 0.9999994]
     RelationshipComponent:
@@ -506,3 +506,635 @@ Entities:
       Falloff: 0.8
       CastShadows: true
       ShadowBias: 0.041
+  - EntityID: 1950996078591599673
+    TagComponent:
+      Tag: Sala1
+      Order: 134
+    TransformComponent:
+      Translation: [0, 0, 0]
+      Rotation: [0, -0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 8360844224153963434
+  - EntityID: 768411565163261221
+    TagComponent:
+      Tag: Paret
+      Order: 135
+    TransformComponent:
+      Translation: [7.9786634, -2.15, 4.2113104]
+      Rotation: [0, 0, 0]
+      Scale: [12.5, 2.9, 1]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 12378620283028917891
+    TagComponent:
+      Tag: Paret1
+      Order: 136
+    TransformComponent:
+      Translation: [2.2827363, -2.15, 9.992359]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [12.49921, 2.9, 0.99995065]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 14837611368807710574
+    TagComponent:
+      Tag: Sala2
+      Order: 137
+    TransformComponent:
+      Translation: [-16.01001, 0, 0]
+      Rotation: [0, 0, 0]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 8360844224153963434
+  - EntityID: 13775816183131690807
+    TagComponent:
+      Tag: Paret
+      Order: 138
+    TransformComponent:
+      Translation: [7.9786634, -2.15, 4.2113104]
+      Rotation: [0, 0, 0]
+      Scale: [12.5, 2.9, 1]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 6030937106829996037
+    TagComponent:
+      Tag: Paret2
+      Order: 139
+    TransformComponent:
+      Translation: [7.9039674, -2.15, 12.150852]
+      Rotation: [0, 0, 0]
+      Scale: [5, 2.9, 0.99965966]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 2722397057893413949
+    TagComponent:
+      Tag: Paret1
+      Order: 140
+    TransformComponent:
+      Translation: [13.745034, -2.15, 9.992359]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [12.498177, 2.9, 0.99988604]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 922173284275271451
+    TagComponent:
+      Tag: Paret2
+      Order: 148
+    TransformComponent:
+      Translation: [7.9410915, -2.1500003, 11.996876]
+      Rotation: [0, 0, 0]
+      Scale: [5.5, 2.9, 0.99972093]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 6102608704321414446
+    TagComponent:
+      Tag: Paret2
+      Order: 143
+    TransformComponent:
+      Translation: [2.1363497, -2.15, 14.038259]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.499875, 2.9, 0.99978447]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 2000198828437244989
+    TagComponent:
+      Tag: Paret2
+      Order: 144
+    TransformComponent:
+      Translation: [5.729083, -2.15, 14.038259]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.4997325, 2.9, 0.99976665]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 13777552350046733329
+    TagComponent:
+      Tag: Paret2
+      Order: 145
+    TransformComponent:
+      Translation: [10.173366, -2.15, 14.038259]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.4993668, 2.9, 0.99972093]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 641229623079742978
+    TagComponent:
+      Tag: Paret2
+      Order: 146
+    TransformComponent:
+      Translation: [11.947668, -2.1500003, 15.754148]
+      Rotation: [0, 0, 0]
+      Scale: [4.4993668, 2.9, 0.99972093]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 14159554711435506910
+    TagComponent:
+      Tag: Paret2
+      Order: 147
+    TransformComponent:
+      Translation: [3.9437723, -2.1500003, 15.754148]
+      Rotation: [0, 0, 0]
+      Scale: [4.4993668, 2.9, 0.99972093]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 727577696474669944
+    TagComponent:
+      Tag: Paret2
+      Order: 149
+    TransformComponent:
+      Translation: [2.1363497, -2.15, 5.965414]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.499585, 2.9, 0.99974823]
+    RelationshipComponent:
+      Parent: 14837611368807710574
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 1325257552154529760
+    TagComponent:
+      Tag: Paret2
+      Order: 150
+    TransformComponent:
+      Translation: [13.77432, -2.15, 5.965414]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.4992213, 2.9, 0.99970275]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 9354226687281844508
+    TagComponent:
+      Tag: Paret2
+      Order: 151
+    TransformComponent:
+      Translation: [13.77432, -2.15, 13.93469]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.499062, 2.9, 0.99968284]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 1796024212202005495
+    TagComponent:
+      Tag: Paret2
+      Order: 152
+    TransformComponent:
+      Translation: [10.160309, -2.15, 13.93469]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.498975, 2.9, 0.99967194]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 1619216790476561581
+    TagComponent:
+      Tag: Paret2
+      Order: 153
+    TransformComponent:
+      Translation: [5.776365, -2.15, 13.993416]
+      Rotation: [0, -1.5707964, 0]
+      Scale: [4.4986, 2.9, 0.9996251]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 14074819991391016418
+    TagComponent:
+      Tag: Paret2
+      Order: 154
+    TransformComponent:
+      Translation: [4.0237846, -2.15, 15.763743]
+      Rotation: [0, 0, 0]
+      Scale: [4.4988766, 2.9, 0.99965966]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false
+  - EntityID: 9266825362742231451
+    TagComponent:
+      Tag: Paret2
+      Order: 155
+    TransformComponent:
+      Translation: [11.958667, -2.15, 15.700383]
+      Rotation: [0, 0, 0]
+      Scale: [4.4988766, 2.9, 0.99965966]
+    RelationshipComponent:
+      Parent: 1950996078591599673
+    Rigidbody3DComponent:
+      Type: 0
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 1
+      MaskBits: 4294967041
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    BoxCollider3DComponent:
+      Offset: [0, 0, 0]
+      Size: [1, 1, 1]
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: false

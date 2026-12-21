@@ -254,4 +254,20 @@ namespace Runic2D {
 			Playing = true;
 		}
 	};
+
+	struct RUNIC_API BoneAttachment3DComponent
+	{
+		std::string BoneName = "";
+		glm::vec3 PositionOffset = { 0.0f, 0.0f, 0.0f };
+		glm::vec3 RotationOffset = { 0.0f, 0.0f, 0.0f }; // Graus
+		bool FollowRotation = true;
+
+		// Caché interna en runtime (no es serialitza)
+		int CachedNodeIndex = -1;
+		const SkeletonData* CachedSkeleton = nullptr;
+		std::string CachedBoneName = "";
+
+		BoneAttachment3DComponent() = default;
+		BoneAttachment3DComponent(const BoneAttachment3DComponent&) = default;
+	};
 }

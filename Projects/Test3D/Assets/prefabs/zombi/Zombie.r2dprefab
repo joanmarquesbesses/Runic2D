@@ -1,10 +1,11 @@
 Prefab: Runic2D Prefab
 Entities:
-  - EntityID: 1184824178193204833
+  - EntityID: 4570942535634749646
     TagComponent:
       Tag: Zombie
+      Order: 131
     TransformComponent:
-      Translation: [0, -2.6180887, -21.82099]
+      Translation: [0, 0, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -30,7 +31,7 @@ Entities:
     CapsuleCollider3DComponent:
       Offset: [0, 0, 0]
       Radius: 0.4
-      Height: 2
+      Height: 2.05
       Friction: 0
       Restitution: 0
       IsTrigger: false
@@ -53,15 +54,18 @@ Entities:
       WalkAnimSpeed: 3
       AttackAnimSpeed: 1
       DeathAnimSpeed: 1
-  - EntityID: 7196730394588593729
+      PointsOnHit: 10
+      PointsOnKill: 100
+  - EntityID: 10801423209773415251
     TagComponent:
       Tag: ZombieVisual
+      Order: 132
     TransformComponent:
       Translation: [0, -1, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
-      Parent: 1184824178193204833
+      Parent: 4570942535634749646
     Animator3DComponent:
       ClipIndex: 0
       ClipName: ""
@@ -73,3 +77,43 @@ Entities:
       MeshHandle: 10554668464944742301
       Color: [1, 1, 1, 1]
       Visible: true
+      CastShadows: true
+  - EntityID: 4750720858612702749
+    TagComponent:
+      Tag: Empty Entity
+      Order: 133
+    TransformComponent:
+      Translation: [0.0019254702, 1.8069026, -0.024263315]
+      Rotation: [1.6857601, 0.047473468, 1.5743786]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 10801423209773415251
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 8
+      MaskBits: 4294967295
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    SphereCollider3DComponent:
+      Offset: [0.05, 0.05, 0]
+      Radius: 0.12
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanHead_09
+      PositionOffset: [0, 0, 0]
+      RotationOffset: [0, 0, 0]
+      FollowRotation: true

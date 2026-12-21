@@ -267,6 +267,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClInclude Include="src\Runic2D\Systems\Logic\LifetimeSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Motion\Animation2DSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Motion\Animation3DSystem.h" />
+    <ClInclude Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Motion\MovementSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Motion\TweenSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Physics\Physics2DSystem.h" />
@@ -782,6 +783,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClCompile Include="src\Runic2D\Systems\Logic\LifetimeSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Motion\Animation2DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Motion\Animation3DSystem.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Motion\MovementSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Motion\TweenSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Physics\Physics2DSystem.cpp" />

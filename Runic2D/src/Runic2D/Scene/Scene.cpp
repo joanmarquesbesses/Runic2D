@@ -16,6 +16,7 @@
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Motion/Animation2DSystem.h"
 #include "Runic2D/Systems/Motion/Animation3DSystem.h"
+#include "Runic2D/Systems/Motion/BoneAttachment3DSystem.h"
 #include "Runic2D/Systems/Motion/TweenSystem.h"
 #include "Runic2D/Systems/Render/DebugSystem.h"
 #include "Runic2D/Systems/Audio/AudioSystem.h"
@@ -76,6 +77,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<Animation2DSystem>(), { SystemPhase::PostUpdate });
 		// 3D Animation
 		AddSystem(CreateRef<Animation3DSystem>(), { SystemPhase::PostUpdate });
+		// BoneAttachment3D
+		AddSystem(CreateRef<BoneAttachment3DSystem>(), { SystemPhase::PostUpdate });
 		// Tween System
 		AddSystem(CreateRef<TweenSystem>(), { SystemPhase::PostUpdate });
 		// Debug System
@@ -415,6 +418,10 @@ namespace Runic2D {
 			animation3DSystem->SetCustomCamera(camera.GetViewMatrix(), camera.GetProjection(), camera.GetPosition());
 			animation3DSystem->OnUpdate(ts, this);
 			animation3DSystem->ClearCustomCamera();
+		}
+
+		if (auto boneAttachmentSystem = GetSystem<BoneAttachment3DSystem>()) {
+			boneAttachmentSystem->OnUpdate(ts, this);
 		}
 
 		auto particle3DSystem = GetSystem<Particle3DSystem>();

@@ -835,8 +835,67 @@ namespace Runic2D {
 				{
 					ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.2f, 1.0f), "Dynamic/Kinematic usaran ConvexHull automàticament.");
 				}
-				ImGui::DragInt("Submesh Index (-1 = All)", &c.SubmeshIndex, 1.0f, -1, 1024);
-				if (c.SubmeshIndex < -1) c.SubmeshIndex = -1;
+				Ref<Mesh> targetMesh = c.MeshAsset;
+				if (!targetMesh && c.MeshHandle != 0)
+				{
+					targetMesh = ResourceManager::Get<Mesh>(c.MeshHandle);
+					c.MeshAsset = targetMesh;
+				}
+				if (!targetMesh && e.HasComponent<MeshComponent>())
+				{
+					auto& mc = e.GetComponent<MeshComponent>();
+					if (!mc.MeshAsset && mc.MeshHandle != 0)
+						mc.MeshAsset = ResourceManager::Get<Mesh>(mc.MeshHandle);
+					targetMesh = mc.MeshAsset;
+				}
+
+				if (targetMesh && targetMesh->IsLoaded() && !targetMesh->GetSubmeshes().empty())
+				{
+					const auto& submeshes = targetMesh->GetSubmeshes();
+					const auto& materials = targetMesh->GetMaterials();
+
+					auto buildSubmeshLabel = [&](int idx) -> std::string
+						{
+							if (idx < 0 || idx >= (int)submeshes.size())
+								return "All Submeshes (-1)";
+							const auto& sub = submeshes[idx];
+							std::string label = "[" + std::to_string(idx) + "] " + (sub.Name.empty() ? "Submesh" : sub.Name);
+							if (sub.MaterialIndex < materials.size() && materials[sub.MaterialIndex] && !materials[sub.MaterialIndex]->Name.empty())
+								label += " (" + materials[sub.MaterialIndex]->Name + ")";
+							return label;
+						};
+
+					std::string currentLabel = (c.SubmeshIndex == -1)
+						? "All Submeshes (-1)"
+						: (c.SubmeshIndex < (int)submeshes.size()
+							? buildSubmeshLabel(c.SubmeshIndex)
+							: ("Invalid Index (" + std::to_string(c.SubmeshIndex) + ")"));
+
+					if (ImGui::BeginCombo("Submesh", currentLabel.c_str()))
+					{
+						bool allSelected = (c.SubmeshIndex == -1);
+						if (ImGui::Selectable("All Submeshes (-1)", allSelected))
+							c.SubmeshIndex = -1;
+						if (allSelected)
+							ImGui::SetItemDefaultFocus();
+
+						for (int i = 0; i < (int)submeshes.size(); ++i)
+						{
+							bool isSelected = (c.SubmeshIndex == i);
+							std::string itemLabel = buildSubmeshLabel(i) + "##submesh_" + std::to_string(i);
+							if (ImGui::Selectable(itemLabel.c_str(), isSelected))
+								c.SubmeshIndex = i;
+							if (isSelected)
+								ImGui::SetItemDefaultFocus();
+						}
+						ImGui::EndCombo();
+					}
+				}
+				else
+				{
+					ImGui::DragInt("Submesh Index (-1 = All)", &c.SubmeshIndex, 1.0f, -1, 1024);
+					if (c.SubmeshIndex < -1) c.SubmeshIndex = -1;
+				}
 				ImGui::DragFloat("Friction", &c.Friction, 0.01f, 0.0f, 1.0f);
 				ImGui::DragFloat("Restitution", &c.Restitution, 0.01f, 0.0f, 1.0f);
 				ImGui::Checkbox("Is Trigger", &c.IsTrigger);
