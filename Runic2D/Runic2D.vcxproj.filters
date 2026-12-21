@@ -192,6 +192,9 @@
     <ClInclude Include="src\Runic2D\AI\NavGrid.h">
       <Filter>src\Runic2D\AI</Filter>
     </ClInclude>
+    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h">
+      <Filter>src\Runic2D\AI</Filter>
+    </ClInclude>
     <ClInclude Include="src\Runic2D\Assets\Asset.h">
       <Filter>src\Runic2D\Assets</Filter>
     </ClInclude>
@@ -457,6 +460,9 @@
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Motion\Animation3DSystem.h">
+      <Filter>src\Runic2D\Systems\Motion</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.h">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\Motion\MovementSystem.h">
@@ -1767,7 +1773,6 @@
     <ClInclude Include="vendor\stb_image\stb_image.h">
       <Filter>vendor\stb_image</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="src\Platform\OpenGL\OpenGLBuffer.cpp">
@@ -1813,6 +1818,9 @@
       <Filter>src\Runic2D\AI</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\AI\NavGrid.cpp">
+      <Filter>src\Runic2D\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp">
       <Filter>src\Runic2D\AI</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Assets\AssetRegistry.cpp">
@@ -1995,6 +2003,9 @@
     <ClCompile Include="src\Runic2D\Systems\Motion\Animation3DSystem.cpp">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClCompile>
+    <ClCompile Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.cpp">
+      <Filter>src\Runic2D\Systems\Motion</Filter>
+    </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\Motion\MovementSystem.cpp">
       <Filter>src\Runic2D\Systems\Motion</Filter>
     </ClCompile>
@@ -2043,6 +2054,5 @@
     <ClCompile Include="vendor\stb_image\stb_image.cpp">
       <Filter>vendor\stb_image</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\Motion\BoneAttachment3DSystem.cpp" />
   </ItemGroup>
 </Project>

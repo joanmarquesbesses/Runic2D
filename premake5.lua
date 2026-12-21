@@ -43,6 +43,8 @@ IncludeDir["nlohmann"] = EngineRoot .. "/Runic2D/vendor/nlohmann"
 IncludeDir["cgltf"] = EngineRoot .. "/Runic2D/vendor/cgltf"
 IncludeDir["tinyobjloader"] = EngineRoot .. "/Runic2D/vendor/tinyobjloader"
 IncludeDir["Jolt"] = EngineRoot .. "/Runic2D/vendor/JoltPhysics"
+IncludeDir["Recast"] = EngineRoot .. "/Runic2D/vendor/RecastNavigation/Recast/Include"
+IncludeDir["Detour"] = EngineRoot .. "/Runic2D/vendor/RecastNavigation/Detour/Include"
 -- Include the vendor libraries
 
 group "Dependencies"
@@ -53,6 +55,7 @@ group "Dependencies"
 	include "Runic2D/vendor/Premake/box2d.lua"
 	include "Runic2D/vendor/Premake/msdf-atlas-gen.lua"
 	include "Runic2D/vendor/Premake/jolt.lua"
+	include "Runic2D/vendor/Premake/recast.lua"
 group ""
 
 project "Runic2D"
@@ -110,13 +113,16 @@ project "Runic2D"
 		"%{IncludeDir.nlohmann}",
 		"%{IncludeDir.cgltf}",
 		"%{IncludeDir.tinyobjloader}",
-		"%{IncludeDir.Jolt}"
+		"%{IncludeDir.Jolt}",
+		"%{IncludeDir.Recast}",
+		"%{IncludeDir.Detour}"
 	}
 
 	links
 	{
 		"Box2D",
 		"Jolt",
+		"RecastNavigation",
 		"GLFW",
 		"Glad",
 		"yaml-cpp",

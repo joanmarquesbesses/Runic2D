@@ -17,6 +17,7 @@
 #include "Runic2D/Systems/Render/Particle3DSystem.h"
 #include "Runic2D/Systems/Motion/Animation3DSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
+#include "Runic2D/Systems/AI/NavMesh3DSystem.h"
 
 #include "Runic2D/Project/Project.h"
 #include "Runic2D/Assets/AssetRegistry.h"
@@ -518,6 +519,62 @@ namespace Runic2D {
 					if (ImGui::SliderFloat("FlowField Interval", &interval, 0.01f, 1.0f, "%.2f s"))
 						pathfindingSystem->SetFlowFieldUpdateInterval(interval);
 					DrawTooltip("Time interval between recalculations of the 2D pathfinding flow field.");
+				}
+			}
+
+			ImGui::Spacing();
+			ImGui::SeparatorText("AI & Navigation (3D NavMesh)");
+			if (debugSys)
+			{
+				bool showNav3D = debugSys->GetShowNavMesh3D();
+				if (ImGui::Checkbox("Show NavMesh 3D", &showNav3D))
+					debugSys->SetShowNavMesh3D(showNav3D);
+				DrawTooltip("Visualizes baked 3D Recast/Detour walkable polygons and boundary edges.");
+			}
+
+			if (scene)
+			{
+				if (auto nav3DSys = scene->GetSystem<NavMesh3DSystem>())
+				{
+					auto& cfg = nav3DSys->GetSettings();
+					ImGui::DragFloat("Agent Radius", &cfg.AgentRadius, 0.01f, 0.1f, 2.0f, "%.2f m");
+					DrawTooltip("Minimum walkable clearance radius from walls and static obstacles.");
+					ImGui::DragFloat("Agent Height", &cfg.AgentHeight, 0.05f, 0.5f, 4.0f, "%.2f m");
+					DrawTooltip("Minimum ceiling clearance height required for walkable areas.");
+					ImGui::SliderFloat("Max Slope", &cfg.MaxSlopeDeg, 5.0f, 80.0f, "%.1f deg");
+					DrawTooltip("Maximum surface slope angle considered walkable.");
+					ImGui::DragFloat("Max Climb", &cfg.MaxClimb, 0.01f, 0.05f, 1.5f, "%.2f m");
+					DrawTooltip("Maximum step-up ledge height (stairs and curbs).");
+					ImGui::DragFloat("Cell Size", &cfg.CellSize, 0.01f, 0.08f, 1.0f, "%.2f m");
+					DrawTooltip("Horizontal voxel resolution. Smaller values capture tighter doorways at higher bake cost.");
+					ImGui::DragFloat("Cell Height", &cfg.CellHeight, 0.01f, 0.05f, 0.5f, "%.2f m");
+					DrawTooltip("Vertical voxel resolution for stairs and floor steps.");
+					ImGui::Checkbox("Auto-Bake on Play", &cfg.AutoBakeOnPlay);
+					DrawTooltip("Automatically bakes the NavMesh on Play/Dist start if not already baked.");
+
+					if (ImGui::Button("Bake NavMesh"))
+					{
+						if (nav3DSys->Bake(scene) && debugSys)
+							debugSys->SetShowNavMesh3D(true);
+					}
+					DrawTooltip("Generates the 3D navigation mesh from all static 3D physics colliders.");
+
+					if (nav3DSys->IsBaked())
+					{
+						ImGui::SameLine();
+						if (ImGui::Button("Clear NavMesh"))
+							nav3DSys->Clear();
+
+						ImGui::TextColored(ImVec4(0.35f, 0.90f, 0.55f, 1.0f),
+							"Baked: %u polys, %u verts (%.1f ms)",
+							nav3DSys->GetPolygonCount(),
+							nav3DSys->GetVertexCount(),
+							nav3DSys->GetLastBakeTimeMs());
+					}
+					else
+					{
+						ImGui::TextDisabled("Status: Not baked");
+					}
 				}
 			}
 

@@ -19,6 +19,7 @@
 #include "Runic2D/Systems/Render/Render3DSystem.h"
 #include "Runic2D/Systems/Physics/Physics2DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
+#include "Runic2D/Systems/AI/NavMesh3DSystem.h"
 
 #include <fstream>
 #include <yaml-cpp/yaml.h>
@@ -312,6 +313,18 @@ namespace Runic2D {
 				out << YAML::Key << "PointShadowFadeStart" << YAML::Value << render3DSys->GetPointShadowFadeStart();
 			}
 
+			if (auto nav3DSys = m_Scene->GetSystem<NavMesh3DSystem>())
+			{
+				const auto& navCfg = nav3DSys->GetSettings();
+				out << YAML::Key << "Nav3DAgentRadius" << YAML::Value << navCfg.AgentRadius;
+				out << YAML::Key << "Nav3DAgentHeight" << YAML::Value << navCfg.AgentHeight;
+				out << YAML::Key << "Nav3DMaxSlopeDeg" << YAML::Value << navCfg.MaxSlopeDeg;
+				out << YAML::Key << "Nav3DMaxClimb" << YAML::Value << navCfg.MaxClimb;
+				out << YAML::Key << "Nav3DCellSize" << YAML::Value << navCfg.CellSize;
+				out << YAML::Key << "Nav3DCellHeight" << YAML::Value << navCfg.CellHeight;
+				out << YAML::Key << "Nav3DAutoBakeOnPlay" << YAML::Value << navCfg.AutoBakeOnPlay;
+			}
+
 			out << YAML::EndMap;
 		}
 
@@ -340,7 +353,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera i versió numèrica del format binari
-		static constexpr uint32_t s_CurrentBinaryVersion = 4;
+		static constexpr uint32_t s_CurrentBinaryVersion = 5;
 		out.WriteString("R2DBV");
 		out.WriteRaw(s_CurrentBinaryVersion);
 
@@ -398,6 +411,16 @@ namespace Runic2D {
 			out.WriteRaw(pp.ContactShadowBias);
 			out.WriteRaw(pp.ContactShadowIntensity);
 			out.WriteRaw(pp.ContactShadowSteps);
+
+			auto nav3DSys = m_Scene->GetSystem<NavMesh3DSystem>();
+			NavMesh3DSettings navCfg = nav3DSys ? nav3DSys->GetSettings() : NavMesh3DSettings{};
+			out.WriteRaw(navCfg.AgentRadius);
+			out.WriteRaw(navCfg.AgentHeight);
+			out.WriteRaw(navCfg.MaxSlopeDeg);
+			out.WriteRaw(navCfg.MaxClimb);
+			out.WriteRaw(navCfg.CellSize);
+			out.WriteRaw(navCfg.CellHeight);
+			out.WriteRaw(navCfg.AutoBakeOnPlay);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -659,6 +682,18 @@ namespace Runic2D {
 				if (renderSettings["ContactShadowIntensity"]) pp.ContactShadowIntensity = renderSettings["ContactShadowIntensity"].as<float>();
 				if (renderSettings["ContactShadowSteps"]) pp.ContactShadowSteps = renderSettings["ContactShadowSteps"].as<int>();
 
+				if (auto nav3DSys = m_Scene->GetSystem<NavMesh3DSystem>())
+				{
+					auto& navCfg = nav3DSys->GetSettings();
+					if (renderSettings["Nav3DAgentRadius"]) navCfg.AgentRadius = renderSettings["Nav3DAgentRadius"].as<float>();
+					if (renderSettings["Nav3DAgentHeight"]) navCfg.AgentHeight = renderSettings["Nav3DAgentHeight"].as<float>();
+					if (renderSettings["Nav3DMaxSlopeDeg"]) navCfg.MaxSlopeDeg = renderSettings["Nav3DMaxSlopeDeg"].as<float>();
+					if (renderSettings["Nav3DMaxClimb"]) navCfg.MaxClimb = renderSettings["Nav3DMaxClimb"].as<float>();
+					if (renderSettings["Nav3DCellSize"]) navCfg.CellSize = renderSettings["Nav3DCellSize"].as<float>();
+					if (renderSettings["Nav3DCellHeight"]) navCfg.CellHeight = renderSettings["Nav3DCellHeight"].as<float>();
+					if (renderSettings["Nav3DAutoBakeOnPlay"]) navCfg.AutoBakeOnPlay = renderSettings["Nav3DAutoBakeOnPlay"].as<bool>();
+				}
+
 				auto& env = sceneRenderer->GetEnvironmentSettings();
 				if (renderSettings["Ambient3DColor"]) env.AmbientColor = renderSettings["Ambient3DColor"].as<glm::vec3>();
 				if (renderSettings["Ambient3DIntensity"]) env.AmbientIntensity = renderSettings["Ambient3DIntensity"].as<float>();
@@ -828,7 +863,7 @@ namespace Runic2D {
 
 		uint32_t binaryVersion = 0;
 		in.ReadRaw(binaryVersion);
-		static constexpr uint32_t s_CurrentBinaryVersion = 4;
+		static constexpr uint32_t s_CurrentBinaryVersion = 5;
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
@@ -926,6 +961,17 @@ namespace Runic2D {
 				in.ReadRaw(contactShadowSteps);
 			}
 
+			NavMesh3DSettings navCfg;
+			if (binaryVersion >= 5) {
+				in.ReadRaw(navCfg.AgentRadius);
+				in.ReadRaw(navCfg.AgentHeight);
+				in.ReadRaw(navCfg.MaxSlopeDeg);
+				in.ReadRaw(navCfg.MaxClimb);
+				in.ReadRaw(navCfg.CellSize);
+				in.ReadRaw(navCfg.CellHeight);
+				in.ReadRaw(navCfg.AutoBakeOnPlay);
+			}
+
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
@@ -938,6 +984,10 @@ namespace Runic2D {
 				render3DSys->SetSpotShadowFadeStart(spotShadowFadeStart);
 				render3DSys->SetPointShadowMaxDistance(pointShadowMaxDist);
 				render3DSys->SetPointShadowFadeStart(pointShadowFadeStart);
+			}
+
+			if (auto nav3DSys = m_Scene->GetSystem<NavMesh3DSystem>()) {
+				nav3DSys->GetSettings() = navCfg;
 			}
 
 			auto sceneRenderer = m_Scene->GetSceneRenderer();

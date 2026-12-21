@@ -25,3 +25,6 @@
 [submodule "Runic2D/vendor/JoltPhysics"]
 	path = Runic2D/vendor/JoltPhysics
 	url = https://github.com/jrouwe/JoltPhysics.git
+[submodule "Runic2D/vendor/RecastNavigation"]
+	path = Runic2D/vendor/RecastNavigation
+	url = https://github.com/recastnavigation/recastnavigation.git

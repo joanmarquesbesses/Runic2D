@@ -80,7 +80,7 @@
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;JPH_OBJECT_STREAM;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_DEBUG;JPH_ENABLE_ASSERTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;vendor\RecastNavigation\Recast\Include;vendor\RecastNavigation\Detour\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
       <Optimization>Disabled</Optimization>
       <MinimalRebuild>false</MinimalRebuild>
@@ -107,7 +107,7 @@ IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;JPH_OBJECT_STREAM;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_RELEASE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;vendor\RecastNavigation\Recast\Include;vendor\RecastNavigation\Detour\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -137,7 +137,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
       <PrecompiledHeaderFile>R2Dpch.h</PrecompiledHeaderFile>
       <WarningLevel>Level3</WarningLevel>
       <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;YAML_CPP_STATIC_DEFINE;MSDFGEN_PUBLIC=;B2_USE_DEFAULT_ALLOCATOR;JPH_OBJECT_STREAM;R2D_BUILD_DLL;GLFW_INCLUDE_NONE;R2D_DIST;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>src;vendor\spdlog\include;vendor\GLFW\include;vendor\Glad\include;vendor\imgui;vendor\glm;vendor\stb_image;vendor\entt\include;vendor\yaml-cpp\include;vendor\ImGuizmo;vendor\Box2D\include;vendor\msdf-atlas-gen\msdf-atlas-gen;vendor\msdf-atlas-gen\msdfgen;vendor\msdf-atlas-gen;vendor\miniaudio;vendor\lz4;vendor\nlohmann;vendor\cgltf;vendor\tinyobjloader;vendor\JoltPhysics;vendor\RecastNavigation\Recast\Include;vendor\RecastNavigation\Detour\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
@@ -153,7 +153,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
       <SubSystem>Windows</SubSystem>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
-      <AdditionalDependencies>..\bin\Dist-windows-x86_64\Box2D\Box2D.lib;vendor\JoltPhysics\bin\Dist-windows-x86_64\Jolt\Jolt.lib;vendor\GLFW\bin\Dist-windows-x86_64\GLFW\GLFW.lib;vendor\GLAD\bin\Dist-windows-x86_64\Glad\Glad.lib;vendor\yaml-cpp\bin\Dist-windows-x86_64\yaml-cpp\yaml-cpp.lib;..\bin\Dist-windows-x86_64\msdf-atlas-gen\msdf-atlas-gen.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>..\bin\Dist-windows-x86_64\Box2D\Box2D.lib;vendor\JoltPhysics\bin\Dist-windows-x86_64\Jolt\Jolt.lib;vendor\RecastNavigation\bin\Dist-windows-x86_64\RecastNavigation\RecastNavigation.lib;vendor\GLFW\bin\Dist-windows-x86_64\GLFW\GLFW.lib;vendor\GLAD\bin\Dist-windows-x86_64\Glad\Glad.lib;vendor\yaml-cpp\bin\Dist-windows-x86_64\yaml-cpp\yaml-cpp.lib;..\bin\Dist-windows-x86_64\msdf-atlas-gen\msdf-atlas-gen.lib;opengl32.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImportLibrary>..\bin\Dist-windows-x86_64\Runic2D\Runic2D.lib</ImportLibrary>
     </Link>
     <ProjectReference>
@@ -178,6 +178,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClInclude Include="src\Runic2D.h" />
     <ClInclude Include="src\Runic2D\AI\AStar.h" />
     <ClInclude Include="src\Runic2D\AI\NavGrid.h" />
+    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h" />
     <ClInclude Include="src\Runic2D\Assets\Asset.h" />
     <ClInclude Include="src\Runic2D\Assets\AssetRegistry.h" />
     <ClInclude Include="src\Runic2D\Assets\ModelImporter.h" />
@@ -723,6 +724,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     </ClCompile>
     <ClCompile Include="src\Runic2D\AI\AStar.cpp" />
     <ClCompile Include="src\Runic2D\AI\NavGrid.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Assets\AssetRegistry.cpp" />
     <ClCompile Include="src\Runic2D\Assets\ModelImporter.cpp" />
     <ClCompile Include="src\Runic2D\Assets\ResourceManager.cpp" />
@@ -809,6 +811,9 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     </ProjectReference>
     <ProjectReference Include="vendor\JoltPhysics\Jolt.vcxproj">
       <Project>{1E8A877C-0AC1-880D-B3AD-6E109FC3040F}</Project>
+    </ProjectReference>
+    <ProjectReference Include="vendor\RecastNavigation\RecastNavigation.vcxproj">
+      <Project>{B704E848-A3FD-069B-CC2F-EC1FB887E6A6}</Project>
     </ProjectReference>
     <ProjectReference Include="vendor\GLFW\GLFW.vcxproj">
       <Project>{154B857C-0182-860D-AA6E-6C109684020F}</Project>

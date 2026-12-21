@@ -474,6 +474,10 @@ namespace Test3D
 					c.YawInitialized = false;
 					c.BaseVisualRot = { 0.0f, 0.0f, 0.0f };
 					c.VisualEntityHandle = entt::null;
+					c.PathWaypoints.clear();
+					c.CurrentWaypointIndex = 0;
+					c.RepathTimer = 0.0f;
+					c.MoveDirection = { 0.0f, 0.0f, 0.0f };
 					dst.AddOrReplaceComponent<ZombieComponent>(c);
 				},
 				[](YAML::Emitter& out, Runic2D::Entity e) {

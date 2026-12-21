@@ -19,6 +19,7 @@
 #include "Runic2D/Systems/Render/Particle2DSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
+#include "Runic2D/Systems/AI/NavMesh3DSystem.h"
 #include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include "Runic2D/Core/App/Application.h"
@@ -481,6 +482,21 @@ namespace Runic2D {
 						}
 					}
 				}
+			}
+
+			Renderer2D::EndScene();
+		}
+
+		if (m_ShowNavMesh3D && beginDebugScene())
+		{
+			if (auto nav3D = scene->GetSystem<NavMesh3DSystem>())
+			{
+				const auto& edges = nav3D->GetDebugEdges();
+				const glm::vec4 boundaryColor = { 0.1f, 0.95f, 1.0f, 0.95f };
+				const glm::vec4 internalColor = { 0.2f, 0.6f, 1.0f, 0.45f };
+
+				for (const auto& edge : edges)
+					Renderer2D::DrawLine(edge.A, edge.B, edge.IsBoundary ? boundaryColor : internalColor);
 			}
 
 			Renderer2D::EndScene();

@@ -193,6 +193,11 @@ namespace Test3D
 		bool YawInitialized = false;
 		glm::vec3 BaseVisualRot = { 0.0f, 0.0f, 0.0f };
 		entt::entity VisualEntityHandle = entt::null;
+
+		std::vector<glm::vec3> PathWaypoints;
+		size_t CurrentWaypointIndex = 0;
+		float RepathTimer = 0.0f;
+		glm::vec3 MoveDirection = { 0.0f, 0.0f, 0.0f };
 	};
 
 	struct ZombieSpawnerComponent

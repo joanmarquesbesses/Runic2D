@@ -23,6 +23,7 @@ namespace Runic2D {
         bool s_ShowFlockingGrid = false;
         bool m_ShowCustomShadowCaster = false;
         bool m_ShowNavGrid = false;
+        bool m_ShowNavMesh3D = false;
         bool m_Show3DBounds = false;
         bool m_ShowEditorGizmos = true;
         uint32_t m_SelectedEntityID = 0xFFFFFFFFu;
@@ -47,6 +48,9 @@ namespace Runic2D {
 
         void SetShowNavGrid(bool show) { m_ShowNavGrid = show; }
         bool GetShowNavGrid() const { return m_ShowNavGrid; }
+
+        void SetShowNavMesh3D(bool show) { m_ShowNavMesh3D = show; }
+        bool GetShowNavMesh3D() const { return m_ShowNavMesh3D; }
 
         void SetShow3DBounds(bool show) { m_Show3DBounds = show; }
         bool GetShow3DBounds() const { return m_Show3DBounds; }

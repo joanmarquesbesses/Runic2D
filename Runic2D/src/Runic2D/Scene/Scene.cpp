@@ -24,6 +24,7 @@
 #include "Runic2D/Systems/Logic/LifetimeSystem.h"
 #include "Runic2D/Systems/AI/FlockingSystem.h"
 #include "Runic2D/Systems/AI/PathfindingSystem.h"
+#include "Runic2D/Systems/AI/NavMesh3DSystem.h"
 
 #include "Entity.h"
 #include "Components/CoreComponents.h"
@@ -49,6 +50,8 @@ namespace Runic2D {
 		AddSystem(CreateRef<ScriptingSystem>(), { SystemPhase::Logic });
 		// AI (Pathfinding)
 		AddSystem(CreateRef<PathfindingSystem>(), { SystemPhase::Logic });
+		// AI (NavMesh)
+		AddSystem(CreateRef<NavMesh3DSystem>(), { SystemPhase::Logic });
 		// AI (Flocking)
 		AddSystem(CreateRef<FlockingSystem>(), { SystemPhase::Logic });
 		// Movement
@@ -148,6 +151,12 @@ namespace Runic2D {
 			newRender3DSys->SetSpotShadowFadeStart(oldRender3DSys->GetSpotShadowFadeStart());
 			newRender3DSys->SetPointShadowMaxDistance(oldRender3DSys->GetPointShadowMaxDistance());
 			newRender3DSys->SetPointShadowFadeStart(oldRender3DSys->GetPointShadowFadeStart());
+		}
+
+		auto newNav3DSys = newScene->GetSystem<NavMesh3DSystem>();
+		auto oldNav3DSys = other->GetSystem<NavMesh3DSystem>();
+		if (newNav3DSys && oldNav3DSys) {
+			newNav3DSys->CopyFrom(*oldNav3DSys);
 		}
 
 		auto& srcSceneRegistry = other->m_Registry;
