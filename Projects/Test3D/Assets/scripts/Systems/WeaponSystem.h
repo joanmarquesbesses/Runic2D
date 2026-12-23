@@ -15,5 +15,6 @@ namespace Test3D
 
 	private:
 		entt::entity m_ImpactEmitterHandle = entt::null;
+		entt::entity m_BloodEmitterHandle = entt::null;
 	};
 }

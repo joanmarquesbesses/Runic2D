@@ -1,11 +1,11 @@
 Prefab: Runic2D Prefab
 Entities:
-  - EntityID: 4570942535634749646
+  - EntityID: 15154067999064177538
     TagComponent:
       Tag: Zombie
-      Order: 131
+      Order: 161
     TransformComponent:
-      Translation: [0, 0, 0]
+      Translation: [-1.9840629, 1.3312938, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
@@ -25,12 +25,12 @@ Entities:
       AllowSleeping: true
       IsContinuous: false
       CategoryBits: 1
-      MaskBits: 4294967295
+      MaskBits: 4294967119
       EnableContactEvents: false
       EnableSensorEvents: false
     CapsuleCollider3DComponent:
       Offset: [0, 0, 0]
-      Radius: 0.4
+      Radius: 0.2
       Height: 2.05
       Friction: 0
       Restitution: 0
@@ -56,16 +56,16 @@ Entities:
       DeathAnimSpeed: 1
       PointsOnHit: 10
       PointsOnKill: 100
-  - EntityID: 10801423209773415251
+  - EntityID: 18095031790298531041
     TagComponent:
       Tag: ZombieVisual
-      Order: 132
+      Order: 162
     TransformComponent:
       Translation: [0, -1, 0]
       Rotation: [0, 0, 0]
       Scale: [1, 1, 1]
     RelationshipComponent:
-      Parent: 4570942535634749646
+      Parent: 15154067999064177538
     Animator3DComponent:
       ClipIndex: 0
       ClipName: ""
@@ -78,16 +78,16 @@ Entities:
       Color: [1, 1, 1, 1]
       Visible: true
       CastShadows: true
-  - EntityID: 4750720858612702749
+  - EntityID: 2401746186033752294
     TagComponent:
-      Tag: Empty Entity
-      Order: 133
+      Tag: Hitbox_RightLeg
+      Order: 168
     TransformComponent:
-      Translation: [0.0019254702, 1.8069026, -0.024263315]
-      Rotation: [1.6857601, 0.047473468, 1.5743786]
+      Translation: [-0.123185396, 0.51387376, -0.047169432]
+      Rotation: [1.329366, -1.4386733, -1.396252]
       Scale: [1, 1, 1]
     RelationshipComponent:
-      Parent: 10801423209773415251
+      Parent: 18095031790298531041
     Rigidbody3DComponent:
       Type: 2
       Mass: 1
@@ -102,8 +102,128 @@ Entities:
       LockRotationZ: false
       AllowSleeping: true
       IsContinuous: false
-      CategoryBits: 8
-      MaskBits: 4294967295
+      CategoryBits: 512
+      MaskBits: 4294966320
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, -0.05, 0]
+      Radius: 0.11
+      Height: 1
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanRCalf_03
+      PositionOffset: [0.06, -0.04, 0]
+      RotationOffset: [0, 0, 98.5]
+      FollowRotation: true
+  - EntityID: 826055274063670833
+    TagComponent:
+      Tag: Hitbox_Torso
+      Order: 166
+    TransformComponent:
+      Translation: [0.0030434132, 1.3358432, -0.006334953]
+      Rotation: [1.868863, -1.3644509, 1.278486]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 18095031790298531041
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 512
+      MaskBits: 4294966320
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.15
+      Height: 0.85
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanSpine2_00
+      PositionOffset: [0.06, 0, 0]
+      RotationOffset: [0, 0, 90]
+      FollowRotation: true
+  - EntityID: 4303395213160959298
+    TagComponent:
+      Tag: Hitbox_LeftLeg
+      Order: 163
+    TransformComponent:
+      Translation: [0.15557742, 0.51732844, 0.006257411]
+      Rotation: [0.51024944, -1.4794781, -0.3923277]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 18095031790298531041
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 512
+      MaskBits: 4294966320
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, -0.05, 0]
+      Radius: 0.11
+      Height: 1
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanLLegCalf_052
+      PositionOffset: [0.06, -0.04, 0]
+      RotationOffset: [0, 0, 98.5]
+      FollowRotation: true
+  - EntityID: 14997596758839421289
+    TagComponent:
+      Tag: Hitbox_Head
+      Order: 167
+    TransformComponent:
+      Translation: [0.001940012, 1.8069766, -0.024484161]
+      Rotation: [1.6946864, 0.04801502, 1.5744833]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 18095031790298531041
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 256
+      MaskBits: 4294966320
       EnableContactEvents: false
       EnableSensorEvents: false
     SphereCollider3DComponent:
@@ -116,4 +236,84 @@ Entities:
       BoneName: Base HumanHead_09
       PositionOffset: [0, 0, 0]
       RotationOffset: [0, 0, 0]
+      FollowRotation: true
+  - EntityID: 11991030502652276228
+    TagComponent:
+      Tag: Hitbox_RightArm
+      Order: 164
+    TransformComponent:
+      Translation: [-0.27833605, 1.2902329, -0.038403213]
+      Rotation: [-0.9821669, -1.2540927, 0.74419296]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 18095031790298531041
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 512
+      MaskBits: 4294966320
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.077
+      Height: 0.8
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanRArmForearm_017
+      PositionOffset: [0.06, 0.06, 0]
+      RotationOffset: [9, 0, 78]
+      FollowRotation: true
+  - EntityID: 13591784486088382279
+    TagComponent:
+      Tag: Hitbox_LeftArm
+      Order: 165
+    TransformComponent:
+      Translation: [0.27928674, 1.301944, -0.010725632]
+      Rotation: [-1.680266, -1.1416771, 1.9835079]
+      Scale: [1, 1, 1]
+    RelationshipComponent:
+      Parent: 18095031790298531041
+    Rigidbody3DComponent:
+      Type: 2
+      Mass: 1
+      LinearDamping: 0.05
+      AngularDamping: 0.05
+      GravityFactor: 1
+      LockPositionX: false
+      LockPositionY: false
+      LockPositionZ: false
+      LockRotationX: false
+      LockRotationY: false
+      LockRotationZ: false
+      AllowSleeping: true
+      IsContinuous: false
+      CategoryBits: 512
+      MaskBits: 4294966320
+      EnableContactEvents: false
+      EnableSensorEvents: false
+    CapsuleCollider3DComponent:
+      Offset: [0, 0, 0]
+      Radius: 0.077
+      Height: 0.8
+      Friction: 0.5
+      Restitution: 0
+      IsTrigger: true
+    BoneAttachment3DComponent:
+      BoneName: Base HumanLArmForearm_035
+      PositionOffset: [0.07, 0.06, 0]
+      RotationOffset: [-8, 0, 74]
       FollowRotation: true

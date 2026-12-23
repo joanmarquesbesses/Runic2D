@@ -6,6 +6,7 @@
 #include "Runic2D/Core/Base/Core.h"
 #include "Runic2D/Scene/Components/ComponentRegistry.h"
 #include "Runic2D/Core/Input/InputManager.h"
+#include "Runic2D/Systems/Physics/Physics3DSystem.h"
 
 #include <cstring>
 
@@ -62,6 +63,7 @@ namespace Test3D
 		__declspec(dllexport) void InitRuntimeModule() {
 			Runic2D::ScriptEngine::SetScriptBinder(ScriptRegistry::BindScript);
 
+			// Game Actions
 			Runic2D::InputManager::BindAction("MoveForward", Runic2D::KeyCode::W, 0);
 			Runic2D::InputManager::BindAction("MoveBackward", Runic2D::KeyCode::S, 0);
 			Runic2D::InputManager::BindAction("MoveLeft", Runic2D::KeyCode::A, 0);
@@ -71,6 +73,10 @@ namespace Test3D
 			Runic2D::InputManager::BindAction("Fire", Runic2D::MouseButton::Left, 0);
 			Runic2D::InputManager::BindAction("Reload", Runic2D::KeyCode::R, 0);
 			Runic2D::InputManager::BindAction("Interact", Runic2D::KeyCode::E, 0);
+
+			// Game Physics Layers
+			Runic2D::Physics3DSystem::SetLayerName(8, "HitboxHead");
+			Runic2D::Physics3DSystem::SetLayerName(9, "HitboxBody");
 
 #ifndef R2D_DIST
 			Runic2D::ScriptEngine::SetScriptNamesGetter(ScriptRegistry::GetScriptNames);

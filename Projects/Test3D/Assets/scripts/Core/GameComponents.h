@@ -25,7 +25,9 @@ namespace Test3D
 			Projectile = 1 << 4,
 			Trigger = 1 << 5,
 			Environment = 1 << 6,
-			Item = 1 << 7
+			Item = 1 << 7,
+			HitboxHead = 1 << 8,
+			HitboxBody = 1 << 9
 		};
 	}
 

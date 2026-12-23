@@ -28,7 +28,7 @@ RenderSettings:
   ContactShadowSteps: 14
   Ambient3DColor: [0, 0, 0]
   Ambient3DIntensity: 1.004
-  SkyMode: 1
+  SkyMode: 0
   SkyZenithColor: [0.12, 0.34, 0.72]
   SkyHorizonColor: [0.55, 0.72, 0.9]
   SkyGroundColor: [0.18, 0.16, 0.14]
@@ -39,6 +39,13 @@ RenderSettings:
   SpotShadowFadeStart: 0.5
   PointShadowMaxDistance: 45
   PointShadowFadeStart: 0.75
+  Nav3DAgentRadius: 0.4
+  Nav3DAgentHeight: 1.8
+  Nav3DMaxSlopeDeg: 48
+  Nav3DMaxClimb: 0.4
+  Nav3DCellSize: 0.2
+  Nav3DCellHeight: 0.15
+  Nav3DAutoBakeOnPlay: true
 Entities:
   - EntityID: 13481254037928397487
     TagComponent:
@@ -189,7 +196,7 @@ Entities:
       ClassName: Test3DLevelManager
     Round Manager:
       ZombiePrefabPath: prefabs/zombi/Zombie.r2dprefab
-      StartingZombies: 6
+      StartingZombies: 0
       ZombiesPerRoundIncrement: 4
       MaxAliveZombies: 24
       SpawnInterval: 1.5

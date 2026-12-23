@@ -177,6 +177,76 @@ namespace Test3D
 			return emitterEntity;
 		}
 
+		Runic2D::Entity EnsureBloodEmitter(Runic2D::Scene* scene, entt::entity& handle)
+		{
+			auto& registry = scene->GetEntityRegistry();
+			if (handle != entt::null && registry.valid(handle))
+				return { handle, scene };
+
+			Runic2D::Entity emitterEntity = scene->CreateEntity("WeaponBloodEmitter");
+			auto& pe = emitterEntity.AddComponent<Runic2D::ParticleEmitter3DComponent>();
+			pe.Playing = false;
+			pe.Looping = false;
+			pe.AdditiveBlend = false; // Important perquè la sang sigui fosca i no brilli com un làser
+			pe.MaxParticles = 512;
+			pe.EmissionRate = 0.0f;
+			pe.Shape = Runic2D::ParticleEmitter3DComponent::EmitterShape::Cone;
+			pe.ShapeExtents = { 0.06f, 0.75f, 0.06f };
+			pe.VelocityMin = { -1.1f, 0.8f, -1.1f };
+			pe.VelocityMax = { 1.1f, 3.2f,  1.1f };
+			pe.Gravity = { 0.0f, -15.0f, 0.0f };
+			pe.LifeTimeMin = 0.16f;
+			pe.LifeTimeMax = 0.42f;
+			pe.SizeBegin = 0.12f;
+			pe.SizeEnd = 0.02f;
+			pe.RotationSpeed = 6.0f;
+			pe.ColorBegin = { 0.72f, 0.02f, 0.02f, 0.95f };
+			pe.ColorEnd = { 0.22f, 0.00f, 0.00f, 0.0f };
+			pe.EmissiveIntensity = 0.10f;
+			pe.SoftCircleFallback = true;
+
+			handle = (entt::entity)emitterEntity;
+			return emitterEntity;
+		}
+
+		Runic2D::Entity FindZombieEntityFromHit(Runic2D::Entity hitEntity)
+		{
+			Runic2D::Entity cur = hitEntity;
+			while (cur)
+			{
+				if (cur.HasComponent<ZombieComponent>())
+					return cur;
+
+				if (!cur.HasComponent<Runic2D::RelationshipComponent>())
+					break;
+
+				entt::entity parentID = cur.GetComponent<Runic2D::RelationshipComponent>().Parent;
+				if (parentID == entt::null)
+					break;
+				cur = { parentID, cur.GetScene() };
+			}
+			return {};
+		}
+
+		bool HasChildHitboxes(Runic2D::Entity entity)
+		{
+			if (!entity || !entity.HasComponent<Runic2D::RelationshipComponent>())
+				return false;
+
+			Runic2D::Scene* scene = entity.GetScene();
+			entt::entity childID = entity.GetComponent<Runic2D::RelationshipComponent>().FirstChild;
+			while (childID != entt::null)
+			{
+				Runic2D::Entity child{ childID, scene };
+				if (child.HasComponent<Runic2D::BoneAttachment3DComponent>())
+					return true;
+				if (HasChildHitboxes(child))
+					return true;
+				childID = child.GetComponent<Runic2D::RelationshipComponent>().NextSibling;
+			}
+			return false;
+		}
+
 		glm::vec3 NormalToEulerYX(const glm::vec3& normal)
 		{
 			glm::vec3 n = glm::normalize(normal);
@@ -192,6 +262,7 @@ namespace Test3D
 			return;
 
 		EnsureImpactEmitter(scene, m_ImpactEmitterHandle);
+		EnsureBloodEmitter(scene, m_BloodEmitterHandle);
 
 		auto view = scene->GetEntityRegistry().view<WeaponComponent>();
 		for (auto entityID : view)
@@ -337,29 +408,107 @@ namespace Test3D
 							PhysicsLayers::Default |
 							PhysicsLayers::Static |
 							PhysicsLayers::Environment |
-							PhysicsLayers::Enemy;
+							PhysicsLayers::Enemy |
+							PhysicsLayers::HitboxHead |
+							PhysicsLayers::HitboxBody;
 
-						Runic2D::RaycastHit3D hit;
-						if (physics->Raycast(camPos, rayDir, weapon.Range, hit, shootMask, false, ownerPlayer))
+						Runic2D::RaycastHit3D finalHit{};
+						bool hasFinalHit = false;
+						bool hitZombie = false;
+						bool isHeadshot = false;
+						Runic2D::Entity hitZombieEntity{};
+
+						glm::vec3 rayOrigin = camPos;
+						float remainingDist = weapon.Range;
+						Runic2D::Entity ignoreEnt = ownerPlayer;
+
+						// Bucle curt per travessar la càpsula física externa del zombi (Default) i impactar a la hitbox real (Head/Body)
+						for (int step = 0; step < 8 && remainingDist > 0.01f; ++step)
 						{
-							Runic2D::Entity emitter = EnsureImpactEmitter(scene, m_ImpactEmitterHandle);
-							auto& emitterTc = emitter.GetComponent<Runic2D::TransformComponent>();
-							emitterTc.SetTranslation(hit.Point + hit.Normal * 0.02f);
-							emitterTc.SetRotation(NormalToEulerYX(hit.Normal));
+							Runic2D::RaycastHit3D hit;
+							if (!physics->Raycast(rayOrigin, rayDir, remainingDist, hit, shootMask, true, ignoreEnt))
+								break;
 
-							auto& pe = emitter.GetComponent<Runic2D::ParticleEmitter3DComponent>();
-							pe.EmitBurst(18);
-
-							if (hit.HitEntity && hit.HitEntity.HasComponent<HealthComponent>())
+							Runic2D::Entity hitEnt = hit.HitEntity;
+							if (!hitEnt)
 							{
-								auto& hp = hit.HitEntity.GetComponent<HealthComponent>();
-								const bool wasAlive = (hp.CurrentHealth > 0.0f);
-								hp.CurrentHealth = std::max(0.0f, hp.CurrentHealth - weapon.Damage);
+								finalHit = hit;
+								hasFinalHit = true;
+								break;
+							}
 
-								if (wasAlive && ownerPlayer.HasComponent<PlayerStatsComponent>() && hit.HitEntity.HasComponent<ZombieComponent>())
+							uint32_t hitCategory = 0u;
+							if (hitEnt.HasComponent<Runic2D::Rigidbody3DComponent>())
+								hitCategory = hitEnt.GetComponent<Runic2D::Rigidbody3DComponent>().CategoryBits;
+
+							const bool hitHeadLayer = (hitCategory & PhysicsLayers::HitboxHead) != 0u;
+							const bool hitBodyLayer = (hitCategory & PhysicsLayers::HitboxBody) != 0u;
+
+							if (Runic2D::Entity zEnt = FindZombieEntityFromHit(hitEnt))
+							{
+								const auto& zc = zEnt.GetComponent<ZombieComponent>();
+								if (zc.State == ZombieState::Dead)
+								{
+									rayOrigin = hit.Point;
+									remainingDist -= hit.Distance;
+									ignoreEnt = hitEnt;
+									continue;
+								}
+
+								// Si toca la càpsula de moviment del zombi i té hitboxes d'ossos, seguim cap endins
+								if (!hitHeadLayer && !hitBodyLayer && hitEnt == zEnt && HasChildHitboxes(zEnt))
+								{
+									rayOrigin = hit.Point;
+									remainingDist -= hit.Distance;
+									ignoreEnt = hitEnt;
+									continue;
+								}
+
+								hitZombie = true;
+								isHeadshot = hitHeadLayer;
+								hitZombieEntity = zEnt;
+								finalHit = hit;
+								hasFinalHit = true;
+								break;
+							}
+
+							// Paret, terra o obstacle estàtic
+							finalHit = hit;
+							hasFinalHit = true;
+							break;
+						}
+
+						if (hasFinalHit)
+						{
+							if (hitZombie)
+							{
+								Runic2D::Entity bloodEmitter = EnsureBloodEmitter(scene, m_BloodEmitterHandle);
+								auto& emitterTc = bloodEmitter.GetComponent<Runic2D::TransformComponent>();
+								emitterTc.SetTranslation(finalHit.Point + finalHit.Normal * 0.03f);
+								emitterTc.SetRotation(NormalToEulerYX(finalHit.Normal));
+								bloodEmitter.GetComponent<Runic2D::ParticleEmitter3DComponent>().EmitBurst(isHeadshot ? 28u : 16u);
+							}
+							else
+							{
+								Runic2D::Entity emitter = EnsureImpactEmitter(scene, m_ImpactEmitterHandle);
+								auto& emitterTc = emitter.GetComponent<Runic2D::TransformComponent>();
+								emitterTc.SetTranslation(finalHit.Point + finalHit.Normal * 0.02f);
+								emitterTc.SetRotation(NormalToEulerYX(finalHit.Normal));
+								emitter.GetComponent<Runic2D::ParticleEmitter3DComponent>().EmitBurst(18u);
+							}
+
+							Runic2D::Entity targetHealthEntity = hitZombie ? hitZombieEntity : finalHit.HitEntity;
+							if (targetHealthEntity && targetHealthEntity.HasComponent<HealthComponent>())
+							{
+								auto& hp = targetHealthEntity.GetComponent<HealthComponent>();
+								const bool wasAlive = (hp.CurrentHealth > 0.0f);
+								const float damageMult = isHeadshot ? 5.0f : 1.0f;
+								hp.CurrentHealth = std::max(0.0f, hp.CurrentHealth - weapon.Damage * damageMult);
+
+								if (wasAlive && ownerPlayer.HasComponent<PlayerStatsComponent>() && targetHealthEntity.HasComponent<ZombieComponent>())
 								{
 									auto& stats = ownerPlayer.GetComponent<PlayerStatsComponent>();
-									const auto& zc = hit.HitEntity.GetComponent<ZombieComponent>();
+									const auto& zc = targetHealthEntity.GetComponent<ZombieComponent>();
 									int gainedPoints = zc.PointsOnHit;
 									stats.Points += zc.PointsOnHit;
 									stats.HitmarkerTimer = 0.12f;
@@ -367,21 +516,24 @@ namespace Test3D
 									const bool killed = (hp.CurrentHealth <= 0.0f);
 									if (killed)
 									{
-										gainedPoints += zc.PointsOnKill;
-										stats.Points += zc.PointsOnKill;
+										int killBonus = isHeadshot ? (zc.PointsOnKill + 50) : zc.PointsOnKill;
+										gainedPoints += killBonus;
+										stats.Points += killBonus;
 										stats.Kills++;
 									}
 
-									// Enretirem 15 cm cap a la càmera i pugem una mica perquè no quedi dins la malla del zombi
-									glm::vec3 spawnPos = hit.Point - rayDir * 0.15f + glm::vec3(0.0f, 0.25f, 0.0f);
+									glm::vec3 spawnPos = finalHit.Point - rayDir * 0.15f + glm::vec3(0.0f, 0.25f, 0.0f);
 									if (killed)
 									{
+										glm::vec4 color = isHeadshot
+											? glm::vec4{ 1.0f, 0.25f, 0.20f, 1.0f }
+										: glm::vec4{ 1.0f, 0.84f, 0.20f, 1.0f };
 										FloatingTextSystem::Spawn(
 											scene,
 											spawnPos,
 											"+" + std::to_string(gainedPoints),
-											{ 1.0f, 0.84f, 0.20f, 1.0f },
-											0.38f,
+											color,
+											isHeadshot ? 0.44f : 0.38f,
 											1.05f
 										);
 									}
@@ -399,7 +551,7 @@ namespace Test3D
 								}
 
 								if (hp.CurrentHealth <= 0.0f && hp.DestroyOnDeath)
-									hit.HitEntity.Destroy();
+									targetHealthEntity.Destroy();
 							}
 						}
 					}
