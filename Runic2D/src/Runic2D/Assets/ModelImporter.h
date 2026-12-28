@@ -39,14 +39,20 @@ namespace Runic2D {
 		int EmissiveTextureIndex = -1;
 	};
 
+	struct ImportedGeometryData
+	{
+		std::vector<MeshVertex> Vertices;
+		std::vector<uint32_t> Indices;
+		AABB BoundingBox;
+		bool HasSkinData = false;
+	};
+
 	struct ImportedSubmeshData
 	{
 		std::string Name;
-		std::vector<MeshVertex> Vertices;
-		std::vector<uint32_t> Indices;
+		int GeometryIndex = -1;
 		uint32_t MaterialIndex = 0;
 		glm::mat4 LocalTransform = glm::mat4(1.0f);
-		AABB BoundingBox;
 		bool IsSkinned = false;
 		int NodeIndex = -1;
 	};
@@ -54,6 +60,7 @@ namespace Runic2D {
 	struct ImportedModelData
 	{
 		bool Success = false;
+		std::vector<ImportedGeometryData> Geometries;
 		std::vector<ImportedSubmeshData> Submeshes;
 		std::vector<ImportedMaterialData> Materials;
 		std::vector<ImportedTextureData> Textures;

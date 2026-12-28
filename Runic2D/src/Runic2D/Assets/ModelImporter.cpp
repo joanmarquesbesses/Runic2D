@@ -329,6 +329,115 @@ namespace Runic2D {
 				return matIdx;
 			};
 
+		std::unordered_map<const cgltf_primitive*, int> geometryCache;
+
+		auto getOrCreateGeometry = [&](const cgltf_primitive& prim) -> int
+			{
+				auto it = geometryCache.find(&prim);
+				if (it != geometryCache.end())
+					return it->second;
+
+				const cgltf_accessor* posAcc = nullptr;
+				const cgltf_accessor* normAcc = nullptr;
+				const cgltf_accessor* uvAcc = nullptr;
+				const cgltf_accessor* tanAcc = nullptr;
+				const cgltf_accessor* jointsAcc = nullptr;
+				const cgltf_accessor* weightsAcc = nullptr;
+
+				for (cgltf_size a = 0; a < prim.attributes_count; ++a)
+				{
+					const cgltf_attribute& attr = prim.attributes[a];
+					if (attr.type == cgltf_attribute_type_position)
+						posAcc = attr.data;
+					else if (attr.type == cgltf_attribute_type_normal)
+						normAcc = attr.data;
+					else if (attr.type == cgltf_attribute_type_texcoord && attr.index == 0)
+						uvAcc = attr.data;
+					else if (attr.type == cgltf_attribute_type_tangent)
+						tanAcc = attr.data;
+					else if (attr.type == cgltf_attribute_type_joints && attr.index == 0)
+						jointsAcc = attr.data;
+					else if (attr.type == cgltf_attribute_type_weights && attr.index == 0)
+						weightsAcc = attr.data;
+				}
+
+				if (!posAcc || posAcc->count == 0)
+				{
+					geometryCache[&prim] = -1;
+					return -1;
+				}
+
+				ImportedGeometryData geom;
+				geom.HasSkinData = (jointsAcc != nullptr && weightsAcc != nullptr);
+				geom.Vertices.resize(posAcc->count);
+
+				for (cgltf_size v = 0; v < posAcc->count; ++v)
+				{
+					MeshVertex& vert = geom.Vertices[v];
+					cgltf_accessor_read_float(posAcc, v, glm::value_ptr(vert.Position), 3);
+					geom.BoundingBox.Expand(vert.Position);
+
+					if (normAcc)
+						cgltf_accessor_read_float(normAcc, v, glm::value_ptr(vert.Normal), 3);
+
+					if (uvAcc)
+					{
+						cgltf_accessor_read_float(uvAcc, v, glm::value_ptr(vert.TexCoord), 2);
+						// glTF té UV origen a dalt-esquerra; fem flip per coincidir amb stb_image flip=true
+						vert.TexCoord.y = 1.0f - vert.TexCoord.y;
+					}
+
+					if (tanAcc)
+					{
+						float t4[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
+						cgltf_accessor_read_float(tanAcc, v, t4, 4);
+						vert.Tangent = { t4[0], t4[1], t4[2], t4[3] };
+					}
+
+					if (geom.HasSkinData)
+					{
+						cgltf_uint j4[4] = { 0, 0, 0, 0 };
+						float w4[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+						cgltf_accessor_read_uint(jointsAcc, v, j4, 4);
+						cgltf_accessor_read_float(weightsAcc, v, w4, 4);
+
+						float wSum = w4[0] + w4[1] + w4[2] + w4[3];
+						if (wSum > 0.0001f)
+						{
+							for (int k = 0; k < 4; ++k)
+							{
+								w4[k] /= wSum;
+								vert.BoneIDs[k] = (w4[k] > 0.0f && j4[k] < MAX_BONES_3D) ? (int)j4[k] : -1;
+								vert.BoneWeights[k] = (vert.BoneIDs[k] >= 0) ? w4[k] : 0.0f;
+							}
+						}
+					}
+				}
+
+				if (prim.indices)
+				{
+					geom.Indices.resize(prim.indices->count);
+					for (cgltf_size idx = 0; idx < prim.indices->count; ++idx)
+						geom.Indices[idx] = (uint32_t)cgltf_accessor_read_index(prim.indices, idx);
+				}
+				else
+				{
+					geom.Indices.resize(posAcc->count);
+					for (cgltf_size idx = 0; idx < posAcc->count; ++idx)
+						geom.Indices[idx] = (uint32_t)idx;
+				}
+
+				if (!normAcc)
+					Utils::ComputeNormals(geom.Vertices, geom.Indices);
+				if (!tanAcc)
+					Utils::ComputeTangents(geom.Vertices, geom.Indices);
+
+				int geomIdx = (int)result.Geometries.size();
+				result.Geometries.push_back(std::move(geom));
+				geometryCache[&prim] = geomIdx;
+				return geomIdx;
+			};
+
 		auto processMesh = [&](const cgltf_mesh* mesh, const glm::mat4& worldMatrix, const std::string& nodeName, bool isSkinned, int nodeIndex)
 			{
 				for (cgltf_size p = 0; p < mesh->primitives_count; ++p)
@@ -337,102 +446,17 @@ namespace Runic2D {
 					if (prim.type != cgltf_primitive_type_triangles)
 						continue;
 
-					const cgltf_accessor* posAcc = nullptr;
-					const cgltf_accessor* normAcc = nullptr;
-					const cgltf_accessor* uvAcc = nullptr;
-					const cgltf_accessor* tanAcc = nullptr;
-					const cgltf_accessor* jointsAcc = nullptr;
-					const cgltf_accessor* weightsAcc = nullptr;
-
-					for (cgltf_size a = 0; a < prim.attributes_count; ++a)
-					{
-						const cgltf_attribute& attr = prim.attributes[a];
-						if (attr.type == cgltf_attribute_type_position)
-							posAcc = attr.data;
-						else if (attr.type == cgltf_attribute_type_normal)
-							normAcc = attr.data;
-						else if (attr.type == cgltf_attribute_type_texcoord && attr.index == 0)
-							uvAcc = attr.data;
-						else if (attr.type == cgltf_attribute_type_tangent)
-							tanAcc = attr.data;
-						else if (attr.type == cgltf_attribute_type_joints && attr.index == 0)
-							jointsAcc = attr.data;
-						else if (attr.type == cgltf_attribute_type_weights && attr.index == 0)
-							weightsAcc = attr.data;
-					}
-
-					if (!posAcc || posAcc->count == 0)
+					int geomIdx = getOrCreateGeometry(prim);
+					if (geomIdx < 0)
 						continue;
 
 					ImportedSubmeshData submesh;
 					submesh.Name = mesh->name ? mesh->name : nodeName;
-					submesh.IsSkinned = isSkinned && (jointsAcc != nullptr && weightsAcc != nullptr);
+					submesh.GeometryIndex = geomIdx;
+					submesh.IsSkinned = isSkinned && result.Geometries[geomIdx].HasSkinData;
 					submesh.NodeIndex = nodeIndex;
 					submesh.LocalTransform = submesh.IsSkinned ? glm::mat4(1.0f) : worldMatrix;
 					submesh.MaterialIndex = getOrCreateMaterial(prim.material);
-					submesh.Vertices.resize(posAcc->count);
-
-					for (cgltf_size v = 0; v < posAcc->count; ++v)
-					{
-						MeshVertex& vert = submesh.Vertices[v];
-						cgltf_accessor_read_float(posAcc, v, glm::value_ptr(vert.Position), 3);
-						submesh.BoundingBox.Expand(vert.Position);
-
-						if (normAcc)
-							cgltf_accessor_read_float(normAcc, v, glm::value_ptr(vert.Normal), 3);
-
-						if (uvAcc)
-						{
-							cgltf_accessor_read_float(uvAcc, v, glm::value_ptr(vert.TexCoord), 2);
-							// glTF té UV origen a dalt-esquerra; fem flip per coincidir amb stb_image flip=true
-							vert.TexCoord.y = 1.0f - vert.TexCoord.y;
-						}
-
-						if (tanAcc)
-						{
-							float t4[4] = { 1.0f, 0.0f, 0.0f, 1.0f };
-							cgltf_accessor_read_float(tanAcc, v, t4, 4);
-							vert.Tangent = { t4[0], t4[1], t4[2], t4[3] };
-						}
-
-						if (submesh.IsSkinned)
-						{
-							cgltf_uint j4[4] = { 0, 0, 0, 0 };
-							float w4[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-							cgltf_accessor_read_uint(jointsAcc, v, j4, 4);
-							cgltf_accessor_read_float(weightsAcc, v, w4, 4);
-
-							float wSum = w4[0] + w4[1] + w4[2] + w4[3];
-							if (wSum > 0.0001f)
-							{
-								for (int k = 0; k < 4; ++k)
-								{
-									w4[k] /= wSum;
-									vert.BoneIDs[k] = (w4[k] > 0.0f && j4[k] < MAX_BONES_3D) ? (int)j4[k] : -1;
-									vert.BoneWeights[k] = (vert.BoneIDs[k] >= 0) ? w4[k] : 0.0f;
-								}
-							}
-						}
-					}
-
-					if (prim.indices)
-					{
-						submesh.Indices.resize(prim.indices->count);
-						for (cgltf_size idx = 0; idx < prim.indices->count; ++idx)
-							submesh.Indices[idx] = (uint32_t)cgltf_accessor_read_index(prim.indices, idx);
-					}
-					else
-					{
-						submesh.Indices.resize(posAcc->count);
-						for (cgltf_size idx = 0; idx < posAcc->count; ++idx)
-							submesh.Indices[idx] = (uint32_t)idx;
-					}
-
-					if (!normAcc)
-						Utils::ComputeNormals(submesh.Vertices, submesh.Indices);
-					if (!tanAcc)
-						Utils::ComputeTangents(submesh.Vertices, submesh.Indices);
-
 					result.Submeshes.push_back(std::move(submesh));
 				}
 			};
@@ -547,10 +571,11 @@ namespace Runic2D {
 				// Precalculem les AABB locals de cada os (en espai de l'os) i l'AABB de la Bind Pose
 				for (const auto& sub : result.Submeshes)
 				{
-					if (!sub.IsSkinned)
+					if (!sub.IsSkinned || sub.GeometryIndex < 0 || sub.GeometryIndex >= (int)result.Geometries.size())
 						continue;
 
-					for (const auto& vert : sub.Vertices)
+					const auto& verts = result.Geometries[sub.GeometryIndex].Vertices;
+					for (const auto& vert : verts)
 					{
 						float totalWeight = 0.0f;
 						for (int k = 0; k < 4; ++k)
@@ -755,10 +780,17 @@ namespace Runic2D {
 			}
 		}
 
+		struct ObjSubmeshBuild
+		{
+			std::string Name;
+			uint32_t MaterialIndex = 0;
+			ImportedGeometryData Geom;
+		};
+
 		for (const auto& shape : shapes)
 		{
 			// Agrupem les cares per material_id per suportar múltiples materials dins d'un mateix shape
-			std::unordered_map<int, ImportedSubmeshData> submeshesByMat;
+			std::unordered_map<int, ObjSubmeshBuild> submeshesByMat;
 			std::unordered_map<int, std::unordered_map<ObjIndexKey, uint32_t, ObjIndexKeyHash>> vertexMaps;
 
 			size_t indexOffset = 0;
@@ -776,11 +808,11 @@ namespace Runic2D {
 				int matID = (f < shape.mesh.material_ids.size()) ? shape.mesh.material_ids[f] : -1;
 				int resolvedMatID = (matID >= 0 && matID < (int)result.Materials.size()) ? matID : 0;
 
-				auto& submesh = submeshesByMat[resolvedMatID];
-				if (submesh.Name.empty())
+				auto& build = submeshesByMat[resolvedMatID];
+				if (build.Name.empty())
 				{
-					submesh.Name = shape.name.empty() ? "Submesh" : shape.name;
-					submesh.MaterialIndex = (uint32_t)resolvedMatID;
+					build.Name = shape.name.empty() ? "Submesh" : shape.name;
+					build.MaterialIndex = (uint32_t)resolvedMatID;
 				}
 
 				auto& uniqueVerts = vertexMaps[resolvedMatID];
@@ -793,7 +825,7 @@ namespace Runic2D {
 					auto found = uniqueVerts.find(key);
 					if (found != uniqueVerts.end())
 					{
-						submesh.Indices.push_back(found->second);
+						build.Geom.Indices.push_back(found->second);
 						continue;
 					}
 
@@ -805,7 +837,7 @@ namespace Runic2D {
 							attrib.vertices[3 * idx.vertex_index + 1],
 							attrib.vertices[3 * idx.vertex_index + 2]
 						};
-						submesh.BoundingBox.Expand(vert.Position);
+						build.Geom.BoundingBox.Expand(vert.Position);
 					}
 
 					if (idx.normal_index >= 0 && hasNormals)
@@ -825,24 +857,31 @@ namespace Runic2D {
 						};
 					}
 
-					uint32_t newIndex = (uint32_t)submesh.Vertices.size();
-					submesh.Vertices.push_back(vert);
+					uint32_t newIndex = (uint32_t)build.Geom.Vertices.size();
+					build.Geom.Vertices.push_back(vert);
 					uniqueVerts[key] = newIndex;
-					submesh.Indices.push_back(newIndex);
+					build.Geom.Indices.push_back(newIndex);
 				}
 
 				indexOffset += fv;
 			}
 
-			for (auto& [matIdx, submesh] : submeshesByMat)
+			for (auto& [matIdx, build] : submeshesByMat)
 			{
-				if (submesh.Indices.empty())
+				if (build.Geom.Indices.empty())
 					continue;
 
 				if (!hasNormals)
-					Utils::ComputeNormals(submesh.Vertices, submesh.Indices);
-				Utils::ComputeTangents(submesh.Vertices, submesh.Indices);
+					Utils::ComputeNormals(build.Geom.Vertices, build.Geom.Indices);
+				Utils::ComputeTangents(build.Geom.Vertices, build.Geom.Indices);
 
+				int geomIdx = (int)result.Geometries.size();
+				result.Geometries.push_back(std::move(build.Geom));
+
+				ImportedSubmeshData submesh;
+				submesh.Name = std::move(build.Name);
+				submesh.GeometryIndex = geomIdx;
+				submesh.MaterialIndex = build.MaterialIndex;
 				result.Submeshes.push_back(std::move(submesh));
 			}
 		}

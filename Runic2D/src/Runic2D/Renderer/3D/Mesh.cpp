@@ -103,34 +103,20 @@ namespace Runic2D {
 							self->m_Materials.push_back(mat);
 						}
 
-						// 3. Crear Submeshes (VAO / VBO / IBO)
-						self->m_Submeshes.clear();
-						self->m_Submeshes.reserve(importedPtr->Submeshes.size());
-						self->m_BoundingBox = AABB();
+						// 3. Crear VAOs compartits per geometria única (VBO / IBO)
+						std::vector<Ref<VertexArray>> gpuVAOs(importedPtr->Geometries.size(), nullptr);
+						std::vector<std::vector<glm::vec3>> collisionPositionsCache(importedPtr->Geometries.size());
 
-						for (const auto& subData : importedPtr->Submeshes)
+						for (size_t g = 0; g < importedPtr->Geometries.size(); ++g)
 						{
-							if (subData.Vertices.empty() || subData.Indices.empty())
+							const auto& geom = importedPtr->Geometries[g];
+							if (geom.Vertices.empty() || geom.Indices.empty())
 								continue;
 
-							Submesh sub;
-							sub.Name = subData.Name;
-							sub.MaterialIndex = subData.MaterialIndex;
-							sub.VertexCount = (uint32_t)subData.Vertices.size();
-							sub.IndexCount = (uint32_t)subData.Indices.size();
-							sub.LocalTransform = subData.LocalTransform;
-							sub.BoundingBox = subData.BoundingBox;
-							sub.IsSkinned = subData.IsSkinned;
-							sub.NodeIndex = subData.NodeIndex;
-							sub.CollisionPositions.reserve(subData.Vertices.size());
-							for (const auto& v : subData.Vertices)
-								sub.CollisionPositions.push_back(v.Position);
-							sub.CollisionIndices = subData.Indices;
-
-							sub.VAO = VertexArray::Create();
+							Ref<VertexArray> vao = VertexArray::Create();
 							Ref<VertexBuffer> vb = VertexBuffer::Create(
-								subData.Vertices.data(),
-								(uint32_t)(subData.Vertices.size() * sizeof(MeshVertex))
+								geom.Vertices.data(),
+								(uint32_t)(geom.Vertices.size() * sizeof(MeshVertex))
 							);
 
 							vb->SetLayout({
@@ -140,14 +126,49 @@ namespace Runic2D {
 								{ ShaderDataType::Float4, "a_Tangent"     },
 								{ ShaderDataType::Int4,   "a_BoneIDs"     },
 								{ ShaderDataType::Float4, "a_BoneWeights" }
-							});
+								});
 
-							sub.VAO->AddVertexBuffer(vb);
+							vao->AddVertexBuffer(vb);
 							if (auto instanceVB = Renderer3D::GetInstanceVertexBuffer())
-								sub.VAO->AddVertexBuffer(instanceVB);
+								vao->AddVertexBuffer(instanceVB);
 
-							Ref<IndexBuffer> ib = IndexBuffer::Create(subData.Indices.data(), (uint32_t)subData.Indices.size());
-							sub.VAO->SetIndexBuffer(ib);
+							Ref<IndexBuffer> ib = IndexBuffer::Create(geom.Indices.data(), (uint32_t)geom.Indices.size());
+							vao->SetIndexBuffer(ib);
+
+							gpuVAOs[g] = vao;
+
+							collisionPositionsCache[g].reserve(geom.Vertices.size());
+							for (const auto& v : geom.Vertices)
+								collisionPositionsCache[g].push_back(v.Position);
+						}
+
+						// 4. Instanciar els Submeshes apuntant als VAOs compartits
+						self->m_Submeshes.clear();
+						self->m_Submeshes.reserve(importedPtr->Submeshes.size());
+						self->m_BoundingBox = AABB();
+
+						for (const auto& subData : importedPtr->Submeshes)
+						{
+							if (subData.GeometryIndex < 0 || subData.GeometryIndex >= (int)importedPtr->Geometries.size())
+								continue;
+
+							const auto& geom = importedPtr->Geometries[subData.GeometryIndex];
+							const Ref<VertexArray>& vao = gpuVAOs[subData.GeometryIndex];
+							if (!vao)
+								continue;
+
+							Submesh sub;
+							sub.Name = subData.Name;
+							sub.VAO = vao;
+							sub.MaterialIndex = subData.MaterialIndex;
+							sub.VertexCount = (uint32_t)geom.Vertices.size();
+							sub.IndexCount = (uint32_t)geom.Indices.size();
+							sub.LocalTransform = subData.LocalTransform;
+							sub.BoundingBox = geom.BoundingBox;
+							sub.IsSkinned = subData.IsSkinned;
+							sub.NodeIndex = subData.NodeIndex;
+							sub.CollisionPositions = collisionPositionsCache[subData.GeometryIndex];
+							sub.CollisionIndices = geom.Indices;
 
 							if (sub.BoundingBox.IsValid())
 							{
@@ -162,7 +183,7 @@ namespace Runic2D {
 
 						self->m_Skeleton = std::move(importedPtr->Skeleton);
 						self->m_LoadState = AssetLoadState::Loaded;
-						R2D_CORE_INFO("Mesh carregat: '{0}' ({1} submeshes, {2} materials)", pathCopy, self->m_Submeshes.size(), self->m_Materials.size());
+						R2D_CORE_INFO("Mesh carregat: '{0}' ({1} submeshes, {2} VAOs únics, {3} materials)", pathCopy, self->m_Submeshes.size(), importedPtr->Geometries.size(), self->m_Materials.size());
 				});
 		});
 	}
