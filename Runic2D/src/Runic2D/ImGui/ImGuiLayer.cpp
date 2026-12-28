@@ -41,27 +41,33 @@ namespace Runic2D
 		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 
+		Application& app = Application::Get();
+		GLFWwindow* window = static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
+
+		float xscale = 1.0f, yscale = 1.0f;
+		glfwGetWindowContentScale(window, &xscale, &yscale);
+		float dpiScale = (xscale > 1.0f) ? (1.0f + (xscale - 1.0f) * 0.5f) : 1.0f;
+
 		io.Fonts->Clear();
-		
+
 		std::string fontPathRegular = (Runic2D::Project::GetEngineResourcesDirectory() / "Fonts/Inter/Inter_18pt-Regular.ttf").string();
 		std::string fontPathBold = (Runic2D::Project::GetEngineResourcesDirectory() / "Fonts/Inter/Inter_18pt-Bold.ttf").string();
 
-		io.FontDefault = io.Fonts->AddFontFromFileTTF(fontPathRegular.c_str(), 16.0f);
-		io.Fonts->AddFontFromFileTTF(fontPathBold.c_str(), 16.0f);
+		float fontSize = 16.0f * dpiScale;
+		io.FontDefault = io.Fonts->AddFontFromFileTTF(fontPathRegular.c_str(), fontSize);
+		io.Fonts->AddFontFromFileTTF(fontPathBold.c_str(), fontSize);
 
 		//Style setup
 		SetDarkThemeColors(); // Set ImGui style
+		ImGuiStyle& style = ImGui::GetStyle();
+		style.ScaleAllSizes(dpiScale);
 
 		// When viewports are enabled we tweak WindowRounding/WindowBg so platform windows can look identical to regular ones.
-		ImGuiStyle& style = ImGui::GetStyle();
 		if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
 		{
 			style.WindowRounding = 0.0f;
 			style.Colors[ImGuiCol_WindowBg].w = 1.0f;
 		}
-
-		Application& app = Application::Get();
-		GLFWwindow* window = static_cast<GLFWwindow*>(app.GetWindow().GetNativeWindow());
 
 		//Set up ImGui for GLFW and OpenGL
 		ImGui_ImplGlfw_InitForOpenGL(window, true);

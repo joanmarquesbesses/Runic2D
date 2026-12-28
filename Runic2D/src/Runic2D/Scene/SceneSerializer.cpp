@@ -273,6 +273,7 @@ namespace Runic2D {
 			out << YAML::Key << "BloomIterations" << YAML::Value << pp.BloomIterations;
 			out << YAML::Key << "BloomIntensity" << YAML::Value << pp.BloomIntensity;
 			out << YAML::Key << "BloomThreshold" << YAML::Value << pp.BloomThreshold;
+			out << YAML::Key << "BloomDownsample" << YAML::Value << pp.BloomDownsample;
 			out << YAML::Key << "ShadowBlurIterations" << YAML::Value << renderSys->GetShadowBlurIterations();
 			out << YAML::Key << "AntiAliasingMode" << YAML::Value << (int)pp.AAMode;
 			out << YAML::Key << "AAEdgeThreshold" << YAML::Value << pp.AAEdgeThreshold;
@@ -353,7 +354,7 @@ namespace Runic2D {
 		BufferStreamWriter out;
 
 		// 1. Escrivim capçalera i versió numèrica del format binari
-		static constexpr uint32_t s_CurrentBinaryVersion = 5;
+		static constexpr uint32_t s_CurrentBinaryVersion = 6;
 		out.WriteString("R2DBV");
 		out.WriteRaw(s_CurrentBinaryVersion);
 
@@ -421,6 +422,7 @@ namespace Runic2D {
 			out.WriteRaw(navCfg.CellSize);
 			out.WriteRaw(navCfg.CellHeight);
 			out.WriteRaw(navCfg.AutoBakeOnPlay);
+			out.WriteRaw(pp.BloomDownsample);
 		}
 
 		// 2. Escrivim nombre total d'entitats
@@ -662,6 +664,7 @@ namespace Runic2D {
 				if (renderSettings["BloomIterations"]) pp.BloomIterations = renderSettings["BloomIterations"].as<int>();
 				if (renderSettings["BloomIntensity"]) pp.BloomIntensity = renderSettings["BloomIntensity"].as<float>();
 				if (renderSettings["BloomThreshold"]) pp.BloomThreshold = renderSettings["BloomThreshold"].as<float>();
+				if (renderSettings["BloomDownsample"]) pp.BloomDownsample = renderSettings["BloomDownsample"].as<int>();
 				if (renderSettings["AntiAliasingMode"]) pp.AAMode = (AntiAliasingMode)renderSettings["AntiAliasingMode"].as<int>();
 				if (renderSettings["AAEdgeThreshold"]) pp.AAEdgeThreshold = renderSettings["AAEdgeThreshold"].as<float>();
 				if (renderSettings["AASubpixelBlend"]) pp.AASubpixelBlend = renderSettings["AASubpixelBlend"].as<float>();
@@ -865,7 +868,7 @@ namespace Runic2D {
 
 		uint32_t binaryVersion = 0;
 		in.ReadRaw(binaryVersion);
-		static constexpr uint32_t s_CurrentBinaryVersion = 5;
+		static constexpr uint32_t s_CurrentBinaryVersion = 6;
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
@@ -976,6 +979,11 @@ namespace Runic2D {
 				in.ReadRaw(navCfg.AutoBakeOnPlay);
 			}
 
+			int bloomDownsample = 2;
+			if (binaryVersion >= 6) {
+				in.ReadRaw(bloomDownsample);
+			}
+
 			auto renderSys = m_Scene->GetSystem<Render2DSystem>();
 			if (renderSys) {
 				renderSys->SetLightingEnabled(lighting);
@@ -1001,6 +1009,7 @@ namespace Runic2D {
 				pp.BloomIterations = bIters;
 				pp.BloomIntensity = bIntens;
 				pp.BloomThreshold = bThresh;
+				pp.BloomDownsample = (bloomDownsample == 1 || bloomDownsample == 2 || bloomDownsample == 4) ? bloomDownsample : 2;
 				pp.AAMode = aaMode;
 				pp.AAEdgeThreshold = aaEdgeThreshold;
 				pp.AASubpixelBlend = aaSubpixelBlend;

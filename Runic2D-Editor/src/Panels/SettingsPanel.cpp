@@ -201,6 +201,12 @@ namespace Runic2D {
 			if (ImGui::Checkbox("Async Asset Loading", &bgEnabled))
 				BackgroundTaskSystem::SetEnabled(bgEnabled);
 			HelpMarker("Loads heavy assets such as 3D models on background threads so the editor stays responsive.");
+
+			Window& window = Application::Get().GetWindow();
+			bool vsync = window.IsVSync();
+			if (ImGui::Checkbox("VSync", &vsync))
+				window.SetVSync(vsync);
+			HelpMarker("Locks frame rate to the monitor refresh rate to prevent screen tearing. Disable to benchmark uncapped FPS.");
 		}
 
 		void DrawRenderTab(Scene* scene)
@@ -211,262 +217,271 @@ namespace Runic2D {
 				return;
 			}
 
+			ImGui::PushItemWidth(std::max(80.0f, ImGui::GetContentRegionAvail().x * 0.48f));
+
 			if (auto render3DSys = scene->GetSystem<Render3DSystem>())
 			{
-				ImGui::SeparatorText("3D Pipeline");
-
-				bool culling = render3DSys->IsFrustumCullingEnabled();
-				if (ImGui::Checkbox("Frustum Culling", &culling))
-					render3DSys->SetFrustumCullingEnabled(culling);
-				HelpMarker("Skips submitting 3D submeshes whose bounding boxes lie outside the active camera frustum.");
-
-				bool instancing = render3DSys->IsInstancingEnabled();
-				if (ImGui::Checkbox("GPU Instancing", &instancing))
-					render3DSys->SetInstancingEnabled(instancing);
-				HelpMarker("Batches identical submeshes and materials into single instanced draw calls to reduce CPU overhead.");
-
-				bool depthPrepass = render3DSys->IsDepthPrepassEnabled();
-				if (ImGui::Checkbox("Depth Pre-Pass (Z-Prepass)", &depthPrepass))
-					render3DSys->SetDepthPrepassEnabled(depthPrepass);
-				HelpMarker("Renders opaque geometry depth first so the PBR color pass skips occluded pixels (reduces overdraw).");
-
-				if (auto anim3DSys = scene->GetSystem<Animation3DSystem>())
+				if (ImGui::CollapsingHeader("3D Pipeline", ImGuiTreeNodeFlags_DefaultOpen))
 				{
-					bool animLOD = anim3DSys->IsLODEnabled();
-					if (ImGui::Checkbox("Animation 3D LOD & Culling", &animLOD))
-						anim3DSys->SetLODEnabled(animLOD);
-					HelpMarker("Reduces skeletal bone update rate with distance and skips bone evaluation for far off-screen skeletons while keeping timers running.");
+					bool culling = render3DSys->IsFrustumCullingEnabled();
+					if (ImGui::Checkbox("Frustum Culling", &culling))
+						render3DSys->SetFrustumCullingEnabled(culling);
+					HelpMarker("Skips submitting 3D submeshes whose bounding boxes lie outside the active camera frustum.");
+
+					bool instancing = render3DSys->IsInstancingEnabled();
+					if (ImGui::Checkbox("GPU Instancing", &instancing))
+						render3DSys->SetInstancingEnabled(instancing);
+					HelpMarker("Batches identical submeshes and materials into single instanced draw calls to reduce CPU overhead.");
+
+					bool depthPrepass = render3DSys->IsDepthPrepassEnabled();
+					if (ImGui::Checkbox("Depth Pre-Pass (Z-Prepass)", &depthPrepass))
+						render3DSys->SetDepthPrepassEnabled(depthPrepass);
+					HelpMarker("Renders opaque geometry depth first so the PBR color pass skips occluded pixels (reduces overdraw).");
+
+					if (auto anim3DSys = scene->GetSystem<Animation3DSystem>())
+					{
+						bool animLOD = anim3DSys->IsLODEnabled();
+						if (ImGui::Checkbox("Animation 3D LOD & Culling", &animLOD))
+							anim3DSys->SetLODEnabled(animLOD);
+						HelpMarker("Reduces skeletal bone update rate with distance and skips bone evaluation for far off-screen skeletons while keeping timers running.");
+					}
+
+					float spotShadowDist = render3DSys->GetSpotShadowMaxDistance();
+					if (ImGui::SliderFloat("Spot Shadow Distance", &spotShadowDist, 5.0f, 150.0f, "%.1f m"))
+						render3DSys->SetSpotShadowMaxDistance(spotShadowDist);
+					DrawTooltip("Maximum distance from the active camera at which shadow-casting spotlights render shadow maps.");
+
+					float spotShadowFade = render3DSys->GetSpotShadowFadeStart();
+					if (ImGui::SliderFloat("Spot Shadow Fade Start", &spotShadowFade, 0.10f, 0.95f, "%.2f"))
+						render3DSys->SetSpotShadowFadeStart(spotShadowFade);
+					DrawTooltip("Fraction of Spot Shadow Distance where spotlight shadows begin fading out smoothly.");
+
+					float pointShadowDist = render3DSys->GetPointShadowMaxDistance();
+					if (ImGui::SliderFloat("Point Shadow Distance", &pointShadowDist, 5.0f, 150.0f, "%.1f m"))
+						render3DSys->SetPointShadowMaxDistance(pointShadowDist);
+					DrawTooltip("Maximum distance from the active camera at which shadow-casting point lights render cubemap shadows.");
+
+					float pointShadowFade = render3DSys->GetPointShadowFadeStart();
+					if (ImGui::SliderFloat("Point Shadow Fade Start", &pointShadowFade, 0.10f, 0.95f, "%.2f"))
+						render3DSys->SetPointShadowFadeStart(pointShadowFade);
+					DrawTooltip("Fraction of Point Shadow Distance where point light shadows begin fading out smoothly.");
 				}
-
-				float spotShadowDist = render3DSys->GetSpotShadowMaxDistance();
-				if (ImGui::SliderFloat("Spot Shadow Distance", &spotShadowDist, 5.0f, 150.0f, "%.1f m"))
-					render3DSys->SetSpotShadowMaxDistance(spotShadowDist);
-				DrawTooltip("Maximum distance from the active camera at which shadow-casting spotlights render shadow maps.");
-
-				float spotShadowFade = render3DSys->GetSpotShadowFadeStart();
-				if (ImGui::SliderFloat("Spot Shadow Fade Start", &spotShadowFade, 0.10f, 0.95f, "%.2f"))
-					render3DSys->SetSpotShadowFadeStart(spotShadowFade);
-				DrawTooltip("Fraction of Spot Shadow Distance where spotlight shadows begin fading out smoothly.");
-
-				float pointShadowDist = render3DSys->GetPointShadowMaxDistance();
-				if (ImGui::SliderFloat("Point Shadow Distance", &pointShadowDist, 5.0f, 150.0f, "%.1f m"))
-					render3DSys->SetPointShadowMaxDistance(pointShadowDist);
-				DrawTooltip("Maximum distance from the active camera at which shadow-casting point lights render cubemap shadows.");
-
-				float pointShadowFade = render3DSys->GetPointShadowFadeStart();
-				if (ImGui::SliderFloat("Point Shadow Fade Start", &pointShadowFade, 0.10f, 0.95f, "%.2f"))
-					render3DSys->SetPointShadowFadeStart(pointShadowFade);
-				DrawTooltip("Fraction of Point Shadow Distance where point light shadows begin fading out smoothly.");
 			}
 
 			if (auto sceneRenderer = scene->GetSceneRenderer())
 			{
-				ImGui::Spacing();
-				ImGui::SeparatorText("3D Environment & IBL");
-
-				auto& env = sceneRenderer->GetEnvironmentSettings();
-				ImGui::ColorEdit3("Ambient Color", glm::value_ptr(env.AmbientColor));
-				DrawTooltip("Base fallback ambient light tint applied to 3D PBR surfaces.");
-
-				ImGui::SliderFloat("Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
-				DrawTooltip("Intensity of the fallback ambient light term.");
-
-				const char* skyModes[] = { "None", "Procedural", "Equirectangular HDR" };
-				int currentSky = (int)env.SkyMode;
-				if (ImGui::Combo("Skybox Mode", &currentSky, skyModes, 3))
-					env.SkyMode = (SkyboxMode)currentSky;
-				DrawTooltip("Selects how the 3D background sky and environment lighting (IBL) are generated.");
-
-				if (env.SkyMode != SkyboxMode::None)
+				if (ImGui::CollapsingHeader("3D Environment & IBL"))
 				{
-					ImGui::SliderFloat("IBL Intensity", &env.IBLIntensity, 0.0f, 3.0f);
-					HelpMarker("Strength of Image-Based Lighting (diffuse irradiance + specular reflections) baked from the active skybox.");
+					auto& env = sceneRenderer->GetEnvironmentSettings();
+					ImGui::ColorEdit3("Ambient Color", glm::value_ptr(env.AmbientColor));
+					DrawTooltip("Base fallback ambient light tint applied to 3D PBR surfaces.");
 
-					ImGui::TextDisabled("IBL Status: %s", sceneRenderer->HasActiveIBL() ? "Active" : "Pending / Inactive");
-				}
+					ImGui::SliderFloat("Ambient Intensity", &env.AmbientIntensity, 0.0f, 3.0f);
+					DrawTooltip("Intensity of the fallback ambient light term.");
 
-				if (env.SkyMode == SkyboxMode::Procedural)
-				{
-					ImGui::ColorEdit3("Zenith Color", glm::value_ptr(env.SkyZenithColor));
-					DrawTooltip("Top color of the procedural sky gradient.");
-					ImGui::ColorEdit3("Horizon Color", glm::value_ptr(env.SkyHorizonColor));
-					DrawTooltip("Horizon color where sky and ground meet.");
-					ImGui::ColorEdit3("Ground Color", glm::value_ptr(env.SkyGroundColor));
-					DrawTooltip("Lower hemisphere color below the horizon.");
-					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
-					DrawTooltip("Brightness multiplier applied to the skybox.");
-				}
-				else if (env.SkyMode == SkyboxMode::EquirectangularHDR)
-				{
-					std::string hdrLabel = "Drop .hdr Here";
-					if (env.SkyboxHDRHandle != 0)
+					const char* skyModes[] = { "None", "Procedural", "Equirectangular HDR" };
+					int currentSky = (int)env.SkyMode;
+					if (ImGui::Combo("Skybox Mode", &currentSky, skyModes, 3))
+						env.SkyMode = (SkyboxMode)currentSky;
+					DrawTooltip("Selects how the 3D background sky and environment lighting (IBL) are generated.");
+
+					if (env.SkyMode != SkyboxMode::None)
 					{
-						auto p = AssetRegistry::GetFilepath(env.SkyboxHDRHandle);
-						hdrLabel = p.empty() ? std::to_string((uint64_t)env.SkyboxHDRHandle) : p.filename().string();
+						ImGui::SliderFloat("IBL Intensity", &env.IBLIntensity, 0.0f, 3.0f);
+						HelpMarker("Strength of Image-Based Lighting (diffuse irradiance + specular reflections) baked from the active skybox.");
+
+						ImGui::TextDisabled("IBL Status: %s", sceneRenderer->HasActiveIBL() ? "Active" : "Pending / Inactive");
 					}
 
-					ImGui::Button(hdrLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
-					DrawTooltip("Drag and drop an equirectangular .hdr texture from the Content Browser.");
-					if (ImGui::BeginDragDropTarget())
+					if (env.SkyMode == SkyboxMode::Procedural)
 					{
-						if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+						ImGui::ColorEdit3("Zenith Color", glm::value_ptr(env.SkyZenithColor));
+						DrawTooltip("Top color of the procedural sky gradient.");
+						ImGui::ColorEdit3("Horizon Color", glm::value_ptr(env.SkyHorizonColor));
+						DrawTooltip("Horizon color where sky and ground meet.");
+						ImGui::ColorEdit3("Ground Color", glm::value_ptr(env.SkyGroundColor));
+						DrawTooltip("Lower hemisphere color below the horizon.");
+						ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+						DrawTooltip("Brightness multiplier applied to the skybox.");
+					}
+					else if (env.SkyMode == SkyboxMode::EquirectangularHDR)
+					{
+						std::string hdrLabel = "Drop .hdr Here";
+						if (env.SkyboxHDRHandle != 0)
 						{
-							const char* path = (const char*)payload->Data;
-							std::filesystem::path relPath(path);
-							std::string ext = relPath.extension().string();
-							std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
-							if (ext == ".hdr")
-							{
-								std::filesystem::path absPath = Project::GetAssetFileSystemPath(relPath);
-								UUID uuid = AssetRegistry::GetUUID(absPath);
-								if (uuid == 0)
-								{
-									uuid = UUID();
-									AssetRegistry::RegisterAsset(uuid, absPath);
-								}
-								env.SkyboxHDRHandle = uuid;
-								env.SkyboxHDRTexture = Texture2D::CreateHDR(absPath.string());
-							}
+							auto p = AssetRegistry::GetFilepath(env.SkyboxHDRHandle);
+							hdrLabel = p.empty() ? std::to_string((uint64_t)env.SkyboxHDRHandle) : p.filename().string();
 						}
-						ImGui::EndDragDropTarget();
-					}
 
-					if (env.SkyboxHDRHandle != 0 && ImGui::Button("Clear HDR"))
-					{
-						env.SkyboxHDRHandle = 0;
-						env.SkyboxHDRTexture = nullptr;
-					}
+						ImGui::Button(hdrLabel.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 0.0f));
+						DrawTooltip("Drag and drop an equirectangular .hdr texture from the Content Browser.");
+						if (ImGui::BeginDragDropTarget())
+						{
+							if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("CONTENT_BROWSER_ITEM"))
+							{
+								const char* path = (const char*)payload->Data;
+								std::filesystem::path relPath(path);
+								std::string ext = relPath.extension().string();
+								std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return (char)std::tolower(c); });
+								if (ext == ".hdr")
+								{
+									std::filesystem::path absPath = Project::GetAssetFileSystemPath(relPath);
+									UUID uuid = AssetRegistry::GetUUID(absPath);
+									if (uuid == 0)
+									{
+										uuid = UUID();
+										AssetRegistry::RegisterAsset(uuid, absPath);
+									}
+									env.SkyboxHDRHandle = uuid;
+									env.SkyboxHDRTexture = Texture2D::CreateHDR(absPath.string());
+								}
+							}
+							ImGui::EndDragDropTarget();
+						}
 
-					ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
-					DrawTooltip("Brightness multiplier applied to the HDR environment map.");
+						if (env.SkyboxHDRHandle != 0 && ImGui::Button("Clear HDR"))
+						{
+							env.SkyboxHDRHandle = 0;
+							env.SkyboxHDRTexture = nullptr;
+						}
+
+						ImGui::SliderFloat("Sky Exposure", &env.SkyExposure, 0.1f, 5.0f);
+						DrawTooltip("Brightness multiplier applied to the HDR environment map.");
+					}
 				}
-
-				ImGui::Spacing();
-				ImGui::SeparatorText("Post-Processing");
 
 				auto& pp = sceneRenderer->GetPostProcessSettings();
-				ImGui::Checkbox("Enable Bloom", &pp.BloomEnabled);
-				DrawTooltip("Adds a soft glow halo around bright HDR pixels exceeding the threshold.");
 
-				if (pp.BloomEnabled)
+				std::string bloomHeader = std::string("Bloom [") + (pp.BloomEnabled ? "ON" : "OFF") + "]###BloomHeader";
+				if (ImGui::CollapsingHeader(bloomHeader.c_str()))
 				{
-					ImGui::Indent();
-					ImGui::SliderInt("Bloom Iterations", &pp.BloomIterations, 1, 30);
-					DrawTooltip("Number of downsample/blur passes. Higher values create a wider glow at higher GPU cost.");
-					ImGui::SliderFloat("Bloom Intensity", &pp.BloomIntensity, 0.0f, 10.0f);
-					DrawTooltip("Final blend strength of the bloom effect.");
-					ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
-					DrawTooltip("Minimum HDR luminance required for a pixel to contribute to bloom.");
-					ImGui::Unindent();
+					ImGui::Checkbox("Enable Bloom", &pp.BloomEnabled);
+					DrawTooltip("Adds a soft glow halo around bright HDR pixels exceeding the threshold.");
+
+					if (pp.BloomEnabled)
+					{
+						const char* bloomResLabels[] = { "Full (1x)", "Half (1/2)", "Quarter (1/4)" };
+						int resIdx = (pp.BloomDownsample == 4) ? 2 : ((pp.BloomDownsample == 1) ? 0 : 1);
+						if (ImGui::Combo("Bloom Resolution", &resIdx, bloomResLabels, 3))
+							pp.BloomDownsample = (resIdx == 2) ? 4 : ((resIdx == 0) ? 1 : 2);
+						HelpMarker("Resolution used by the Bloom blur passes. Half or Quarter saves significant GPU time at high resolutions with minimal visual difference.");
+
+						ImGui::SliderInt("Bloom Iterations", &pp.BloomIterations, 1, 30);
+						DrawTooltip("Number of downsample/blur passes. Higher values create a wider glow at higher GPU cost.");
+						ImGui::SliderFloat("Bloom Intensity", &pp.BloomIntensity, 0.0f, 10.0f);
+						DrawTooltip("Final blend strength of the bloom effect.");
+						ImGui::SliderFloat("Bloom Threshold", &pp.BloomThreshold, 0.0f, 2.0f);
+						DrawTooltip("Minimum HDR luminance required for a pixel to contribute to bloom.");
+					}
 				}
 
-				ImGui::Spacing();
 				const char* aaModes[] = { "None", "FXAA", "SMAA" };
-				int currentAA = (int)pp.AAMode;
-				if (ImGui::Combo("Anti-Aliasing", &currentAA, aaModes, 3))
-					pp.AAMode = (AntiAliasingMode)currentAA;
-				HelpMarker("FXAA: fast single-pass smoothing. SMAA: sharper 3-pass morphological edge anti-aliasing.");
-
-				if (pp.AAMode != AntiAliasingMode::None)
+				int currentAA = std::clamp((int)pp.AAMode, 0, 2);
+				std::string aaHeader = std::string("Anti-Aliasing [") + aaModes[currentAA] + "]###AAHeader";
+				if (ImGui::CollapsingHeader(aaHeader.c_str()))
 				{
-					ImGui::Indent();
-					ImGui::SliderFloat("AA Edge Threshold", &pp.AAEdgeThreshold, 0.02f, 0.25f, "%.3f");
-					DrawTooltip("Lower values detect more subtle edges; higher values keep sharper detail and skip low-contrast areas.");
-					ImGui::SliderFloat("AA Subpixel Blend", &pp.AASubpixelBlend, 0.0f, 1.0f, "%.2f");
-					DrawTooltip("Controls smoothing strength along detected jagged edges.");
-					ImGui::Unindent();
+					if (ImGui::Combo("Anti-Aliasing", &currentAA, aaModes, 3))
+						pp.AAMode = (AntiAliasingMode)currentAA;
+					HelpMarker("FXAA: fast single-pass smoothing. SMAA: sharper 3-pass morphological edge anti-aliasing.");
+
+					if (pp.AAMode != AntiAliasingMode::None)
+					{
+						ImGui::SliderFloat("AA Edge Threshold", &pp.AAEdgeThreshold, 0.02f, 0.25f, "%.3f");
+						DrawTooltip("Lower values detect more subtle edges; higher values keep sharper detail and skip low-contrast areas.");
+						ImGui::SliderFloat("AA Subpixel Blend", &pp.AASubpixelBlend, 0.0f, 1.0f, "%.2f");
+						DrawTooltip("Controls smoothing strength along detected jagged edges.");
+					}
 				}
 
-				ImGui::Spacing();
-				ImGui::SeparatorText("Volumetric Lighting");
-				ImGui::Checkbox("Enable Volumetric Lights", &pp.VolumetricEnabled);
-				HelpMarker("Renders half-resolution volumetric light beams for SpotLights and DirectionalLight using shadow maps and depth-aware bilateral blur.");
-
-				if (pp.VolumetricEnabled)
+				std::string volHeader = std::string("Volumetric Lighting [") + (pp.VolumetricEnabled ? "ON" : "OFF") + "]###VolumetricHeader";
+				if (ImGui::CollapsingHeader(volHeader.c_str()))
 				{
-					ImGui::Indent();
-					ImGui::SliderFloat("Volumetric Intensity", &pp.VolumetricIntensity, 0.0f, 3.0f, "%.2f");
-					DrawTooltip("Global brightness multiplier for volumetric light beams.");
-					ImGui::SliderFloat("Scattering (Anisotropy)", &pp.VolumetricScattering, -0.8f, 0.9f, "%.2f");
-					DrawTooltip("Henyey-Greenstein phase anisotropy. Higher positive values make beams glow brighter when looking toward the light.");
-					ImGui::SliderFloat("Volumetric Max Distance", &pp.VolumetricMaxDistance, 5.0f, 150.0f, "%.1f m");
-					DrawTooltip("Maximum raymarch distance from the camera for volumetric light scattering.");
-					ImGui::SliderInt("Raymarch Steps", &pp.VolumetricSteps, 8, 48);
-					DrawTooltip("Number of raymarching samples per ray. Higher values reduce noise at higher GPU cost.");
-					ImGui::Unindent();
+					ImGui::Checkbox("Enable Volumetric Lights", &pp.VolumetricEnabled);
+					HelpMarker("Renders half-resolution volumetric light beams for SpotLights and DirectionalLight using shadow maps and depth-aware bilateral blur.");
+
+					if (pp.VolumetricEnabled)
+					{
+						ImGui::SliderFloat("Volumetric Intensity", &pp.VolumetricIntensity, 0.0f, 3.0f, "%.2f");
+						DrawTooltip("Global brightness multiplier for volumetric light beams.");
+						ImGui::SliderFloat("Scattering (Anisotropy)", &pp.VolumetricScattering, -0.8f, 0.9f, "%.2f");
+						DrawTooltip("Henyey-Greenstein phase anisotropy. Higher positive values make beams glow brighter when looking toward the light.");
+						ImGui::SliderFloat("Volumetric Max Distance", &pp.VolumetricMaxDistance, 5.0f, 150.0f, "%.1f m");
+						DrawTooltip("Maximum raymarch distance from the camera for volumetric light scattering.");
+						ImGui::SliderInt("Raymarch Steps", &pp.VolumetricSteps, 8, 48);
+						DrawTooltip("Number of raymarching samples per ray. Higher values reduce noise at higher GPU cost.");
+					}
 				}
 
-				ImGui::Spacing();
-				ImGui::SeparatorText("SSAO (Screen Space Ambient Occlusion)");
-				ImGui::Checkbox("Enable SSAO", &pp.SSAOEnabled);
-				HelpMarker("Adds soft contact shadows in corners, crevices, and object bases. Automatically ensures Depth Pre-Pass runs when enabled.");
-
-				if (pp.SSAOEnabled)
+				std::string ssaoHeader = std::string("SSAO [") + (pp.SSAOEnabled ? "ON" : "OFF") + "]###SSAOHeader";
+				if (ImGui::CollapsingHeader(ssaoHeader.c_str()))
 				{
-					ImGui::Indent();
-					ImGui::SliderFloat("SSAO Radius", &pp.SSAORadius, 0.1f, 2.5f, "%.2f m");
-					DrawTooltip("World-space sampling hemisphere radius for ambient occlusion.");
-					ImGui::SliderFloat("SSAO Bias", &pp.SSAOBias, 0.001f, 0.1f, "%.3f");
-					DrawTooltip("Depth bias to avoid self-occlusion banding on flat surfaces.");
-					ImGui::SliderFloat("SSAO Strength", &pp.SSAOStrength, 0.1f, 3.0f, "%.2f");
-					DrawTooltip("Contrast exponent applied to the occlusion factor.");
-					ImGui::SliderFloat("Direct Light AO", &pp.SSAODirectInfluence, 0.0f, 1.0f, "%.2f");
-					DrawTooltip("How much SSAO also darkens direct Point/Spot lights (helpful in dark interiors with low ambient light).");
-					ImGui::SliderInt("SSAO Samples", &pp.SSAOSamples, 8, 32);
-					DrawTooltip("Number of hemisphere samples per pixel.");
-					ImGui::Unindent();
+					ImGui::Checkbox("Enable SSAO", &pp.SSAOEnabled);
+					HelpMarker("Adds soft contact shadows in corners, crevices, and object bases. Automatically ensures Depth Pre-Pass runs when enabled.");
+
+					if (pp.SSAOEnabled)
+					{
+						ImGui::SliderFloat("SSAO Radius", &pp.SSAORadius, 0.1f, 2.5f, "%.2f m");
+						DrawTooltip("World-space sampling hemisphere radius for ambient occlusion.");
+						ImGui::SliderFloat("SSAO Bias", &pp.SSAOBias, 0.001f, 0.1f, "%.3f");
+						DrawTooltip("Depth bias to avoid self-occlusion banding on flat surfaces.");
+						ImGui::SliderFloat("SSAO Strength", &pp.SSAOStrength, 0.1f, 3.0f, "%.2f");
+						DrawTooltip("Contrast exponent applied to the occlusion factor.");
+						ImGui::SliderFloat("Direct Light AO", &pp.SSAODirectInfluence, 0.0f, 1.0f, "%.2f");
+						DrawTooltip("How much SSAO also darkens direct Point/Spot lights (helpful in dark interiors with low ambient light).");
+						ImGui::SliderInt("SSAO Samples", &pp.SSAOSamples, 8, 32);
+						DrawTooltip("Number of hemisphere samples per pixel.");
+					}
 				}
 
-				ImGui::Spacing();
-				ImGui::SeparatorText("Contact Shadows");
-				ImGui::Checkbox("Enable Contact Shadows", &pp.ContactShadowsEnabled);
-				HelpMarker("Short screen-space shadows toward shadow-casting lights to fix small contact gaps. Automatically ensures Depth Pre-Pass runs when enabled.");
-
-				if (pp.ContactShadowsEnabled)
+				std::string contactHeader = std::string("Contact Shadows [") + (pp.ContactShadowsEnabled ? "ON" : "OFF") + "]###ContactShadowsHeader";
+				if (ImGui::CollapsingHeader(contactHeader.c_str()))
 				{
-					ImGui::Indent();
-					ImGui::SliderFloat("Contact Shadow Length", &pp.ContactShadowLength, 0.1f, 1.0f, "%.2f m");
-					DrawTooltip("World-space raymarch length toward each light.");
-					ImGui::SliderFloat("Contact Shadow Thickness", &pp.ContactShadowBias, 0.01f, 0.25f, "%.3f m");
-					DrawTooltip("Depth thickness threshold for occluders; higher values bridge gaps between steps.");
-					ImGui::SliderFloat("Contact Shadow Intensity", &pp.ContactShadowIntensity, 0.0f, 1.0f, "%.2f");
-					DrawTooltip("Darkening strength of screen-space contact shadows.");
-					ImGui::SliderInt("Contact Shadow Steps", &pp.ContactShadowSteps, 4, 24);
-					DrawTooltip("Raymarch steps per shadow-casting light.");
-					ImGui::Unindent();
+					ImGui::Checkbox("Enable Contact Shadows", &pp.ContactShadowsEnabled);
+					HelpMarker("Short screen-space shadows toward shadow-casting lights to fix small contact gaps. Automatically ensures Depth Pre-Pass runs when enabled.");
+
+					if (pp.ContactShadowsEnabled)
+					{
+						ImGui::SliderFloat("Contact Shadow Length", &pp.ContactShadowLength, 0.1f, 1.0f, "%.2f m");
+						DrawTooltip("World-space raymarch length toward each light.");
+						ImGui::SliderFloat("Contact Shadow Thickness", &pp.ContactShadowBias, 0.01f, 0.25f, "%.3f m");
+						DrawTooltip("Depth thickness threshold for occluders; higher values bridge gaps between steps.");
+						ImGui::SliderFloat("Contact Shadow Intensity", &pp.ContactShadowIntensity, 0.0f, 1.0f, "%.2f");
+						DrawTooltip("Darkening strength of screen-space contact shadows.");
+						ImGui::SliderInt("Contact Shadow Steps", &pp.ContactShadowSteps, 4, 24);
+						DrawTooltip("Raymarch steps per shadow-casting light.");
+					}
 				}
 			}
 
 			if (auto render2DSys = scene->GetSystem<Render2DSystem>())
 			{
-				ImGui::Spacing();
-				ImGui::SeparatorText("2D Lighting & Shadows");
-
 				bool lighting = render2DSys->IsLightingEnabled();
-				if (ImGui::Checkbox("Enable 2D Lighting", &lighting))
-					render2DSys->SetLightingEnabled(lighting);
-				DrawTooltip("Enables dynamic 2D lightmap composition over 2D sprites and tilemaps.");
-
-				if (lighting)
+				std::string light2DHeader = std::string("2D Lighting & Shadows [") + (lighting ? "ON" : "OFF") + "]###Lighting2DHeader";
+				if (ImGui::CollapsingHeader(light2DHeader.c_str()))
 				{
-					ImGui::Indent();
+					if (ImGui::Checkbox("Enable 2D Lighting", &lighting))
+						render2DSys->SetLightingEnabled(lighting);
+					DrawTooltip("Enables dynamic 2D lightmap composition over 2D sprites and tilemaps.");
 
-					bool shadows = render2DSys->IsShadowsEnabled();
-					if (ImGui::Checkbox("Enable 2D Shadows", &shadows))
-						render2DSys->SetShadowsEnabled(shadows);
-					DrawTooltip("Projects 2D shadows from 2D shadow caster entities onto the 2D lightmap.");
-
-					if (shadows)
+					if (lighting)
 					{
-						int blurIters = render2DSys->GetShadowBlurIterations();
-						if (ImGui::SliderInt("2D Shadow Blur", &blurIters, 0, 20))
-							render2DSys->SetShadowBlurIterations(blurIters);
-						DrawTooltip("Number of blur iterations applied to soften 2D lightmap shadow edges.");
-					}
+						bool shadows = render2DSys->IsShadowsEnabled();
+						if (ImGui::Checkbox("Enable 2D Shadows", &shadows))
+							render2DSys->SetShadowsEnabled(shadows);
+						DrawTooltip("Projects 2D shadows from 2D shadow caster entities onto the 2D lightmap.");
 
-					ImGui::Unindent();
+						if (shadows)
+						{
+							int blurIters = render2DSys->GetShadowBlurIterations();
+							if (ImGui::SliderInt("2D Shadow Blur", &blurIters, 0, 20))
+								render2DSys->SetShadowBlurIterations(blurIters);
+							DrawTooltip("Number of blur iterations applied to soften 2D lightmap shadow edges.");
+						}
+					}
 				}
 			}
+
+			ImGui::PopItemWidth();
 		}
 
 		void DrawDebugTab(Scene* scene, bool& showColliders, bool& showFlockingGrid)

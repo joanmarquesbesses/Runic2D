@@ -9,6 +9,8 @@ namespace Runic2D {
 
     Ref<FrameBuffer> PostProcessing::s_PingPongFBO[2];
     Ref<Texture2D> PostProcessing::s_PingPongTextures[2];
+    uint32_t PostProcessing::s_BloomWidth = 0;
+    uint32_t PostProcessing::s_BloomHeight = 0;
 
     Ref<FrameBuffer> PostProcessing::s_CompositeFBO;
     Ref<Texture2D> PostProcessing::s_CompositeTexture;
@@ -79,6 +81,8 @@ namespace Runic2D {
         s_PingPongTextures[1] = nullptr;
         s_PingPongFBO[0] = nullptr;
         s_PingPongFBO[1] = nullptr;
+        s_BloomWidth = 0;
+        s_BloomHeight = 0;
 
         s_CompositeTexture = nullptr;
         s_CompositeFBO = nullptr;
@@ -146,15 +150,34 @@ namespace Runic2D {
         }
     }
 
+    void PostProcessing::EnsureBloomResources(uint32_t width, uint32_t height, int downsample)
+    {
+        if (width == 0 || height == 0)
+            return;
+
+        int clampedDownsample = (downsample == 4) ? 4 : ((downsample == 1) ? 1 : 2);
+        uint32_t targetW = std::max(1u, width / (uint32_t)clampedDownsample);
+        uint32_t targetH = std::max(1u, height / (uint32_t)clampedDownsample);
+
+        if (s_PingPongFBO[0] && s_PingPongFBO[1] && s_BloomWidth == targetW && s_BloomHeight == targetH)
+            return;
+
+        s_PingPongFBO[0]->Resize(targetW, targetH);
+        s_PingPongFBO[1]->Resize(targetW, targetH);
+
+        s_PingPongTextures[0] = Texture2D::Create(s_PingPongFBO[0]->GetColorAttachmentRendererID(), targetW, targetH);
+        s_PingPongTextures[1] = Texture2D::Create(s_PingPongFBO[1]->GetColorAttachmentRendererID(), targetW, targetH);
+
+        s_BloomWidth = targetW;
+        s_BloomHeight = targetH;
+    }
+
     void PostProcessing::OnWindowResize(uint32_t width, uint32_t height)
     {
         if (width == 0 || height == 0) return;
 
-        s_PingPongFBO[0]->Resize(width, height);
-        s_PingPongFBO[1]->Resize(width, height);
-
-        s_PingPongTextures[0] = Texture2D::Create(s_PingPongFBO[0]->GetColorAttachmentRendererID(), width, height);
-        s_PingPongTextures[1] = Texture2D::Create(s_PingPongFBO[1]->GetColorAttachmentRendererID(), width, height);
+        s_BloomWidth = 0;
+        s_BloomHeight = 0;
 
         if (s_CompositeFBO)
         {
@@ -175,8 +198,12 @@ namespace Runic2D {
         s_AAHeight = height;
     }
 
-    Ref<Texture2D> PostProcessing::ApplyBlur(const Ref<Texture2D>& texture, int iterations, float threshold)
+    Ref<Texture2D> PostProcessing::ApplyBlur(const Ref<Texture2D>& texture, int iterations, float threshold, int downsample)
     {
+        if (!texture)
+            return nullptr;
+
+        EnsureBloomResources(texture->GetWidth(), texture->GetHeight(), downsample);
         int originalFBO = RenderCommand::GetBoundFramebuffer();
 
         RenderCommand::SetCullMode(CullMode::None);
@@ -237,7 +264,7 @@ namespace Runic2D {
 
         if (bloomActive)
         {
-            bloomTex = ApplyBlur(baseTexture, settings.BloomIterations, settings.BloomThreshold);
+            bloomTex = ApplyBlur(baseTexture, settings.BloomIterations, settings.BloomThreshold, settings.BloomDownsample);
             finalIntensity = settings.BloomIntensity;
         }
 

@@ -25,6 +25,7 @@ namespace Runic2D {
 		int BloomIterations = 5;
 		float BloomIntensity = 2.5f;
 		float BloomThreshold = 1.0f;
+		int BloomDownsample = 2; // 1 = Full, 2 = Half, 4 = Quarter
 
 		AntiAliasingMode AAMode = AntiAliasingMode::None;
 		float AAEdgeThreshold = 0.08f;

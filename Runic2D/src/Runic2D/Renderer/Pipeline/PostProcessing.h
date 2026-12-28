@@ -16,16 +16,19 @@ namespace Runic2D {
 
         static void OnWindowResize(uint32_t width, uint32_t height);
 
-        static Ref<Texture2D> ApplyBlur(const Ref<Texture2D>& texture, int iterations = 10, float threshold = 0.0f);
+        static Ref<Texture2D> ApplyBlur(const Ref<Texture2D>& texture, int iterations = 10, float threshold = 0.0f, int downsample = 1);
 
         static void Render(const Ref<Texture2D>& baseTexture, const PostProcessSettings& settings);
 
     private:
+        static void EnsureBloomResources(uint32_t width, uint32_t height, int downsample);
         static void EnsureAAResources(uint32_t width, uint32_t height, bool needSMAA);
 
     private:
         static Ref<FrameBuffer> s_PingPongFBO[2];
         static Ref<Texture2D> s_PingPongTextures[2];
+        static uint32_t s_BloomWidth;
+        static uint32_t s_BloomHeight;
 
         static Ref<FrameBuffer> s_CompositeFBO;
         static Ref<Texture2D> s_CompositeTexture;
