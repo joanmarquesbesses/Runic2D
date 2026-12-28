@@ -310,6 +310,10 @@ project "Runic2D-Editor"
 		"Runic2D"
 	}
 
+	if not isSubmodule and activeGames then
+		dependson (activeGames)
+	end
+
 	filter "system:windows"
 		systemversion "latest"
 
