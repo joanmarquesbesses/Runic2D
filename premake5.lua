@@ -149,7 +149,9 @@ project "Runic2D"
 		links { "ImGui" }
 		postbuildcommands
 		{
+			("{MKDIR} ../bin/" .. outputdir .. "/Runic2D-Editor"),
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Runic2D-Editor"),
+			("{MKDIR} ../bin/" .. outputdir .. "/SandBox"),
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
 		}
 
@@ -160,7 +162,9 @@ project "Runic2D"
 		links { "ImGui" }
 		postbuildcommands
 		{
+			("{MKDIR} ../bin/" .. outputdir .. "/Runic2D-Editor"),
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/Runic2D-Editor"),
+			("{MKDIR} ../bin/" .. outputdir .. "/SandBox"),
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
 		}
 
@@ -170,6 +174,7 @@ project "Runic2D"
 		optimize "on"
 		postbuildcommands
 		{
+			("{MKDIR} ../bin/" .. outputdir .. "/SandBox"),
 			("{COPY} %{cfg.buildtarget.relpath} ../bin/" .. outputdir .. "/SandBox")
 		}
 
@@ -225,6 +230,10 @@ project "SandBox"
 	{
 		"Runic2D"
 	}
+
+	if not isSubmodule and activeGames then
+		dependson (activeGames)
+	end
 
 	filter "system:windows"
 		systemversion "latest"

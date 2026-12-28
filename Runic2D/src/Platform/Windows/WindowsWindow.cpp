@@ -8,6 +8,8 @@
 
 #include "Platform/OpenGL/OpenGLContext.h"
 
+#include <cstdlib>
+
 namespace Runic2D {
 
 	static uint8_t s_GLFWWindowCount = 0;
@@ -54,6 +56,14 @@ namespace Runic2D {
 		{
 			R2D_PROFILE_SCOPE("glfwCreateWindow");
 			m_Window = glfwCreateWindow((int)m_Data.Width, (int)m_Data.Height, m_Data.Title.c_str(), nullptr, nullptr);
+			if (!m_Window)
+			{
+				R2D_CORE_ERROR("WindowsWindow: glfwCreateWindow ha fallat! Possible falta de suport OpenGL.");
+#ifdef R2D_PLATFORM_WINDOWS
+				MessageBoxA(nullptr, "No s'ha pogut crear la finestra gràfica. Comprova els drivers de la targeta gràfica.", "Error gràfic", MB_OK | MB_ICONERROR);
+#endif
+				std::exit(1);
+			}
 			++s_GLFWWindowCount;
 		}
 

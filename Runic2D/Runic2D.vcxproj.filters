@@ -192,9 +192,6 @@
     <ClInclude Include="src\Runic2D\AI\NavGrid.h">
       <Filter>src\Runic2D\AI</Filter>
     </ClInclude>
-    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h">
-      <Filter>src\Runic2D\AI</Filter>
-    </ClInclude>
     <ClInclude Include="src\Runic2D\Assets\Asset.h">
       <Filter>src\Runic2D\Assets</Filter>
     </ClInclude>
@@ -442,6 +439,9 @@
       <Filter>src\Runic2D\Scripting</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\AI\FlockingSystem.h">
+      <Filter>src\Runic2D\Systems\AI</Filter>
+    </ClInclude>
+    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h">
       <Filter>src\Runic2D\Systems\AI</Filter>
     </ClInclude>
     <ClInclude Include="src\Runic2D\Systems\AI\PathfindingSystem.h">
@@ -1820,9 +1820,6 @@
     <ClCompile Include="src\Runic2D\AI\NavGrid.cpp">
       <Filter>src\Runic2D\AI</Filter>
     </ClCompile>
-    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp">
-      <Filter>src\Runic2D\AI</Filter>
-    </ClCompile>
     <ClCompile Include="src\Runic2D\Assets\AssetRegistry.cpp">
       <Filter>src\Runic2D\Assets</Filter>
     </ClCompile>
@@ -1983,6 +1980,9 @@
       <Filter>src\Runic2D\Scripting</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\AI\FlockingSystem.cpp">
+      <Filter>src\Runic2D\Systems\AI</Filter>
+    </ClCompile>
+    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp">
       <Filter>src\Runic2D\Systems\AI</Filter>
     </ClCompile>
     <ClCompile Include="src\Runic2D\Systems\AI\PathfindingSystem.cpp">

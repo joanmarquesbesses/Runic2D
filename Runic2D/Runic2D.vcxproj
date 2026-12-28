@@ -97,7 +97,9 @@
       <ImportLibrary>..\bin\Debug-windows-x86_64\Runic2D\Runic2D.lib</ImportLibrary>
     </Link>
     <PostBuildEvent>
-      <Command>IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\Runic2D-Editor &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\Runic2D-Editor &gt; nul)
+      <Command>IF NOT EXIST ..\bin\Debug-windows-x86_64\Runic2D-Editor (mkdir ..\bin\Debug-windows-x86_64\Runic2D-Editor)
+IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\Runic2D-Editor &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\Runic2D-Editor &gt; nul)
+IF NOT EXIST ..\bin\Debug-windows-x86_64\SandBox (mkdir ..\bin\Debug-windows-x86_64\SandBox)
 IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\SandBox &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Debug-windows-x86_64\SandBox &gt; nul)</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -127,7 +129,9 @@ IF EXIST ..\bin\Debug-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\
       <ImportLibrary>..\bin\Release-windows-x86_64\Runic2D\Runic2D.lib</ImportLibrary>
     </Link>
     <PostBuildEvent>
-      <Command>IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\Runic2D-Editor &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\Runic2D-Editor &gt; nul)
+      <Command>IF NOT EXIST ..\bin\Release-windows-x86_64\Runic2D-Editor (mkdir ..\bin\Release-windows-x86_64\Runic2D-Editor)
+IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\Runic2D-Editor &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\Runic2D-Editor &gt; nul)
+IF NOT EXIST ..\bin\Release-windows-x86_64\SandBox (mkdir ..\bin\Release-windows-x86_64\SandBox)
 IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\SandBox &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Release-windows-x86_64\SandBox &gt; nul)</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
@@ -160,7 +164,8 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
       <LinkLibraryDependencies>false</LinkLibraryDependencies>
     </ProjectReference>
     <PostBuildEvent>
-      <Command>IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Dist-windows-x86_64\SandBox &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Dist-windows-x86_64\SandBox &gt; nul)</Command>
+      <Command>IF NOT EXIST ..\bin\Dist-windows-x86_64\SandBox (mkdir ..\bin\Dist-windows-x86_64\SandBox)
+IF EXIST ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Dist-windows-x86_64\SandBox &gt; nul) ELSE (xcopy /Q /Y /I ..\bin\Dist-windows-x86_64\Runic2D\Runic2D.dll ..\bin\Dist-windows-x86_64\SandBox &gt; nul)</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -178,7 +183,6 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClInclude Include="src\Runic2D.h" />
     <ClInclude Include="src\Runic2D\AI\AStar.h" />
     <ClInclude Include="src\Runic2D\AI\NavGrid.h" />
-    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h" />
     <ClInclude Include="src\Runic2D\Assets\Asset.h" />
     <ClInclude Include="src\Runic2D\Assets\AssetRegistry.h" />
     <ClInclude Include="src\Runic2D\Assets\ModelImporter.h" />
@@ -262,6 +266,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClInclude Include="src\Runic2D\Scene\Tween.h" />
     <ClInclude Include="src\Runic2D\Scripting\ScriptEngine.h" />
     <ClInclude Include="src\Runic2D\Systems\AI\FlockingSystem.h" />
+    <ClInclude Include="src\Runic2D\Systems\AI\NavMesh3DSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\AI\PathfindingSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Audio\AudioSystem.h" />
     <ClInclude Include="src\Runic2D\Systems\Core\TransformSystem.h" />
@@ -724,7 +729,6 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     </ClCompile>
     <ClCompile Include="src\Runic2D\AI\AStar.cpp" />
     <ClCompile Include="src\Runic2D\AI\NavGrid.cpp" />
-    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Assets\AssetRegistry.cpp" />
     <ClCompile Include="src\Runic2D\Assets\ModelImporter.cpp" />
     <ClCompile Include="src\Runic2D\Assets\ResourceManager.cpp" />
@@ -779,6 +783,7 @@ IF EXIST ..\bin\Release-windows-x86_64\Runic2D\Runic2D.dll\ (xcopy /Q /E /Y /I .
     <ClCompile Include="src\Runic2D\Scene\SceneSerializer.cpp" />
     <ClCompile Include="src\Runic2D\Scripting\ScriptEngine.cpp" />
     <ClCompile Include="src\Runic2D\Systems\AI\FlockingSystem.cpp" />
+    <ClCompile Include="src\Runic2D\Systems\AI\NavMesh3DSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\AI\PathfindingSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Audio\AudioSystem.cpp" />
     <ClCompile Include="src\Runic2D\Systems\Core\TransformSystem.cpp" />

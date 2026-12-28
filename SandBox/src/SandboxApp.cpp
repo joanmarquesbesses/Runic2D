@@ -3,6 +3,10 @@
 
 #include "GameplayLayer.h"
 
+#ifdef R2D_PLATFORM_WINDOWS
+#include <Windows.h>
+#endif
+
 class SandboxApp : public Runic2D::Application
 {
 public:
@@ -51,6 +55,9 @@ public:
         if (!projectLoaded)
         {
             R2D_CORE_ERROR("SandboxApp: No s'ha trobat cap arxiu .r2dproj a la carpeta actual o pare!");
+#if defined(R2D_DIST) && defined(R2D_PLATFORM_WINDOWS)
+            MessageBoxA(nullptr, "No s'ha trobat cap fitxer .r2dproj per iniciar el joc.", "Error d'inici", MB_OK | MB_ICONERROR);
+#endif
             exit(1);
         }
         

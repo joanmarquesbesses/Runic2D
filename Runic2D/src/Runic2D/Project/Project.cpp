@@ -89,6 +89,10 @@ namespace Runic2D {
 		{
 			R2D_CORE_ERROR("Project: No s'ha pogut carregar la DLL '{0}' (error: {1})",
 				dllPath.string(), GetLastError());
+#if defined(R2D_DIST) && defined(R2D_PLATFORM_WINDOWS)
+			if (!s_ActiveProject->m_Config.ScriptModulePath.empty())
+				MessageBoxA(nullptr, ("No s'ha pogut carregar la llibreria del joc:\n" + dllPath.string()).c_str(), "Error d'inici", MB_OK | MB_ICONERROR);
+#endif
 			return;
 		}
 

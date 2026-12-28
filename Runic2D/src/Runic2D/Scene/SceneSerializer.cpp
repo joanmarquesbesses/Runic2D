@@ -858,6 +858,8 @@ namespace Runic2D {
 		if (header != "R2DBV")
 		{
 			R2D_CORE_WARN("SceneSerializer: capçalera binària antiga o invàlida ('{0}'). Es farà fallback a YAML.", header);
+			compressedBuffer.Release();
+			rawBuffer.Release();
 			return false;
 		}
 
@@ -867,6 +869,8 @@ namespace Runic2D {
 		if (binaryVersion == 0 || binaryVersion > s_CurrentBinaryVersion)
 		{
 			R2D_CORE_WARN("SceneSerializer: versió binària no suportada ({0}). Es farà fallback a YAML.", binaryVersion);
+			compressedBuffer.Release();
+			rawBuffer.Release();
 			return false;
 		}
 
@@ -1103,6 +1107,14 @@ namespace Runic2D {
 				}
 
 				R2D_CORE_ASSERT(found, "Corrupció: Component desconegut a l'arxiu binari!");
+				if (!found)
+				{
+					R2D_CORE_ERROR("SceneSerializer: Component desconegut (hash: {0}) a '{1}'. S'avorta la càrrega binària.", componentHash, filepath);
+					m_Scene->GetEntityRegistry().clear();
+					compressedBuffer.Release();
+					rawBuffer.Release();
+					return false;
+				}
 			}
 		}
 

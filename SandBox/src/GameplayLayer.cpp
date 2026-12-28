@@ -5,6 +5,10 @@
 #include "Runic2D/Core/Threading/JobSystem.h"
 #include "Runic2D/Core/Threading/BackgroundTaskSystem.h"
 
+#ifdef R2D_PLATFORM_WINDOWS 
+#include <Windows.h> 
+#endif
+
 using namespace Runic2D;
 
 GameplayLayer::GameplayLayer()
@@ -14,9 +18,15 @@ GameplayLayer::GameplayLayer()
 
 void GameplayLayer::OnAttach()
 {
-	R2D_PROFILE_FUNCTION();
+    R2D_PROFILE_FUNCTION();
 
-    SceneManager::LoadStartScene();
+    if (!SceneManager::LoadStartScene())
+    {
+        R2D_CORE_ERROR("GameplayLayer: No s'ha pogut carregar l'escena inicial!");
+#if defined(R2D_DIST) && defined(R2D_PLATFORM_WINDOWS)
+        MessageBoxA(nullptr, "No s'ha pogut carregar l'escena inicial. Revisa Runic2D.log.", "Error d'inici", MB_OK | MB_ICONERROR);
+#endif
+    }
 }
 
 void GameplayLayer::OnDetach()
